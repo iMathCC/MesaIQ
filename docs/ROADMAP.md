@@ -1,7 +1,7 @@
 # Roadmap de Desenvolvimento — MesaIQ
 
-**Versão:** 1.3
-**Status do Projeto:** Entregas 0, 1 e 2 concluídas e mergeadas na `main`; Entrega 3 em andamento
+**Versão:** 1.4
+**Status do Projeto:** Entregas 0, 1 e 2 concluídas e mergeadas na `main`; Entrega 3 implementada (pendente validação com Gemini real)
 
 **Responsável pelo Projeto:** Desenvolvedor do Projeto (Estudante de Ciência da Computação)
 
@@ -15,7 +15,7 @@ O desenvolvimento do **MesaIQ** é dividido em 8 etapas incrementais e testávei
 flowchart LR
     E0["0. Arquitetura\ne Produto\n(Concluída)"] --> E1["1. Backend\nFoundation\n(Concluída)"]
     E1 --> E2["2. Ingestão\n& Dados\n(Concluída)"]
-    E2 --> E3["3. Análise\ncom LLM\n(Em andamento)"]
+    E2 --> E3["3. Análise\ncom LLM\n(Implementada)"]
     E3 --> E4["4. Embeddings\n& RAG"]
     E4 --> E5["5. Chatbot &\nTool Calling"]
     E5 --> E6["6. Gradio UI\n& Analytics"]
@@ -69,17 +69,22 @@ flowchart LR
 ---
 
 ### Entrega 3: AI Analysis (LLM Structured Outputs)
-- **Status:** Em andamento (branch `feat/ai-analysis`)
+- **Status:** **IMPLEMENTADA (aguardando validação com chave Gemini real)**
 - **Objetivo:** Extrair sentimentos gerais, resumos e aspectos granulares das avaliações através do Google Gemini com Structured Outputs, suportando histórico de análises por configuração ativa, reserva individual atômica e recuperação de análises abandonadas.
 - **Tarefas Principais:**
-  - [ ] Criar migrations para as tabelas `review_analyses` e `review_aspects` com restrição única `(review_id, provider_name, model_name, prompt_version)`.
-  - [ ] Implementar o contrato `LLMProvider` em `src/application/ports/` e o adaptador concreto `GeminiLLMAdapter` usando o Google Gen AI SDK.
-  - [ ] Definir DTOs Pydantic tipados (`AnalysisResult`, `AspectResult`, `SentimentEnum`, `AspectCategoryEnum`) na camada Application, mantendo a camada Domain pura (dataclasses nativas).
-  - [ ] Implementar rotina de recuperação de análises abandonadas (`PROCESSING` com `started_at < :stale_before` calculado via parâmetro `ANALYSIS_PROCESSING_TIMEOUT_SECONDS`) marcando-as como `FAILED`.
-  - [ ] Implementar o caso de uso `ProcessPendingReviewsUseCase` com reserva individual atômica gerando `attempt_id` (UUID) (`FOR UPDATE OF r SKIP LOCKED LIMIT 1`), executando a chamada de rede ao LLM fora da transação de banco e persistindo o resultado via UPDATE condicional para esgrima de tentativas obsoletas.
-  - [ ] Salvar metadados técnicos de auditoria (`provider_name`, `model_name`, `prompt_version`, `attempt_count`, `error_summary`, `started_at`, `finished_at`).
-  - [ ] Implementar lógica de reprocessamento para análises em estado `FAILED` preservando as avaliações originais intactas.
-  - [ ] Criar suíte de testes com mocks do provedor de LLM para testar tratamento de erros e respostas parciais.
+  - [x] Criar migrations para as tabelas `review_analyses` e `review_aspects` com restrição única `(review_id, provider_name, model_name, prompt_version)`.
+  - [x] Implementar o contrato `LLMProvider` em `src/application/ports/` e o adaptador concreto `GeminiLLMAdapter` usando o Google Gen AI SDK.
+  - [x] Definir DTOs Pydantic tipados (`AnalysisResult`, `AspectResult`, `SentimentEnum`, `AspectCategoryEnum`) na camada Application, mantendo a camada Domain pura (dataclasses nativas).
+  - [x] Implementar rotina de recuperação de análises abandonadas (`PROCESSING` com `started_at < :stale_before` calculado via parâmetro `ANALYSIS_PROCESSING_TIMEOUT_SECONDS`) marcando-as como `FAILED`.
+  - [x] Implementar o caso de uso `ProcessPendingReviewsUseCase` com reserva individual atômica gerando `attempt_id` (UUID) (`FOR UPDATE OF r SKIP LOCKED LIMIT 1`), executando a chamada de rede ao LLM fora da transação de banco e persistindo o resultado via UPDATE condicional para esgrima de tentativas obsoletas.
+  - [x] Salvar metadados técnicos de auditoria (`provider_name`, `model_name`, `prompt_version`, `attempt_count`, `error_summary`, `started_at`, `finished_at`).
+  - [x] Implementar lógica de reprocessamento para análises em estado `FAILED` preservando as avaliações originais intactas.
+  - [x] Criar suíte de testes com mocks do provedor de LLM para testar tratamento de erros e respostas parciais.
+  - [x] Expor gatilho administrativo `POST /api/v1/restaurants/{restaurant_id}/analyses/process?limit=N` (503 sem `MESAIQ_GEMINI_API_KEY`).
+
+**Decisões de implementação:** uma falha não é retentada na mesma execução (evita tempestade de retries em quota/429); `error_summary` guarda só mensagens controladas pelo adapter ou o nome da classe da exceção; o texto da avaliação vai em parte separada do `system_instruction`; `temperature=0`.
+
+**Pendências conhecidas:** (1) validar fim a fim com chave real e medir latência/tokens; (2) verificar no servidor que `evidence` é trecho literal da avaliação (hoje só limitado em tamanho); (3) worker contínuo (hoje o gatilho é síncrono, limite 100).
 - **Critério de Conclusão:** Avaliações com status `COMPLETED` respeitam 100% o schema estruturado para a configuração ativa, falhas de timeout são recuperadas como `FAILED` e locks de banco não são retidos durante chamadas externas de IA.
 
 ---

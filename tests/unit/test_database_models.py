@@ -16,11 +16,23 @@ from mesaiq.infrastructure.database.models import ImportJob, Restaurant, Review 
 
 
 def test_initial_tables_are_registered() -> None:
-    assert set(Base.metadata.tables) == {"restaurants", "reviews", "import_jobs"}
+    assert set(Base.metadata.tables) == {
+        "restaurants",
+        "reviews",
+        "import_jobs",
+        "review_analyses",
+        "review_aspects",
+    }
 
 
 def test_primary_keys() -> None:
-    for table_name in ("restaurants", "reviews", "import_jobs"):
+    for table_name in (
+        "restaurants",
+        "reviews",
+        "import_jobs",
+        "review_analyses",
+        "review_aspects",
+    ):
         table = Base.metadata.tables[table_name]
         assert list(table.primary_key.columns.keys()) == ["id"]
 
@@ -155,3 +167,33 @@ def test_import_job_foreign_key_and_index() -> None:
     assert foreign_keys[0].name == "fk_import_jobs_restaurant_id_restaurants"
     assert foreign_keys[0].ondelete == "CASCADE"
     assert "ix_import_jobs_restaurant_id" in {index.name for index in table.indexes}
+
+
+def test_review_analyses_columns_and_unique_config() -> None:
+    table = Base.metadata.tables["review_analyses"]
+    assert {
+        "review_id",
+        "provider_name",
+        "model_name",
+        "prompt_version",
+        "status",
+        "overall_sentiment",
+        "summary",
+        "attempt_count",
+        "attempt_id",
+        "error_summary",
+        "started_at",
+        "finished_at",
+        "created_at",
+    } <= set(table.columns.keys())
+    unique_sets = [
+        tuple(c.name for c in constraint.columns)
+        for constraint in table.constraints
+        if isinstance(constraint, UniqueConstraint)
+    ]
+    assert ("review_id", "provider_name", "model_name", "prompt_version") in unique_sets
+
+
+def test_review_aspects_columns() -> None:
+    table = Base.metadata.tables["review_aspects"]
+    assert {"analysis_id", "category", "sentiment", "evidence"} <= set(table.columns.keys())

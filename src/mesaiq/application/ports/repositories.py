@@ -4,9 +4,11 @@ from datetime import datetime
 from typing import Protocol
 from uuid import UUID
 
+from mesaiq.application.dtos.analysis import AnalysisConfig, AnalysisResult, ReservedAnalysis
 from mesaiq.domain.entities.import_job import ImportJob
 from mesaiq.domain.entities.restaurant import Restaurant
 from mesaiq.domain.entities.review import Review
+from mesaiq.domain.entities.review_analysis import ReviewAnalysis
 
 
 class RestaurantRepository(Protocol):
@@ -59,4 +61,72 @@ class ImportJobRepository(Protocol):
         Returns:
             int: number of jobs transitioned to FAILED.
         """
+        ...
+
+
+class AnalysisRepository(Protocol):
+    """Port for ReviewAnalysis persistence with attempt fencing."""
+
+    async def reserve_next(
+        self,
+        *,
+        restaurant_id: UUID,
+        config: AnalysisConfig,
+        max_attempts: int,
+        attempt_id: UUID,
+        now: datetime,
+        exclude_review_ids: frozenset[UUID] = frozenset(),
+    ) -> ReservedAnalysis | None:
+        """Atomically reserve one eligible review for the active configuration.
+
+        Eligible: never analyzed, PENDING, or FAILED with attempt_count < max_attempts.
+        Row-locks the review (FOR UPDATE SKIP LOCKED), sets the analysis to PROCESSING
+        with the new ``attempt_id`` and increments ``attempt_count``. The caller must
+        commit before any external call. ``exclude_review_ids`` skips reviews already
+        attempted in the current run, so a failure is never retried within the same run.
+        """
+        ...
+
+    async def complete(
+        self,
+        *,
+        analysis_id: UUID,
+        attempt_id: UUID,
+        result: AnalysisResult,
+        finished_at: datetime,
+    ) -> bool:
+        """Persist a COMPLETED result only if attempt_id matches and status is PROCESSING.
+
+        Returns False (and persists nothing) when the attempt lost its reservation.
+        """
+        ...
+
+    async def fail(
+        self,
+        *,
+        analysis_id: UUID,
+        attempt_id: UUID,
+        error_summary: str,
+        finished_at: datetime,
+    ) -> bool:
+        """Mark FAILED under the same fencing condition as ``complete``."""
+        ...
+
+    async def fail_stale_processing(
+        self,
+        *,
+        stale_before: datetime,
+        error_summary: str,
+        finished_at: datetime,
+    ) -> int:
+        """Mark PROCESSING analyses started before ``stale_before`` as FAILED."""
+        ...
+
+    async def get_current(
+        self,
+        *,
+        review_id: UUID,
+        config: AnalysisConfig,
+    ) -> ReviewAnalysis | None:
+        """Return the analysis (with aspects) matching the active configuration."""
         ...

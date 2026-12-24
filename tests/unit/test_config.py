@@ -69,3 +69,24 @@ def test_get_settings_is_cached(monkeypatch: pytest.MonkeyPatch) -> None:
     second = get_settings()
 
     assert first is second
+
+
+def test_analysis_defaults_and_secret_api_key() -> None:
+    settings = Settings(  # type: ignore[call-arg]
+        _env_file=None,
+        database_url=SecretStr("postgresql+asyncpg://u:p@localhost/db"),
+        gemini_api_key=SecretStr("abc"),
+    )
+    assert settings.analysis_provider_name == "gemini"
+    assert settings.analysis_max_attempts == 3
+    assert "abc" not in repr(settings)
+
+
+def test_processing_timeout_must_exceed_llm_request_timeout() -> None:
+    with pytest.raises(ValidationError, match="greater than"):
+        Settings(  # type: ignore[call-arg]
+            _env_file=None,
+            database_url=SecretStr("postgresql+asyncpg://u:p@localhost/db"),
+            llm_request_timeout_seconds=120,
+            analysis_processing_timeout_seconds=60,
+        )

@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from mesaiq.api.health import router as health_router
+from mesaiq.api.routes.review_analyses import router as review_analyses_router
 from mesaiq.api.routes.review_imports import router as review_imports_router
 from mesaiq.application.use_cases.recover_stale_import_jobs import (
     RecoverStaleImportJobsUseCase,
@@ -76,6 +77,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.include_router(health_router, prefix="/api/v1")
     app.include_router(review_imports_router, prefix="/api/v1")
+    app.include_router(review_analyses_router, prefix="/api/v1")
     return app
 
 

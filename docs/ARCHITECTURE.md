@@ -1,8 +1,8 @@
 # Arquitetura do Sistema — MesaIQ
 
-**Versão:** 1.3
+**Versão:** 1.4
 
-**Status:** Entregas 1 e 2 implementadas; Entrega 3 em andamento
+**Status:** Entregas 1 e 2 implementadas; Entrega 3 implementada (análise com LLM)
 
 **Responsável pelo Projeto:** Desenvolvedor do Projeto (Estudante de Ciência da Computação)
 
@@ -250,6 +250,8 @@ erDiagram
        AND started_at < :stale_before;
      ```
    - Registros recuperados que ainda possuam `attempt_count < max_attempts` tornam-se automaticamente elegíveis para nova tentativa nas próximas rodadas. Quando uma nova tentativa for reservada, um novo `attempt_id` será gerado, invalidando qualquer resposta atrasada da tentativa anterior.
+
+   **Implementação:** `SqlAlchemyAnalysisRepository.reserve_next` aceita `exclude_review_ids` para que uma falha não seja retentada na mesma execução; `ProcessPendingReviewsUseCase` chama `RecoverStaleAnalysesUseCase` antes de reservar. Índices B-tree conforme acima, mais `(status, started_at)` para a recuperação.
 
 5. **Definição da Análise Vigente**:
    A análise vigente de uma avaliação **não é determinada por ordenação temporal arbitrária de qualquer modelo** (`finished_at DESC`), mas sim pela correspondência exata com a **configuração ativa do sistema** (`provider_name`, `model_name`, `prompt_version`), definida de forma centralizada nas configurações da aplicação (`pydantic-settings`). Isso garante reprodutibilidade, estabilidade e viabiliza futuras avaliações comparativas entre modelos sem que um teste pontual substitua as métricas oficiais de produção:

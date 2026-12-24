@@ -150,3 +150,90 @@ class ImportJob(Base):
         DateTime(timezone=True),
         nullable=True,
     )
+
+
+class ReviewAnalysis(Base):
+    """One LLM analysis attempt of a review under a specific AI configuration."""
+
+    __tablename__ = "review_analyses"
+    __table_args__ = (
+        UniqueConstraint(
+            "review_id",
+            "provider_name",
+            "model_name",
+            "prompt_version",
+            name="uq_review_ai_config",
+        ),
+        CheckConstraint(
+            "status IN ('PENDING', 'PROCESSING', 'COMPLETED', 'FAILED')",
+            name="status_valid",
+        ),
+        CheckConstraint(
+            "overall_sentiment IS NULL OR overall_sentiment IN ('positive', 'neutral', 'negative')",
+            name="overall_sentiment_valid",
+        ),
+        CheckConstraint("attempt_count >= 0", name="attempt_count_non_negative"),
+        Index("idx_review_analyses_review_id", "review_id"),
+        Index(
+            "idx_review_analyses_lookup",
+            "provider_name",
+            "model_name",
+            "prompt_version",
+            "status",
+        ),
+        Index("ix_review_analyses_status_started_at", "status", "started_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    review_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("reviews.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    provider_name: Mapped[str] = mapped_column(String(50), nullable=False)
+    model_name: Mapped[str] = mapped_column(String(100), nullable=False)
+    prompt_version: Mapped[str] = mapped_column(String(30), nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="PENDING", server_default="PENDING"
+    )
+    overall_sentiment: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    attempt_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    attempt_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    error_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class ReviewAspect(Base):
+    """A granular aspect extracted by an analysis."""
+
+    __tablename__ = "review_aspects"
+    __table_args__ = (
+        CheckConstraint(
+            "category IN ('food_quality', 'delivery', 'packaging', "
+            "'customer_service', 'price_value', 'other')",
+            name="category_valid",
+        ),
+        CheckConstraint(
+            "sentiment IN ('positive', 'neutral', 'negative')",
+            name="sentiment_valid",
+        ),
+        Index("ix_review_aspects_analysis_id", "analysis_id"),
+        Index("ix_review_aspects_category_sentiment", "category", "sentiment"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    analysis_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("review_analyses.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    category: Mapped[str] = mapped_column(String(30), nullable=False)
+    sentiment: Mapped[str] = mapped_column(String(20), nullable=False)
+    evidence: Mapped[str] = mapped_column(Text, nullable=False)
