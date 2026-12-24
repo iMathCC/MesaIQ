@@ -5,7 +5,7 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
-from mesaiq.api.routes.review_imports import get_uow_factory
+from mesaiq.api.dependencies import get_uow_factory
 from mesaiq.config import Settings
 from mesaiq.domain.entities.restaurant import Restaurant
 from mesaiq.main import create_app

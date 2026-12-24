@@ -1,5 +1,6 @@
 """Repository ports (contracts) for MesaIQ data access."""
 
+from datetime import datetime
 from typing import Protocol
 from uuid import UUID
 
@@ -44,4 +45,18 @@ class ImportJobRepository(Protocol):
 
     async def get_by_id(self, job_id: UUID) -> ImportJob | None:
         """Fetch an ImportJob by its UUID."""
+        ...
+
+    async def fail_stale_processing(
+        self,
+        *,
+        stale_before: datetime,
+        error_summary: str,
+        finished_at: datetime,
+    ) -> int:
+        """Mark PROCESSING jobs started before ``stale_before`` as FAILED.
+
+        Returns:
+            int: number of jobs transitioned to FAILED.
+        """
         ...

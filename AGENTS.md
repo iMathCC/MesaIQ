@@ -27,24 +27,24 @@ Este arquivo define os princípios, regras de conduta técnica, convenções de 
 
 ## 2. Regras por Camada Arquitetural
 
-### 2.1 Domain (`src/domain/`)
+### 2.1 Domain (`src/mesaiq/domain/`)
 - Contém entidades puras, dataclasses nativas do Python, enums, value objects e regras de negócio invariantes.
 - **Proibição**: O domínio não pode depender de Pydantic, SQLAlchemy, FastAPI, Gradio, Gemini SDK, PyTorch, HuggingFace ou qualquer biblioteca externa ou de infraestrutura.
 - O domínio deve depender exclusivamente da biblioteca padrão do Python (`dataclasses`, `enum`, `typing`, `datetime`, `uuid`). Pydantic v2 é reservado para DTOs e validações nas camadas de Application e Presentation.
 
-### 2.2 Application (`src/application/`)
+### 2.2 Application (`src/mesaiq/application/`)
 - Contém casos de uso (use cases), serviços de orquestração (como verificação de citações), DTOs (Data Transfer Objects) e **interfaces abstratas / Protocols** (ports via `typing.Protocol`) para repositórios e provedores externos.
 - Orquestra o fluxo de dados entre repositórios, serviços de IA e o domínio.
 - Utiliza DTOs fortemente tipados (`AnalysisResult`, `LLMResponse`, `ToolCall`, etc.) em vez de dicionários genéricos (`dict`).
 - **Proibição**: Não deve conter lógica específica de framework web (sem requisições HTTP, headers, respostas FastAPI ou componentes Gradio). Não deve instanciar clientes concretos de SDKs de terceiros diretamente.
 
-### 2.3 Infrastructure (`src/infrastructure/`)
+### 2.3 Infrastructure (`src/mesaiq/infrastructure/`)
 - Implementa os contratos definidos na camada de aplicação (adapters).
 - Contém repositórios SQLAlchemy 2, migrations Alembic, integração com PostgreSQL/pgvector, clientes da API Google Gemini (`google-genai`), modelos de embeddings locais (`sentence-transformers` / `transformers`) e leitores de arquivos CSV.
 - Chamadas para modelos de inferência local (embeddings) devem ser despachadas via thread pool para não bloquear o loop de eventos assíncrono.
 - Todo acesso externo (I/O, rede, disco, banco) reside nesta camada.
 
-### 2.4 Presentation (`src/presentation/`)
+### 2.4 Presentation (`src/mesaiq/api/` para REST e `src/mesaiq/presentation/` para a UI Gradio)
 - Responsável pelos pontos de entrada da aplicação: FastAPI routers (APIs REST) e Gradio Blocks (UI conversacional, upload e visualizações analíticas).
 - A interface Gradio é montada no FastAPI sob a rota `/app` via `gr.mount_gradio_app`.
 - **Proibição**: Nenhuma regra de negócio deve ser implementada em rotas de API ou eventos de botões do Gradio. A camada de apresentação deve apenas delegar chamadas para os casos de uso da camada `application`.
@@ -55,7 +55,7 @@ Este arquivo define os princípios, regras de conduta técnica, convenções de 
 
 1. **Abstração de Provedores**:
    - A camada de aplicação deve interagir com serviços de IA via interfaces abstratas (`LLMProvider`, `EmbeddingProvider`).
-   - O uso do Google Gen AI SDK (`google-genai` / Gemini) deve ficar contido em `src/infrastructure/ai/gemini_adapter.py`.
+   - O uso do Google Gen AI SDK (`google-genai` / Gemini) deve ficar contido em `src/mesaiq/infrastructure/ai/gemini_adapter.py`.
 2. **Structured Outputs e Versionamento**:
    - Sempre utilize esquemas estritos (Pydantic models) para instruir o modelo a gerar respostas estruturadas (análise de sentimentos, aspectos, resumos).
    - Registre o status da análise (`PENDING`, `PROCESSING`, `COMPLETED`, `FAILED`), o identificador único da tentativa atual (`attempt_id` UUID para esgrima/fencing de concorrência) e os metadados de auditoria (`provider_name`, `model_name`, `prompt_version`, `attempt_count`, `error_summary`).
@@ -104,3 +104,11 @@ Antes de considerar uma tarefa concluída, o desenvolvedor ou agente deve verifi
 - [ ] Nenhuma chave de API ou segredo está em arquivos de código ou teste.
 - [ ] Nenhuma dependência foi introduzida sem justificativa documentada.
 - [ ] A documentação correspondente em `docs/` foi atualizada se houver mudança de contrato ou comportamento.
+
+---
+
+## 6. Composition Root e Dependências
+
+- Rotas e eventos de UI **não** instanciam repositórios, parsers ou clientes de SDK. Toda montagem de adapters concretos fica em `src/mesaiq/api/dependencies.py` (providers `Depends`), que entrega casos de uso prontos às rotas.
+- Dependências de framework web (`fastapi.Request` etc.) não podem aparecer em `src/mesaiq/infrastructure/`.
+- CI (`.github/workflows/ci.yml`) executa migrations, `ruff`, `mypy` e `pytest` com PostgreSQL real; deve estar verde antes de merge.

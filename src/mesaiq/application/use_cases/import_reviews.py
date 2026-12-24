@@ -1,5 +1,6 @@
 """ImportReviewsUseCase orchestrates the validation, ingestion and auditing of CSV reviews."""
 
+import asyncio
 import copy
 import logging
 from collections.abc import Callable
@@ -18,6 +19,7 @@ from mesaiq.domain.enums import ImportJobStatus
 from mesaiq.domain.exceptions import (
     DomainException,
     EmptyFieldError,
+    FieldTooLongError,
     InvalidRatingError,
 )
 
@@ -97,7 +99,8 @@ class ImportReviewsUseCase:
 
         # Step 3: Parse CSV
         try:
-            raw_rows = self._parser.parse(content)
+            # CPU-bound parsing runs in a worker thread to keep the event loop free.
+            raw_rows = await asyncio.to_thread(self._parser.parse, content)
         except ValueError as exc:
             logger.warning(
                 "Structural failure parsing CSV %s for job %s: %s",
@@ -211,6 +214,15 @@ class ImportReviewsUseCase:
                     RowErrorDetail(
                         line=line_num,
                         field="rating",
+                        reason=str(exc),
+                    )
+                )
+                continue
+            except FieldTooLongError as exc:
+                rejected_errors.append(
+                    RowErrorDetail(
+                        line=line_num,
+                        field=exc.field,
                         reason=str(exc),
                     )
                 )

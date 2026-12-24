@@ -5,11 +5,18 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from mesaiq.api.health import router as health_router
 from mesaiq.api.routes.review_imports import router as review_imports_router
+from mesaiq.application.use_cases.recover_stale_import_jobs import (
+    RecoverStaleImportJobsUseCase,
+)
 from mesaiq.config import Settings, get_settings
 from mesaiq.infrastructure.database.session import create_engine, create_session_factory
+from mesaiq.infrastructure.database.unit_of_work import SqlAlchemyUnitOfWork
+
+logger = logging.getLogger(__name__)
 
 API_VERSION = "0.1.0"
 API_DESCRIPTION = (
@@ -25,6 +32,25 @@ def _configure_logging(log_level: str) -> None:
     )
 
 
+async def _recover_stale_imports(
+    settings: Settings,
+    session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    """Fail ImportJobs left in PROCESSING by a previous crashed process.
+
+    Best effort: an unavailable database must not prevent the app from booting
+    (readiness reports it), so failures are only logged.
+    """
+    use_case = RecoverStaleImportJobsUseCase(
+        uow_factory=lambda: SqlAlchemyUnitOfWork(session_factory),
+        timeout_seconds=settings.import_processing_timeout_seconds,
+    )
+    try:
+        await use_case.execute()
+    except Exception:
+        logger.warning("Could not recover stale import jobs at startup", exc_info=True)
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     """Build and configure the FastAPI application."""
     app_settings = settings or get_settings()
@@ -36,6 +62,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.settings = app_settings
         app.state.db_engine = engine
         app.state.session_factory = create_session_factory(engine)
+        await _recover_stale_imports(app_settings, app.state.session_factory)
         try:
             yield
         finally:

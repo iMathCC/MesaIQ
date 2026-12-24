@@ -9,8 +9,8 @@ from fastapi.testclient import TestClient
 from pydantic import SecretStr
 from sqlalchemy.exc import OperationalError
 
+from mesaiq.api.dependencies import get_db_session
 from mesaiq.config import Settings
-from mesaiq.infrastructure.database.session import get_db_session
 from mesaiq.main import create_app
 from tests.database_guard import validate_test_database_url
 

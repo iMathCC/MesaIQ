@@ -16,6 +16,15 @@ class EmptyFieldError(DomainException):
     """Raised when a mandatory review or entity field is empty."""
 
 
+class FieldTooLongError(DomainException):
+    """Raised when a field exceeds its maximum allowed length."""
+
+    def __init__(self, field: str, max_length: int, actual_length: int) -> None:
+        super().__init__(f"{field} must be at most {max_length} characters, got {actual_length}")
+        self.field = field
+        self.max_length = max_length
+
+
 class InvalidImportJobStateError(DomainException):
     """Raised when an invalid state transition or operation is performed on an ImportJob."""
 

@@ -1,8 +1,8 @@
 # Arquitetura do Sistema — MesaIQ
 
-**Versão:** 1.2
+**Versão:** 1.3
 
-**Status:** Em revisão humana (Entrega 1)
+**Status:** Entregas 1 e 2 implementadas; Entrega 3 em andamento
 
 **Responsável pelo Projeto:** Desenvolvedor do Projeto (Estudante de Ciência da Computação)
 
@@ -102,8 +102,8 @@ erDiagram
     Review {
         uuid id PK
         uuid restaurant_id FK
-        string source_system "Origem: manual_import | synthetic_dataset | google_reviews"
-        string external_id "UK por (restaurant_id, source_system, external_id)"
+        string source_system "Máx. 50 caracteres. Origem: manual_import | synthetic_dataset | google_reviews"
+        string external_id "Máx. 255 caracteres. UK por (restaurant_id, source_system, external_id)"
         int rating "1 a 5"
         text content
         timestamp reviewed_at "Data original da avaliação"

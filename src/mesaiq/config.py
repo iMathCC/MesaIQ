@@ -2,7 +2,7 @@
 
 from functools import lru_cache
 
-from pydantic import SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     database_url: SecretStr
     log_level: str = "INFO"
     max_upload_size_bytes: int = 10 * 1024 * 1024  # 10 MB limit for uploads
+    import_processing_timeout_seconds: int = Field(default=900, gt=0)
 
     @field_validator("database_url")
     @classmethod

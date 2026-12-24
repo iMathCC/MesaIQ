@@ -1,7 +1,7 @@
 # Roadmap de Desenvolvimento — MesaIQ
 
-**Versão:** 1.2
-**Status do Projeto:** Entrega 0 concluída e publicada; Entregas 1 e 2 em revisão humana
+**Versão:** 1.3
+**Status do Projeto:** Entregas 0, 1 e 2 concluídas e mergeadas na `main`; Entrega 3 em andamento
 
 **Responsável pelo Projeto:** Desenvolvedor do Projeto (Estudante de Ciência da Computação)
 
@@ -13,9 +13,9 @@ O desenvolvimento do **MesaIQ** é dividido em 8 etapas incrementais e testávei
 
 ```mermaid
 flowchart LR
-    E0["0. Arquitetura\ne Produto\n(Concluída)"] --> E1["1. Backend\nFoundation\n(Em revisão)"]
-    E1 --> E2["2. Ingestão\n& Dados\n(Em revisão)"]
-    E2 --> E3["3. Análise\ncom LLM"]
+    E0["0. Arquitetura\ne Produto\n(Concluída)"] --> E1["1. Backend\nFoundation\n(Concluída)"]
+    E1 --> E2["2. Ingestão\n& Dados\n(Concluída)"]
+    E2 --> E3["3. Análise\ncom LLM\n(Em andamento)"]
     E3 --> E4["4. Embeddings\n& RAG"]
     E4 --> E5["5. Chatbot &\nTool Calling"]
     E5 --> E6["6. Gradio UI\n& Analytics"]
@@ -41,7 +41,7 @@ flowchart LR
 ---
 
 ### Entrega 1: Backend Foundation
-- **Status:** **EM REVISÃO HUMANA**
+- **Status:** **CONCLUÍDA E MERGEADA**
 - **Objetivo:** Configurar o ecossistema do projeto com `uv`, FastAPI, validação com `pydantic-settings`, verificação de tipos com `mypy`, formatação/linting com `ruff`, SQLAlchemy 2 assíncrono e controle de versões de banco com Alembic.
 - **Tarefas Principais:**
   - [x] Inicializar o `pyproject.toml` e configurar o gerenciador de dependências `uv`.
@@ -55,7 +55,7 @@ flowchart LR
 ---
 
 ### Entrega 2: Review Management & Ingestion
-- **Status:** **EM REVISÃO HUMANA**
+- **Status:** **CONCLUÍDA E MERGEADA**
 - **Objetivo:** Implementar o pipeline síncrono de ingestão de avaliações via arquivos CSV com validação, captura do `source_system`, deduplicação por `(restaurant_id, source_system, external_id)` e auditoria prévia de `ImportJob`.
 - **Tarefas Principais:**
   - [x] Implementar entidades de domínio e DTOs para `Review` (com `source_system`, `reviewed_at` e `imported_at`) e `ImportJob` (com `rows_imported`, `rows_skipped`, `rows_rejected`).
@@ -69,7 +69,7 @@ flowchart LR
 ---
 
 ### Entrega 3: AI Analysis (LLM Structured Outputs)
-- **Status:** Planejada
+- **Status:** Em andamento (branch `feat/ai-analysis`)
 - **Objetivo:** Extrair sentimentos gerais, resumos e aspectos granulares das avaliações através do Google Gemini com Structured Outputs, suportando histórico de análises por configuração ativa, reserva individual atômica e recuperação de análises abandonadas.
 - **Tarefas Principais:**
   - [ ] Criar migrations para as tabelas `review_analyses` e `review_aspects` com restrição única `(review_id, provider_name, model_name, prompt_version)`.

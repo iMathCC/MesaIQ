@@ -2,7 +2,7 @@
 
 import os
 from collections.abc import AsyncIterator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 import pytest
@@ -196,8 +196,10 @@ async def test_real_postgres_multi_batch_rollback_on_failure(
 
     with pytest.raises(RuntimeError, match="Injected database connection failure on batch 2!"):
         async with uow:
-            uow.reviews._batch_size = 2  # type: ignore[attr-defined]
-            real_execute = uow._session.execute  # type: ignore[union-attr]
+            uow.reviews._batch_size = 2
+            uow_session = uow._session
+            assert uow_session is not None
+            real_execute = uow_session.execute
 
             async def injected_execute(statement, *args, **kwargs):  # type: ignore[no-untyped-def]
                 nonlocal batch_count
@@ -208,7 +210,7 @@ async def test_real_postgres_multi_batch_rollback_on_failure(
                         raise RuntimeError("Injected database connection failure on batch 2!")
                 return await real_execute(statement, *args, **kwargs)
 
-            uow._session.execute = injected_execute  # type: ignore[union-attr]
+            uow_session.execute = injected_execute  # type: ignore[method-assign]
 
             # 7. Batch 1 succeeds; Batch 2 raises, escaping the context and
             # triggering automatic rollback in SqlAlchemyUnitOfWork.__aexit__
@@ -336,3 +338,45 @@ async def test_real_postgres_api_upload_flow(
         assert body_reupload["rows_imported"] == 0  # 0 new reviews
         assert body_reupload["rows_skipped"] == 3  # 1 intra-file + 2 existing in DB
         assert body_reupload["rows_rejected"] == 1  # invalid rating
+
+
+async def test_fail_stale_processing_updates_only_old_processing_jobs(
+    async_tracked_restaurants: tuple[async_sessionmaker[AsyncSession], list[UUID]],
+) -> None:
+    """The conditional UPDATE fails only PROCESSING jobs older than the cutoff."""
+    session_factory, tracked_ids = async_tracked_restaurants
+    rest_id = uuid4()
+    tracked_ids.append(rest_id)
+    now = datetime.now(UTC)
+
+    async with session_factory() as session:
+        session.add(RestaurantModel(id=rest_id, name="Stale Jobs"))
+        await session.commit()
+
+    old = ImportJobEntity(restaurant_id=rest_id, started_at=now - timedelta(hours=2))
+    old.start_processing()
+    recent = ImportJobEntity(restaurant_id=rest_id, started_at=now)
+    recent.start_processing()
+
+    async with SqlAlchemyUnitOfWork(session_factory) as uow:
+        await uow.import_jobs.create(old)
+        await uow.import_jobs.create(recent)
+        await uow.commit()
+
+    async with SqlAlchemyUnitOfWork(session_factory) as uow:
+        recovered = await uow.import_jobs.fail_stale_processing(
+            stale_before=now - timedelta(minutes=15),
+            error_summary="abandoned",
+            finished_at=now,
+        )
+        await uow.commit()
+
+    assert recovered == 1
+    async with SqlAlchemyUnitOfWork(session_factory) as uow:
+        reloaded_old = await uow.import_jobs.get_by_id(old.id)
+        reloaded_recent = await uow.import_jobs.get_by_id(recent.id)
+    assert reloaded_old is not None
+    assert reloaded_old.status == ImportJobStatus.FAILED
+    assert reloaded_old.error_summary == "abandoned"
+    assert reloaded_recent is not None
+    assert reloaded_recent.status == ImportJobStatus.PROCESSING
