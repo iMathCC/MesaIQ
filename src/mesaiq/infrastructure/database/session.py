@@ -1,8 +1,5 @@
-"""Asynchronous SQLAlchemy engine, session factory and FastAPI dependency."""
+"""Asynchronous SQLAlchemy engine and session factory."""
 
-from collections.abc import AsyncIterator
-
-from fastapi import Request
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -30,10 +27,3 @@ def create_session_factory(engine: AsyncEngine) -> async_sessionmaker[AsyncSessi
         expire_on_commit=False,
         autoflush=False,
     )
-
-
-async def get_db_session(request: Request) -> AsyncIterator[AsyncSession]:
-    """Provide a request-scoped session and always close it afterwards."""
-    session_factory: async_sessionmaker[AsyncSession] = request.app.state.session_factory
-    async with session_factory() as session:
-        yield session

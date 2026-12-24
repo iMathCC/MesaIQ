@@ -72,6 +72,8 @@ Prioridade: **P0** = bloqueia o checklist/correção; **P1** = deve entrar antes
 
 ### P1 — Antes ou durante a Entrega 3
 
+> **Atualização (2026-12-24):** itens 4–10 resolvidos: CI em `.github/workflows/ci.yml`; composition root em `api/dependencies.py` (rotas recebem o `ImportReviewsUseCase` pronto); `get_db_session` movido para fora da infraestrutura; AGENTS.md alinhado aos caminhos `src/mesaiq/...`; justificativa de `google-genai` no ADR-0004; parse do CSV via `asyncio.to_thread`; `RecoverStaleImportJobsUseCase` executado no startup (`MESAIQ_IMPORT_PROCESSING_TIMEOUT_SECONDS`, padrão 900s) com testes unitários e de integração. Pendência: ativar proteção da `main` exigindo o check de CI.
+
 4. **Sem pipeline de CI.** Não há `.github/workflows/`. Os testes de integração são pulados por padrão (exigem `MESAIQ_TEST_DATABASE_URL`), então hoje nada garante que eles rodam. Antecipar da Entrega 7 um workflow mínimo: serviço `pgvector/pgvector:pg16`, `uv sync`, `alembic upgrade head`, `ruff check`, `ruff format --check`, `mypy .`, `pytest` com a variável setada. Custo baixo, evita regressões como o item 1.
 
 5. **Presentation instancia adapters concretos (composition root espalhado).** `api/routes/review_imports.py` importa e instancia `SqlAlchemyUnitOfWork` e `CsvReviewParserImpl`; `api/health.py` importa `get_db_session` da infraestrutura. Com a Entrega 3 entrando (LLM, worker), isso vai se multiplicar.

@@ -42,6 +42,8 @@ Decidiu-se adotar o padrão **Portas e Adaptadores (Hexagonal Architecture)** pa
    - `GeminiLLMAdapter`: Encapsula o Google Gen AI SDK, valida as saídas com Structured Outputs via schemas Pydantic e traduz tool calls entre o formato interno e a API do Gemini.
    - `E5LocalEmbeddingAdapter`: Carrega localmente o modelo `intfloat/multilingual-e5-small` e aplica a convenção dos prefixos `passage:` e `query:`. Como a inferência local é síncrona e consome CPU/GPU, sua execução a partir de fluxos assíncronos é realizada via thread pool (`asyncio.to_thread` / `run_in_threadpool`).
 
+**Dependência `google-genai`:** adotada por ser o SDK oficial do Google para o Gemini e suportar Structured Outputs nativamente, evitando HTTP manual e frameworks de orquestração (ver Alternativa 2). Seu uso fica restrito a `src/mesaiq/infrastructure/ai/gemini_adapter.py`.
+
 Nenhum arquivo em `domain/` ou `application/` importa `google.genai`, `sentence_transformers`, `torch` ou bibliotecas similares.
 
 ---

@@ -1,7 +1,7 @@
 """API routes for review management and CSV import."""
 
 import logging
-from collections.abc import Callable
+from typing import Annotated
 from uuid import UUID
 
 from fastapi import (
@@ -9,21 +9,17 @@ from fastapi import (
     Depends,
     File,
     HTTPException,
-    Request,
     UploadFile,
     status,
 )
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from mesaiq.api.dependencies import get_import_reviews_use_case, get_settings_dep
 from mesaiq.application.dtos.import_reviews import ImportReviewsResult
-from mesaiq.application.ports.unit_of_work import UnitOfWork
 from mesaiq.application.use_cases.import_reviews import (
     ImportReviewsUseCase,
     RestaurantNotFoundError,
 )
 from mesaiq.config import Settings
-from mesaiq.infrastructure.database.unit_of_work import SqlAlchemyUnitOfWork
-from mesaiq.infrastructure.parsers.csv_review_parser import CsvReviewParserImpl
 
 logger = logging.getLogger(__name__)
 
@@ -31,22 +27,6 @@ router = APIRouter(
     prefix="/restaurants",
     tags=["reviews"],
 )
-
-
-def get_settings_dep(request: Request) -> Settings:
-    """Retrieve app settings from FastAPI app state."""
-    settings: Settings = request.app.state.settings
-    return settings
-
-
-def get_uow_factory(request: Request) -> Callable[[], UnitOfWork]:
-    """Provide a UnitOfWork factory bound to the application's session factory."""
-    session_factory: async_sessionmaker[AsyncSession] = request.app.state.session_factory
-
-    def factory() -> UnitOfWork:
-        return SqlAlchemyUnitOfWork(session_factory)
-
-    return factory
 
 
 @router.post(
@@ -57,9 +37,9 @@ def get_uow_factory(request: Request) -> Callable[[], UnitOfWork]:
 )
 async def import_reviews(
     restaurant_id: UUID,
-    file: UploadFile = File(..., description="CSV file with customer reviews"),  # noqa: B008
-    settings: Settings = Depends(get_settings_dep),  # noqa: B008
-    uow_factory: Callable[[], UnitOfWork] = Depends(get_uow_factory),  # noqa: B008
+    file: Annotated[UploadFile, File(description="CSV file with customer reviews")],
+    settings: Annotated[Settings, Depends(get_settings_dep)],
+    use_case: Annotated[ImportReviewsUseCase, Depends(get_import_reviews_use_case)],
 ) -> ImportReviewsResult:
     """Upload and process a CSV file containing reviews for a restaurant.
 
@@ -99,13 +79,7 @@ async def import_reviews(
 
     content = b"".join(content_chunks)
 
-    # 3. Instantiate parser and use case
-    parser = CsvReviewParserImpl()
-    use_case = ImportReviewsUseCase(
-        uow_factory=uow_factory,
-        parser=parser,
-    )
-
+    # 3. Delegate to the application use case
     try:
         result = await use_case.execute(
             restaurant_id=restaurant_id,

@@ -1,5 +1,6 @@
 """Unit tests for ImportReviewsUseCase using in-memory doubles."""
 
+from datetime import datetime
 from types import TracebackType
 from uuid import UUID, uuid4
 
@@ -64,6 +65,20 @@ class FakeImportJobRepository:
 
     async def get_by_id(self, job_id: UUID) -> ImportJob | None:
         return self.jobs.get(job_id)
+
+    async def fail_stale_processing(
+        self,
+        *,
+        stale_before: datetime,
+        error_summary: str,
+        finished_at: datetime,
+    ) -> int:
+        count = 0
+        for job in self.jobs.values():
+            if job.status == ImportJobStatus.PROCESSING and job.started_at < stale_before:
+                job.fail(error_summary, finished_at=finished_at)
+                count += 1
+        return count
 
 
 class FakeUnitOfWork(UnitOfWork):

@@ -10,7 +10,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from mesaiq.infrastructure.database.session import get_db_session
+from mesaiq.api.dependencies import get_db_session
 
 logger = logging.getLogger(__name__)
 

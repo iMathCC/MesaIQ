@@ -1,8 +1,9 @@
 """SQLAlchemy implementation of ImportJobRepository."""
 
+from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import CursorResult, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from mesaiq.domain.entities.import_job import ImportJob as ImportJobEntity
@@ -76,3 +77,26 @@ class SqlAlchemyImportJobRepository:
             started_at=model.started_at,
             finished_at=model.finished_at,
         )
+
+    async def fail_stale_processing(
+        self,
+        *,
+        stale_before: datetime,
+        error_summary: str,
+        finished_at: datetime,
+    ) -> int:
+        """Mark PROCESSING jobs started before ``stale_before`` as FAILED in one UPDATE."""
+        stmt = (
+            update(ImportJobModel)
+            .where(
+                ImportJobModel.status == ImportJobStatus.PROCESSING.value,
+                ImportJobModel.started_at < stale_before,
+            )
+            .values(
+                status=ImportJobStatus.FAILED.value,
+                error_summary=error_summary,
+                finished_at=finished_at,
+            )
+        )
+        result: CursorResult[tuple[()]] = await self._session.execute(stmt)  # type: ignore[assignment]
+        return result.rowcount
