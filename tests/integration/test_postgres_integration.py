@@ -196,8 +196,10 @@ async def test_real_postgres_multi_batch_rollback_on_failure(
 
     with pytest.raises(RuntimeError, match="Injected database connection failure on batch 2!"):
         async with uow:
-            uow.reviews._batch_size = 2  # type: ignore[attr-defined]
-            real_execute = uow._session.execute  # type: ignore[union-attr]
+            uow.reviews._batch_size = 2
+            uow_session = uow._session
+            assert uow_session is not None
+            real_execute = uow_session.execute
 
             async def injected_execute(statement, *args, **kwargs):  # type: ignore[no-untyped-def]
                 nonlocal batch_count
@@ -208,7 +210,7 @@ async def test_real_postgres_multi_batch_rollback_on_failure(
                         raise RuntimeError("Injected database connection failure on batch 2!")
                 return await real_execute(statement, *args, **kwargs)
 
-            uow._session.execute = injected_execute  # type: ignore[union-attr]
+            uow_session.execute = injected_execute  # type: ignore[method-assign]
 
             # 7. Batch 1 succeeds; Batch 2 raises, escaping the context and
             # triggering automatic rollback in SqlAlchemyUnitOfWork.__aexit__

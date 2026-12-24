@@ -18,6 +18,7 @@ from mesaiq.domain.enums import ImportJobStatus
 from mesaiq.domain.exceptions import (
     DomainException,
     EmptyFieldError,
+    FieldTooLongError,
     InvalidRatingError,
 )
 
@@ -211,6 +212,15 @@ class ImportReviewsUseCase:
                     RowErrorDetail(
                         line=line_num,
                         field="rating",
+                        reason=str(exc),
+                    )
+                )
+                continue
+            except FieldTooLongError as exc:
+                rejected_errors.append(
+                    RowErrorDetail(
+                        line=line_num,
+                        field=exc.field,
                         reason=str(exc),
                     )
                 )

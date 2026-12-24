@@ -255,6 +255,33 @@ class TestImportReviewsUseCase:
         assert result.errors[2].field == "reviewed_at"
 
     @pytest.mark.asyncio
+    async def test_import_rejects_rows_with_fields_too_long(self) -> None:
+        long_source = "s" * 51
+        long_external = "e" * 256
+        csv_data = (
+            "source_system,external_id,rating,content,reviewed_at\n"
+            f"{long_source},rev-001,5,Fonte longa,2026-10-12T14:30:00\n"
+            f"google,{long_external},4,Id longo,2026-10-12T15:00:00\n"
+            "google,rev-003,5,Valida,2026-10-12T16:00:00\n"
+        ).encode()
+        use_case = ImportReviewsUseCase(
+            uow_factory=self.make_uow_factory,
+            parser=self.parser,
+        )
+
+        result = await use_case.execute(
+            restaurant_id=self.restaurant_id,
+            filename="reviews.csv",
+            content=csv_data,
+        )
+
+        assert result.status == ImportJobStatus.COMPLETED
+        assert result.rows_imported == 1
+        assert result.rows_rejected == 2
+        assert result.rows_total == 3
+        assert [e.field for e in result.errors] == ["source_system", "external_id"]
+
+    @pytest.mark.asyncio
     async def test_import_skips_database_duplicates(self) -> None:
         # Pre-seed review in repo
         existing_key = (self.restaurant_id, "google", "rev-already-there")

@@ -4,7 +4,10 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
-from mesaiq.domain.exceptions import EmptyFieldError, InvalidRatingError
+from mesaiq.domain.exceptions import EmptyFieldError, FieldTooLongError, InvalidRatingError
+
+MAX_SOURCE_SYSTEM_LENGTH = 50
+MAX_EXTERNAL_ID_LENGTH = 255
 
 
 @dataclass(frozen=True)
@@ -27,6 +30,12 @@ class Review:
             raise EmptyFieldError("external_id cannot be empty")
         if not self.content or not self.content.strip():
             raise EmptyFieldError("content cannot be empty")
+        if len(self.source_system) > MAX_SOURCE_SYSTEM_LENGTH:
+            raise FieldTooLongError(
+                "source_system", MAX_SOURCE_SYSTEM_LENGTH, len(self.source_system)
+            )
+        if len(self.external_id) > MAX_EXTERNAL_ID_LENGTH:
+            raise FieldTooLongError("external_id", MAX_EXTERNAL_ID_LENGTH, len(self.external_id))
         if self.rating < 1 or self.rating > 5:
             raise InvalidRatingError(f"Rating must be between 1 and 5, got {self.rating}")
         # Ensure reviewed_at is timezone-aware; if naive, assume UTC

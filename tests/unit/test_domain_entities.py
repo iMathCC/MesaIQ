@@ -11,10 +11,16 @@ from mesaiq.domain.entities.review import Review
 from mesaiq.domain.enums import ImportJobStatus
 from mesaiq.domain.exceptions import (
     EmptyFieldError,
+    FieldTooLongError,
     InconsistentCountersError,
     InvalidImportJobStateError,
     InvalidRatingError,
 )
+
+
+def _status_of(job: ImportJob) -> ImportJobStatus:
+    """Read the status without mypy narrowing it across state transitions."""
+    return job.status
 
 
 class TestRestaurantEntity:
@@ -107,6 +113,39 @@ class TestReviewEntity:
                 reviewed_at=datetime.now(UTC),
             )
 
+    def test_review_fields_exceeding_max_length_raise(self) -> None:
+        with pytest.raises(FieldTooLongError, match="source_system must be at most 50"):
+            Review(
+                restaurant_id=uuid4(),
+                source_system="s" * 51,
+                external_id="rev-123",
+                rating=3,
+                content="OK",
+                reviewed_at=datetime.now(UTC),
+            )
+
+        with pytest.raises(FieldTooLongError, match="external_id must be at most 255"):
+            Review(
+                restaurant_id=uuid4(),
+                source_system="google",
+                external_id="e" * 256,
+                rating=3,
+                content="OK",
+                reviewed_at=datetime.now(UTC),
+            )
+
+    def test_review_fields_at_max_length_are_accepted(self) -> None:
+        review = Review(
+            restaurant_id=uuid4(),
+            source_system="s" * 50,
+            external_id="e" * 255,
+            rating=3,
+            content="OK",
+            reviewed_at=datetime.now(UTC),
+        )
+        assert len(review.source_system) == 50
+        assert len(review.external_id) == 255
+
     def test_review_naive_datetime_becomes_timezone_aware(self) -> None:
         naive = datetime(2026, 10, 15, 12, 0, 0)
         review = Review(
@@ -156,10 +195,10 @@ class TestImportJobEntity:
 
     def test_state_transitions(self) -> None:
         job = ImportJob(restaurant_id=uuid4())
-        assert job.status == ImportJobStatus.PENDING
+        assert _status_of(job) == ImportJobStatus.PENDING
 
         job.start_processing()
-        assert job.status == ImportJobStatus.PROCESSING
+        assert _status_of(job) == ImportJobStatus.PROCESSING
 
         # Cannot start processing again
         with pytest.raises(InvalidImportJobStateError, match="Cannot start processing"):
@@ -167,7 +206,7 @@ class TestImportJobEntity:
 
         # Complete job with valid counters
         job.complete(rows_total=5, rows_imported=3, rows_skipped=1, rows_rejected=1)
-        assert job.status == ImportJobStatus.COMPLETED
+        assert _status_of(job) == ImportJobStatus.COMPLETED
         assert job.rows_total == 5
         assert job.rows_imported == 3
         assert job.rows_skipped == 1
