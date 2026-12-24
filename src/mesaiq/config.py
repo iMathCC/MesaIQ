@@ -2,7 +2,7 @@
 
 from functools import lru_cache
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -30,6 +30,16 @@ class Settings(BaseSettings):
     max_upload_size_bytes: int = 10 * 1024 * 1024  # 10 MB limit for uploads
     import_processing_timeout_seconds: int = Field(default=900, gt=0)
 
+    # --- AI analysis (active configuration defines the "current" analysis) ---
+    gemini_api_key: SecretStr | None = None
+    analysis_provider_name: str = "gemini"
+    analysis_model_name: str = "gemini-2.5-flash"
+    analysis_prompt_version: str = "v1"
+    analysis_max_attempts: int = Field(default=3, ge=1)
+    analysis_batch_limit: int = Field(default=20, ge=1, le=100)
+    llm_request_timeout_seconds: float = Field(default=60.0, gt=0)
+    analysis_processing_timeout_seconds: int = Field(default=300, gt=0)
+
     @field_validator("database_url")
     @classmethod
     def validate_database_url(cls, value: SecretStr) -> SecretStr:
@@ -38,6 +48,16 @@ class Settings(BaseSettings):
         if not url.startswith("postgresql+asyncpg://"):
             raise ValueError("MESAIQ_DATABASE_URL must start with postgresql+asyncpg://")
         return value
+
+    @model_validator(mode="after")
+    def validate_analysis_timeouts(self) -> "Settings":
+        """The abandonment timeout must exceed the LLM request timeout with margin."""
+        if self.analysis_processing_timeout_seconds <= self.llm_request_timeout_seconds:
+            raise ValueError(
+                "MESAIQ_ANALYSIS_PROCESSING_TIMEOUT_SECONDS must be greater than "
+                "MESAIQ_LLM_REQUEST_TIMEOUT_SECONDS"
+            )
+        return self
 
     @field_validator("log_level")
     @classmethod

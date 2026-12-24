@@ -11,10 +11,11 @@ from pydantic import SecretStr
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
+from mesaiq.application.dtos.analysis import AnalysisConfig, AnalysisResult, AspectResult
 from mesaiq.config import Settings
 from mesaiq.domain.entities.import_job import ImportJob as ImportJobEntity
 from mesaiq.domain.entities.review import Review as ReviewEntity
-from mesaiq.domain.enums import ImportJobStatus
+from mesaiq.domain.enums import AnalysisStatus, AspectCategory, ImportJobStatus, Sentiment
 from mesaiq.infrastructure.database.models import ImportJob as ImportJobModel
 from mesaiq.infrastructure.database.models import Restaurant as RestaurantModel
 from mesaiq.infrastructure.database.models import Review as ReviewModel
@@ -380,3 +381,258 @@ async def test_fail_stale_processing_updates_only_old_processing_jobs(
     assert reloaded_old.error_summary == "abandoned"
     assert reloaded_recent is not None
     assert reloaded_recent.status == ImportJobStatus.PROCESSING
+
+
+# --- Review analyses (Entrega 3) -------------------------------------------------
+
+ANALYSIS_CONFIG = AnalysisConfig(provider_name="gemini", model_name="m1", prompt_version="v1")
+ANALYSIS_RESULT = AnalysisResult(
+    overall_sentiment=Sentiment.NEGATIVE,
+    summary="Entrega lenta.",
+    aspects=[
+        AspectResult(
+            category=AspectCategory.DELIVERY, sentiment=Sentiment.NEGATIVE, evidence="demorou"
+        ),
+        AspectResult(
+            category=AspectCategory.FOOD_QUALITY, sentiment=Sentiment.POSITIVE, evidence="saborosa"
+        ),
+    ],
+)
+
+
+async def _seed_reviews(
+    session_factory: async_sessionmaker[AsyncSession],
+    tracked_ids: list[UUID],
+    count: int,
+) -> tuple[UUID, list[ReviewEntity]]:
+    rest_id = uuid4()
+    tracked_ids.append(rest_id)
+    reviews = [
+        ReviewEntity(
+            restaurant_id=rest_id,
+            source_system="google",
+            external_id=f"an-{i}",
+            rating=4,
+            content=f"Comida saborosa mas demorou {i}",
+            reviewed_at=datetime(2026, 1, i + 1, tzinfo=UTC),
+        )
+        for i in range(count)
+    ]
+    async with SqlAlchemyUnitOfWork(session_factory) as uow:
+        async with session_factory() as session:
+            session.add(RestaurantModel(id=rest_id, name="Analises"))
+            await session.commit()
+        await uow.reviews.insert_many_if_not_exists(reviews)
+        await uow.commit()
+    return rest_id, reviews
+
+
+async def test_reserve_complete_persists_aspects_and_is_current(
+    async_tracked_restaurants: tuple[async_sessionmaker[AsyncSession], list[UUID]],
+) -> None:
+    session_factory, tracked_ids = async_tracked_restaurants
+    rest_id, reviews = await _seed_reviews(session_factory, tracked_ids, 2)
+
+    attempt_id = uuid4()
+    now = datetime.now(UTC)
+    async with SqlAlchemyUnitOfWork(session_factory) as uow:
+        reserved = await uow.analyses.reserve_next(
+            restaurant_id=rest_id,
+            config=ANALYSIS_CONFIG,
+            max_attempts=3,
+            attempt_id=attempt_id,
+            now=now,
+        )
+        await uow.commit()
+    assert reserved is not None
+    assert reserved.review_id == reviews[0].id  # oldest reviewed_at first
+    assert reserved.attempt_count == 1
+
+    async with SqlAlchemyUnitOfWork(session_factory) as uow:
+        assert await uow.analyses.complete(
+            analysis_id=reserved.analysis_id,
+            attempt_id=attempt_id,
+            result=ANALYSIS_RESULT,
+            finished_at=now,
+        )
+        await uow.commit()
+
+    async with SqlAlchemyUnitOfWork(session_factory) as uow:
+        current = await uow.analyses.get_current(review_id=reviews[0].id, config=ANALYSIS_CONFIG)
+        other_config = AnalysisConfig("gemini", "m2", "v1")
+        assert await uow.analyses.get_current(review_id=reviews[0].id, config=other_config) is None
+    assert current is not None
+    assert current.status == AnalysisStatus.COMPLETED
+    assert current.overall_sentiment == Sentiment.NEGATIVE
+    assert {a.category for a in current.aspects} == {
+        AspectCategory.DELIVERY,
+        AspectCategory.FOOD_QUALITY,
+    }
+
+    # The completed review is no longer eligible; the second one is.
+    async with SqlAlchemyUnitOfWork(session_factory) as uow:
+        nxt = await uow.analyses.reserve_next(
+            restaurant_id=rest_id,
+            config=ANALYSIS_CONFIG,
+            max_attempts=3,
+            attempt_id=uuid4(),
+            now=now,
+        )
+        await uow.commit()
+    assert nxt is not None
+    assert nxt.review_id == reviews[1].id
+
+
+async def test_stale_attempt_is_fenced_and_persists_nothing(
+    async_tracked_restaurants: tuple[async_sessionmaker[AsyncSession], list[UUID]],
+) -> None:
+    session_factory, tracked_ids = async_tracked_restaurants
+    rest_id, reviews = await _seed_reviews(session_factory, tracked_ids, 1)
+    now = datetime.now(UTC)
+
+    old_attempt = uuid4()
+    async with SqlAlchemyUnitOfWork(session_factory) as uow:
+        first = await uow.analyses.reserve_next(
+            restaurant_id=rest_id,
+            config=ANALYSIS_CONFIG,
+            max_attempts=3,
+            attempt_id=old_attempt,
+            now=now - timedelta(hours=1),
+        )
+        await uow.commit()
+    assert first is not None
+
+    # Timeout recovery fails it; a new attempt re-reserves with a new attempt_id.
+    async with SqlAlchemyUnitOfWork(session_factory) as uow:
+        assert (
+            await uow.analyses.fail_stale_processing(
+                stale_before=now - timedelta(minutes=5),
+                error_summary="abandoned",
+                finished_at=now,
+            )
+            >= 1
+        )
+        new_attempt = uuid4()
+        second = await uow.analyses.reserve_next(
+            restaurant_id=rest_id,
+            config=ANALYSIS_CONFIG,
+            max_attempts=3,
+            attempt_id=new_attempt,
+            now=now,
+        )
+        await uow.commit()
+    assert second is not None
+    assert second.analysis_id == first.analysis_id
+    assert second.attempt_count == 2
+
+    # The late result of the old attempt is rejected for both complete and fail.
+    async with SqlAlchemyUnitOfWork(session_factory) as uow:
+        assert not await uow.analyses.complete(
+            analysis_id=first.analysis_id,
+            attempt_id=old_attempt,
+            result=ANALYSIS_RESULT,
+            finished_at=now,
+        )
+        assert not await uow.analyses.fail(
+            analysis_id=first.analysis_id,
+            attempt_id=old_attempt,
+            error_summary="late",
+            finished_at=now,
+        )
+        await uow.commit()
+
+    async with SqlAlchemyUnitOfWork(session_factory) as uow:
+        current = await uow.analyses.get_current(review_id=reviews[0].id, config=ANALYSIS_CONFIG)
+    assert current is not None
+    assert current.status == AnalysisStatus.PROCESSING
+    assert current.attempt_id == new_attempt
+    assert current.aspects == []
+    assert current.summary is None
+
+
+async def test_failed_analysis_respects_max_attempts_and_exclusions(
+    async_tracked_restaurants: tuple[async_sessionmaker[AsyncSession], list[UUID]],
+) -> None:
+    session_factory, tracked_ids = async_tracked_restaurants
+    rest_id, reviews = await _seed_reviews(session_factory, tracked_ids, 1)
+    now = datetime.now(UTC)
+
+    for expected_attempt in (1, 2):
+        attempt = uuid4()
+        async with SqlAlchemyUnitOfWork(session_factory) as uow:
+            reserved = await uow.analyses.reserve_next(
+                restaurant_id=rest_id,
+                config=ANALYSIS_CONFIG,
+                max_attempts=2,
+                attempt_id=attempt,
+                now=now,
+            )
+            assert reserved is not None
+            assert reserved.attempt_count == expected_attempt
+            assert await uow.analyses.fail(
+                analysis_id=reserved.analysis_id,
+                attempt_id=attempt,
+                error_summary="boom",
+                finished_at=now,
+            )
+            await uow.commit()
+
+    async with SqlAlchemyUnitOfWork(session_factory) as uow:
+        exhausted = await uow.analyses.reserve_next(
+            restaurant_id=rest_id,
+            config=ANALYSIS_CONFIG,
+            max_attempts=2,
+            attempt_id=uuid4(),
+            now=now,
+        )
+        # A higher limit makes it eligible again, unless excluded for this run.
+        excluded = await uow.analyses.reserve_next(
+            restaurant_id=rest_id,
+            config=ANALYSIS_CONFIG,
+            max_attempts=5,
+            attempt_id=uuid4(),
+            now=now,
+            exclude_review_ids=frozenset({reviews[0].id}),
+        )
+    assert exhausted is None
+    assert excluded is None
+
+
+async def test_concurrent_reservations_never_share_a_review(
+    async_tracked_restaurants: tuple[async_sessionmaker[AsyncSession], list[UUID]],
+) -> None:
+    """Two open transactions reserve different reviews thanks to SKIP LOCKED."""
+    session_factory, tracked_ids = async_tracked_restaurants
+    rest_id, _ = await _seed_reviews(session_factory, tracked_ids, 2)
+    now = datetime.now(UTC)
+
+    async with SqlAlchemyUnitOfWork(session_factory) as uow_a:
+        a = await uow_a.analyses.reserve_next(
+            restaurant_id=rest_id,
+            config=ANALYSIS_CONFIG,
+            max_attempts=3,
+            attempt_id=uuid4(),
+            now=now,
+        )
+        async with SqlAlchemyUnitOfWork(session_factory) as uow_b:
+            b = await uow_b.analyses.reserve_next(
+                restaurant_id=rest_id,
+                config=ANALYSIS_CONFIG,
+                max_attempts=3,
+                attempt_id=uuid4(),
+                now=now,
+            )
+            third = await uow_b.analyses.reserve_next(
+                restaurant_id=rest_id,
+                config=ANALYSIS_CONFIG,
+                max_attempts=3,
+                attempt_id=uuid4(),
+                now=now,
+            )
+            await uow_b.commit()
+        await uow_a.commit()
+
+    assert a is not None
+    assert b is not None
+    assert a.review_id != b.review_id
+    assert third is None

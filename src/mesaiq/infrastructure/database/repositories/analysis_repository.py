@@ -1,0 +1,251 @@
+"""SQLAlchemy implementation of AnalysisRepository (reservation + attempt fencing)."""
+
+from datetime import datetime
+from uuid import UUID
+
+from sqlalchemy import CursorResult, select, true, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from mesaiq.application.dtos.analysis import AnalysisConfig, AnalysisResult, ReservedAnalysis
+from mesaiq.domain.entities.review_analysis import ReviewAnalysis as AnalysisEntity
+from mesaiq.domain.entities.review_analysis import ReviewAspect as AspectEntity
+from mesaiq.domain.enums import AnalysisStatus, AspectCategory, Sentiment
+from mesaiq.infrastructure.database.models import Review as ReviewModel
+from mesaiq.infrastructure.database.models import ReviewAnalysis as AnalysisModel
+from mesaiq.infrastructure.database.models import ReviewAspect as AspectModel
+
+_PROCESSING = AnalysisStatus.PROCESSING.value
+
+
+class SqlAlchemyAnalysisRepository:
+    """Repository adapter for ReviewAnalysis persistence."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def reserve_next(
+        self,
+        *,
+        restaurant_id: UUID,
+        config: AnalysisConfig,
+        max_attempts: int,
+        attempt_id: UUID,
+        now: datetime,
+        exclude_review_ids: frozenset[UUID] = frozenset(),
+    ) -> ReservedAnalysis | None:
+        """Lock one eligible review and set its analysis to PROCESSING."""
+        stmt = (
+            select(
+                ReviewModel.id, ReviewModel.content, AnalysisModel.id, AnalysisModel.attempt_count
+            )
+            .outerjoin(
+                AnalysisModel,
+                (AnalysisModel.review_id == ReviewModel.id)
+                & (AnalysisModel.provider_name == config.provider_name)
+                & (AnalysisModel.model_name == config.model_name)
+                & (AnalysisModel.prompt_version == config.prompt_version),
+            )
+            .where(
+                ReviewModel.restaurant_id == restaurant_id,
+                ReviewModel.id.not_in(exclude_review_ids) if exclude_review_ids else true(),
+                (AnalysisModel.id.is_(None))
+                | (AnalysisModel.status == AnalysisStatus.PENDING.value)
+                | (
+                    (AnalysisModel.status == AnalysisStatus.FAILED.value)
+                    & (AnalysisModel.attempt_count < max_attempts)
+                ),
+            )
+            .order_by(ReviewModel.reviewed_at.asc(), ReviewModel.id.asc())
+            .limit(1)
+            .with_for_update(of=ReviewModel, skip_locked=True)
+        )
+        row = (await self._session.execute(stmt)).first()
+        if row is None:
+            return None
+
+        review_id, content, analysis_id, current_attempts = row
+        if analysis_id is None:
+            model = AnalysisModel(
+                review_id=review_id,
+                provider_name=config.provider_name,
+                model_name=config.model_name,
+                prompt_version=config.prompt_version,
+                status=_PROCESSING,
+                attempt_count=1,
+                attempt_id=attempt_id,
+                started_at=now,
+            )
+            self._session.add(model)
+            await self._session.flush()
+            return ReservedAnalysis(
+                analysis_id=model.id,
+                review_id=review_id,
+                content=content,
+                attempt_id=attempt_id,
+                attempt_count=1,
+            )
+
+        new_count = current_attempts + 1
+        await self._session.execute(
+            update(AnalysisModel)
+            .where(AnalysisModel.id == analysis_id)
+            .values(
+                status=_PROCESSING,
+                attempt_id=attempt_id,
+                attempt_count=new_count,
+                started_at=now,
+                finished_at=None,
+                error_summary=None,
+            )
+        )
+        return ReservedAnalysis(
+            analysis_id=analysis_id,
+            review_id=review_id,
+            content=content,
+            attempt_id=attempt_id,
+            attempt_count=new_count,
+        )
+
+    async def complete(
+        self,
+        *,
+        analysis_id: UUID,
+        attempt_id: UUID,
+        result: AnalysisResult,
+        finished_at: datetime,
+    ) -> bool:
+        """Conditionally persist COMPLETED plus aspects; False if fenced out."""
+        stmt = (
+            update(AnalysisModel)
+            .where(
+                AnalysisModel.id == analysis_id,
+                AnalysisModel.attempt_id == attempt_id,
+                AnalysisModel.status == _PROCESSING,
+            )
+            .values(
+                status=AnalysisStatus.COMPLETED.value,
+                overall_sentiment=result.overall_sentiment.value,
+                summary=result.summary,
+                error_summary=None,
+                finished_at=finished_at,
+            )
+        )
+        outcome: CursorResult[tuple[()]] = await self._session.execute(stmt)  # type: ignore[assignment]
+        if outcome.rowcount != 1:
+            return False
+
+        self._session.add_all(
+            AspectModel(
+                analysis_id=analysis_id,
+                category=aspect.category.value,
+                sentiment=aspect.sentiment.value,
+                evidence=aspect.evidence,
+            )
+            for aspect in result.aspects
+        )
+        await self._session.flush()
+        return True
+
+    async def fail(
+        self,
+        *,
+        analysis_id: UUID,
+        attempt_id: UUID,
+        error_summary: str,
+        finished_at: datetime,
+    ) -> bool:
+        """Conditionally mark FAILED; False if fenced out."""
+        stmt = (
+            update(AnalysisModel)
+            .where(
+                AnalysisModel.id == analysis_id,
+                AnalysisModel.attempt_id == attempt_id,
+                AnalysisModel.status == _PROCESSING,
+            )
+            .values(
+                status=AnalysisStatus.FAILED.value,
+                error_summary=error_summary,
+                finished_at=finished_at,
+            )
+        )
+        outcome: CursorResult[tuple[()]] = await self._session.execute(stmt)  # type: ignore[assignment]
+        return outcome.rowcount == 1
+
+    async def fail_stale_processing(
+        self,
+        *,
+        stale_before: datetime,
+        error_summary: str,
+        finished_at: datetime,
+    ) -> int:
+        """Mark abandoned PROCESSING analyses as FAILED in one UPDATE."""
+        stmt = (
+            update(AnalysisModel)
+            .where(
+                AnalysisModel.status == _PROCESSING,
+                AnalysisModel.started_at < stale_before,
+            )
+            .values(
+                status=AnalysisStatus.FAILED.value,
+                error_summary=error_summary,
+                finished_at=finished_at,
+            )
+        )
+        outcome: CursorResult[tuple[()]] = await self._session.execute(stmt)  # type: ignore[assignment]
+        return outcome.rowcount
+
+    async def get_current(
+        self,
+        *,
+        review_id: UUID,
+        config: AnalysisConfig,
+    ) -> AnalysisEntity | None:
+        """Return the analysis for the active configuration, with its aspects."""
+        stmt = select(AnalysisModel).where(
+            AnalysisModel.review_id == review_id,
+            AnalysisModel.provider_name == config.provider_name,
+            AnalysisModel.model_name == config.model_name,
+            AnalysisModel.prompt_version == config.prompt_version,
+        )
+        model = (await self._session.execute(stmt)).scalar_one_or_none()
+        if model is None:
+            return None
+
+        aspect_rows = (
+            (
+                await self._session.execute(
+                    select(AspectModel)
+                    .where(AspectModel.analysis_id == model.id)
+                    .order_by(AspectModel.category, AspectModel.id)
+                )
+            )
+            .scalars()
+            .all()
+        )
+        return AnalysisEntity(
+            id=model.id,
+            review_id=model.review_id,
+            provider_name=model.provider_name,
+            model_name=model.model_name,
+            prompt_version=model.prompt_version,
+            status=AnalysisStatus(model.status),
+            overall_sentiment=Sentiment(model.overall_sentiment)
+            if model.overall_sentiment
+            else None,
+            summary=model.summary,
+            aspects=[
+                AspectEntity(
+                    id=a.id,
+                    category=AspectCategory(a.category),
+                    sentiment=Sentiment(a.sentiment),
+                    evidence=a.evidence,
+                )
+                for a in aspect_rows
+            ],
+            attempt_count=model.attempt_count,
+            attempt_id=model.attempt_id,
+            error_summary=model.error_summary,
+            started_at=model.started_at,
+            finished_at=model.finished_at,
+            created_at=model.created_at,
+        )

@@ -163,3 +163,11 @@ Organizado por horizonte. Nada aqui deve ser antecipado sem necessidade (AGENTS.
 ## 7. Acesso ao repositório
 
 O ambiente tem `gh` autenticado como `iMathCC` com permissão **ADMIN** em `iMathCC/MesaIQ`, e a branch `main` **não tem proteção**. Portanto é tecnicamente possível fazer commit, push, abrir PR e mergear a partir daqui. Pelo AGENTS.md §1.6, essas operações só devem ser feitas com pedido explícito. Recomenda-se ativar proteção na `main` (exigir PR e CI verde) assim que o workflow do item 4 existir.
+
+---
+
+## 8. Atualização — Entrega 3 (2026-12-24)
+
+Implementados: entidades/enums de análise, migration `a3c1d7e5b210`, `SqlAlchemyAnalysisRepository` (reserva `FOR UPDATE OF r SKIP LOCKED`, UPDATE condicional com `attempt_id`), `LLMProvider` + `GeminiLLMAdapter`, `ProcessPendingReviewsUseCase`, `RecoverStaleAnalysesUseCase`, configuração ativa em `Settings` e endpoint de gatilho. Testes: unitários (fakes), adapter com SDK falso e integração com PostgreSQL real (fencing, `max_attempts`, concorrência com `SKIP LOCKED`).
+
+Pendente: validação com chave real, checagem server-side de `evidence` literal, worker contínuo e coleta de tokens/latência (Entrega 7).

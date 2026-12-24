@@ -4,6 +4,7 @@ from types import TracebackType
 from typing import Protocol
 
 from mesaiq.application.ports.repositories import (
+    AnalysisRepository,
     ImportJobRepository,
     RestaurantRepository,
     ReviewRepository,
@@ -16,6 +17,7 @@ class UnitOfWork(Protocol):
     restaurants: RestaurantRepository
     reviews: ReviewRepository
     import_jobs: ImportJobRepository
+    analyses: AnalysisRepository
 
     async def __aenter__(self) -> "UnitOfWork": ...
 

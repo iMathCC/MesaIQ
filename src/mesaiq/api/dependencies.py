@@ -8,12 +8,15 @@ and never instantiate repositories, parsers or SDK clients themselves.
 from collections.abc import AsyncIterator, Callable
 from typing import Annotated
 
-from fastapi import Depends, Request
+from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from mesaiq.application.dtos.analysis import AnalysisConfig
 from mesaiq.application.ports.unit_of_work import UnitOfWork
 from mesaiq.application.use_cases.import_reviews import ImportReviewsUseCase
+from mesaiq.application.use_cases.process_pending_reviews import ProcessPendingReviewsUseCase
 from mesaiq.config import Settings
+from mesaiq.infrastructure.ai.gemini_adapter import PROVIDER_NAME, GeminiLLMAdapter
 from mesaiq.infrastructure.database.unit_of_work import SqlAlchemyUnitOfWork
 from mesaiq.infrastructure.parsers.csv_review_parser import CsvReviewParserImpl
 
@@ -46,3 +49,31 @@ def get_import_reviews_use_case(
 ) -> ImportReviewsUseCase:
     """Assemble the review import use case with its concrete adapters."""
     return ImportReviewsUseCase(uow_factory=uow_factory, parser=CsvReviewParserImpl())
+
+
+def get_process_pending_reviews_use_case(
+    settings: Annotated[Settings, Depends(get_settings_dep)],
+    uow_factory: Annotated[Callable[[], UnitOfWork], Depends(get_uow_factory)],
+) -> ProcessPendingReviewsUseCase:
+    """Assemble the LLM analysis use case; 503 when the provider is not configured."""
+    if settings.analysis_provider_name != PROVIDER_NAME or settings.gemini_api_key is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="LLM provider is not configured.",
+        )
+    llm = GeminiLLMAdapter(
+        api_key=settings.gemini_api_key,
+        model_name=settings.analysis_model_name,
+        request_timeout_seconds=settings.llm_request_timeout_seconds,
+    )
+    return ProcessPendingReviewsUseCase(
+        uow_factory=uow_factory,
+        llm=llm,
+        config=AnalysisConfig(
+            provider_name=settings.analysis_provider_name,
+            model_name=settings.analysis_model_name,
+            prompt_version=settings.analysis_prompt_version,
+        ),
+        max_attempts=settings.analysis_max_attempts,
+        processing_timeout_seconds=settings.analysis_processing_timeout_seconds,
+    )
