@@ -84,6 +84,7 @@ TOOLS: dict[str, type[ToolArguments]] = {
     "search_reviews": SearchReviewsArguments,
     "get_review_details": ReviewDetailsArguments,
 }
+METRIC_TOOLS = frozenset({"get_review_metrics", "get_top_issues"})
 
 
 @dataclass(frozen=True)
@@ -189,6 +190,11 @@ class Metric:
     rating: int | None = None
 
     @property
+    def exact_value(self) -> int | float:
+        """Counts are integers, never 26.0."""
+        return int(self.value) if self.unit == MetricUnit.COUNT else self.value
+
+    @property
     def display_value(self) -> str:
         """The value as it must be written in Brazilian Portuguese: 1.234, 3,16 or 41,11%."""
         text = f"{self.value:,.0f}" if self.value == int(self.value) else f"{self.value:,.2f}"
@@ -234,6 +240,21 @@ class Coverage:
     reviews: int
     without_analysis: int
     without_vector: int
+
+    def warnings(self, *, analysis: bool, vectors: bool) -> list[str]:
+        """Explain what is missing, in the parts that were used."""
+        warnings = []
+        if analysis and self.without_analysis:
+            warnings.append(
+                f"{self.without_analysis} de {self.reviews} avaliações do restaurante "
+                "ainda não têm análise e ficam fora dos números de sentimento e de críticas."
+            )
+        if vectors and self.without_vector:
+            warnings.append(
+                f"{self.without_vector} de {self.reviews} avaliações do restaurante "
+                "ainda não têm vetor e ficam fora da busca."
+            )
+        return warnings
 
 
 @dataclass

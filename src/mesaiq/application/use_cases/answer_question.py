@@ -9,6 +9,7 @@ from uuid import UUID
 
 from mesaiq.application.dtos.analysis import AnalysisConfig
 from mesaiq.application.dtos.answers import (
+    METRIC_TOOLS,
     TOOLS,
     Answer,
     AnswerStatus,
@@ -27,7 +28,6 @@ from mesaiq.application.use_cases.import_reviews import RestaurantNotFoundError
 logger = logging.getLogger(__name__)
 
 ANSWER_TIMEOUT_SECONDS = 30.0
-_METRIC_TOOLS = {"get_review_metrics", "get_top_issues"}
 
 
 class _Trace:
@@ -137,7 +137,7 @@ class AnswerQuestionUseCase:
             claims=claims,
             coverage=coverage,
             missing_analysis=coverage.without_analysis > 0
-            and not _METRIC_TOOLS.isdisjoint(trace.tools),
+            and not METRIC_TOOLS.isdisjoint(trace.tools),
             missing_vectors=coverage.without_vector > 0 and "search_reviews" in trace.tools,
             tools=trace.tools,
             usage=trace.usage,
