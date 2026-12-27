@@ -1,0 +1,205 @@
+{"review_id": "a001", "sentiment": "negative", "aspects": ["food_quality:negative", "delivery:negative"]}
+{"review_id": "a002", "sentiment": "negative", "aspects": ["food_quality:negative", "delivery:negative"]}
+{"review_id": "a003", "sentiment": "positive", "aspects": ["food_quality:positive", "delivery:positive"]}
+{"review_id": "a004", "sentiment": "neutral", "aspects": ["delivery:positive", "packaging:negative"]}
+{"review_id": "a005", "sentiment": "negative", "aspects": ["food_quality:negative", "delivery:negative"]}
+{"review_id": "a006", "sentiment": "positive", "aspects": ["food_quality:positive"]}
+{"review_id": "a007", "sentiment": "neutral", "aspects": ["food_quality:positive", "delivery:negative"]}
+{"review_id": "a008", "sentiment": "negative", "aspects": ["food_quality:negative", "customer_service:negative"]}
+{"review_id": "a009", "sentiment": "positive", "aspects": ["food_quality:positive"]}
+{"review_id": "a010", "sentiment": "positive", "aspects": ["food_quality:positive", "delivery:positive"]}
+{"review_id": "a011", "sentiment": "positive", "aspects": ["food_quality:positive"]}
+{"review_id": "a012", "sentiment": "negative", "aspects": ["food_quality:negative"]}
+{"review_id": "a013", "sentiment": "neutral", "aspects": ["food_quality:positive", "food_quality:negative"]}
+{"review_id": "a014", "sentiment": "positive", "aspects": ["food_quality:positive"]}
+{"review_id": "a015", "sentiment": "neutral", "aspects": ["food_quality:neutral"]}
+{"review_id": "a016", "sentiment": "positive", "aspects": ["food_quality:positive"]}
+{"review_id": "a017", "sentiment": "negative", "aspects": ["other:negative", "customer_service:negative"]}
+{"review_id": "a018", "sentiment": "negative", "aspects": ["other:negative"]}
+{"review_id": "a019", "sentiment": "neutral", "aspects": ["food_quality:positive", "other:negative"]}
+{"review_id": "a020", "sentiment": "neutral", "aspects": ["other:negative"]}
+{"review_id": "a021", "sentiment": "positive", "aspects": ["other:positive"]}
+{"review_id": "a022", "sentiment": "negative", "aspects": ["other:negative"]}
+{"review_id": "a023", "sentiment": "positive", "aspects": ["food_quality:positive"]}
+{"review_id": "a024", "sentiment": "positive", "aspects": ["food_quality:positive"]}
+{"review_id": "a025", "sentiment": "negative", "aspects": ["food_quality:negative"]}
+{"review_id": "a026", "sentiment": "positive", "aspects": ["food_quality:positive"]}
+{"review_id": "a027", "sentiment": "neutral", "aspects": ["food_quality:negative", "food_quality:positive"]}
+{"review_id": "a028", "sentiment": "positive", "aspects": ["food_quality:positive"]}
+{"review_id": "a029", "sentiment": "negative", "aspects": ["other:negative"]}
+{"review_id": "a030", "sentiment": "positive", "aspects": ["other:positive", "price_value:positive"]}
+{"review_id": "a031", "sentiment": "negative", "aspects": ["customer_service:negative"]}
+{"review_id": "a032", "sentiment": "neutral", "aspects": ["other:negative", "food_quality:positive"]}
+{"review_id": "a033", "sentiment": "positive", "aspects": ["other:positive"]}
+{"review_id": "a034", "sentiment": "positive", "aspects": ["other:positive", "customer_service:positive"]}
+{"review_id": "a035", "sentiment": "positive", "aspects": ["other:positive", "customer_service:positive"]}
+{"review_id": "a036", "sentiment": "negative", "aspects": ["food_quality:negative"]}
+{"review_id": "a037", "sentiment": "positive", "aspects": ["other:positive"]}
+{"review_id": "a038", "sentiment": "negative", "aspects": ["customer_service:negative"]}
+{"review_id": "a039", "sentiment": "neutral", "aspects": ["other:positive", "other:negative"]}
+{"review_id": "a040", "sentiment": "negative", "aspects": ["customer_service:negative"]}
+{"review_id": "a041", "sentiment": "negative", "aspects": ["customer_service:negative"]}
+{"review_id": "a042", "sentiment": "negative", "aspects": ["customer_service:negative"]}
+{"review_id": "a043", "sentiment": "neutral", "aspects": ["customer_service:positive"]}
+{"review_id": "a044", "sentiment": "negative", "aspects": ["price_value:negative"]}
+{"review_id": "a045", "sentiment": "neutral", "aspects": ["customer_service:positive"]}
+{"review_id": "a046", "sentiment": "positive", "aspects": ["food_quality:positive", "customer_service:positive"]}
+{"review_id": "a047", "sentiment": "negative", "aspects": ["food_quality:negative", "price_value:negative"]}
+{"review_id": "a048", "sentiment": "positive", "aspects": ["food_quality:positive"]}
+{"review_id": "a049", "sentiment": "negative", "aspects": ["customer_service:negative", "food_quality:negative"]}
+{"review_id": "a050", "sentiment": "positive", "aspects": ["food_quality:positive"]}
+{"review_id": "a051", "sentiment": "neutral", "aspects": ["food_quality:neutral"]}
+{"review_id": "a052", "sentiment": "negative", "aspects": ["customer_service:negative"]}
+{"review_id": "a053", "sentiment": "negative", "aspects": ["customer_service:negative"]}
+{"review_id": "a054", "sentiment": "positive", "aspects": ["customer_service:positive"]}
+{"review_id": "a055", "sentiment": "negative", "aspects": ["customer_service:negative"]}
+{"review_id": "a056", "sentiment": "neutral", "aspects": ["customer_service:positive", "customer_service:negative"]}
+{"review_id": "a057", "sentiment": "negative", "aspects": ["customer_service:negative"]}
+{"review_id": "a058", "sentiment": "positive", "aspects": ["customer_service:positive"]}
+{"review_id": "a059", "sentiment": "negative", "aspects": ["customer_service:negative"]}
+{"review_id": "a060", "sentiment": "negative", "aspects": ["food_quality:negative"]}
+{"review_id": "a061", "sentiment": "negative", "aspects": ["other:negative"]}
+{"review_id": "a062", "sentiment": "negative", "aspects": ["other:negative"]}
+{"review_id": "a063", "sentiment": "negative", "aspects": ["other:negative"]}
+{"review_id": "a064", "sentiment": "positive", "aspects": ["other:positive"]}
+{"review_id": "a065", "sentiment": "neutral", "aspects": ["other:negative", "food_quality:positive"]}
+{"review_id": "a066", "sentiment": "positive", "aspects": ["other:positive"]}
+{"review_id": "a067", "sentiment": "positive", "aspects": ["food_quality:positive"]}
+{"review_id": "a068", "sentiment": "negative", "aspects": ["food_quality:negative"]}
+{"review_id": "a069", "sentiment": "positive", "aspects": ["food_quality:positive"]}
+{"review_id": "a070", "sentiment": "neutral", "aspects": ["food_quality:positive", "food_quality:negative"]}
+{"review_id": "a071", "sentiment": "positive", "aspects": ["food_quality:positive"]}
+{"review_id": "a072", "sentiment": "negative", "aspects": ["food_quality:negative"]}
+{"review_id": "a073", "sentiment": "positive", "aspects": ["food_quality:positive"]}
+{"review_id": "a074", "sentiment": "negative", "aspects": ["food_quality:negative"]}
+{"review_id": "a075", "sentiment": "positive", "aspects": ["food_quality:positive"]}
+{"review_id": "a076", "sentiment": "positive", "aspects": ["food_quality:positive"]}
+{"review_id": "a077", "sentiment": "negative", "aspects": ["food_quality:negative"]}
+{"review_id": "a078", "sentiment": "neutral", "aspects": ["food_quality:neutral"]}
+{"review_id": "a079", "sentiment": "positive", "aspects": ["customer_service:positive"]}
+{"review_id": "a080", "sentiment": "neutral", "aspects": ["other:neutral"]}
+{"review_id": "a081", "sentiment": "positive", "aspects": ["other:positive"]}
+{"review_id": "a082", "sentiment": "negative", "aspects": ["other:negative"]}
+{"review_id": "a083", "sentiment": "positive", "aspects": ["other:positive"]}
+{"review_id": "a084", "sentiment": "positive", "aspects": ["other:positive"]}
+{"review_id": "a085", "sentiment": "neutral", "aspects": ["food_quality:negative"]}
+{"review_id": "a086", "sentiment": "negative", "aspects": ["customer_service:negative"]}
+{"review_id": "a087", "sentiment": "neutral", "aspects": ["customer_service:positive"]}
+{"review_id": "a088", "sentiment": "negative", "aspects": ["customer_service:negative"]}
+{"review_id": "a089", "sentiment": "positive", "aspects": ["customer_service:positive"]}
+{"review_id": "a090", "sentiment": "neutral", "aspects": ["other:positive", "other:negative"]}
+{"review_id": "a091", "sentiment": "positive", "aspects": ["other:positive"]}
+{"review_id": "a092", "sentiment": "negative", "aspects": ["other:negative"]}
+{"review_id": "a093", "sentiment": "positive", "aspects": ["other:positive"]}
+{"review_id": "a094", "sentiment": "negative", "aspects": ["price_value:negative", "food_quality:negative"]}
+{"review_id": "a095", "sentiment": "positive", "aspects": ["price_value:positive", "food_quality:positive"]}
+{"review_id": "a096", "sentiment": "neutral", "aspects": ["price_value:neutral"]}
+{"review_id": "a097", "sentiment": "positive", "aspects": ["customer_service:positive"]}
+{"review_id": "a098", "sentiment": "negative", "aspects": ["customer_service:negative"]}
+{"review_id": "a099", "sentiment": "negative", "aspects": ["other:negative"]}
+{"review_id": "a100", "sentiment": "positive", "aspects": ["customer_service:positive"]}
+{"review_id": "b001", "sentiment": "positive", "aspects": ["food_quality:positive"]}
+{"review_id": "b002", "sentiment": "negative", "aspects": ["food_quality:negative"]}
+{"review_id": "b003", "sentiment": "positive", "aspects": ["food_quality:positive"]}
+{"review_id": "b004", "sentiment": "negative", "aspects": ["food_quality:negative"]}
+{"review_id": "b005", "sentiment": "positive", "aspects": ["food_quality:positive"]}
+{"review_id": "b006", "sentiment": "neutral", "aspects": ["food_quality:positive", "food_quality:negative"]}
+{"review_id": "b007", "sentiment": "positive", "aspects": ["food_quality:positive"]}
+{"review_id": "b008", "sentiment": "negative", "aspects": ["food_quality:negative"]}
+{"review_id": "b009", "sentiment": "positive", "aspects": ["food_quality:positive"]}
+{"review_id": "b010", "sentiment": "positive", "aspects": ["food_quality:positive"]}
+{"review_id": "b011", "sentiment": "positive", "aspects": ["food_quality:positive"]}
+{"review_id": "b012", "sentiment": "negative", "aspects": ["food_quality:negative"]}
+{"review_id": "b013", "sentiment": "positive", "aspects": ["food_quality:positive"]}
+{"review_id": "b014", "sentiment": "neutral", "aspects": ["food_quality:neutral"]}
+{"review_id": "b015", "sentiment": "positive", "aspects": ["food_quality:positive"]}
+{"review_id": "b016", "sentiment": "positive", "aspects": ["food_quality:positive"]}
+{"review_id": "b017", "sentiment": "positive", "aspects": ["food_quality:positive"]}
+{"review_id": "b018", "sentiment": "positive", "aspects": ["food_quality:positive"]}
+{"review_id": "b019", "sentiment": "negative", "aspects": ["food_quality:negative"]}
+{"review_id": "b020", "sentiment": "positive", "aspects": ["food_quality:positive"]}
+{"review_id": "b021", "sentiment": "neutral", "aspects": ["food_quality:positive", "food_quality:negative"]}
+{"review_id": "b022", "sentiment": "positive", "aspects": ["food_quality:positive"]}
+{"review_id": "b023", "sentiment": "positive", "aspects": ["food_quality:positive"]}
+{"review_id": "b024", "sentiment": "negative", "aspects": ["food_quality:negative"]}
+{"review_id": "b025", "sentiment": "positive", "aspects": ["food_quality:positive"]}
+{"review_id": "b026", "sentiment": "positive", "aspects": ["food_quality:positive"]}
+{"review_id": "b027", "sentiment": "negative", "aspects": ["customer_service:negative"]}
+{"review_id": "b028", "sentiment": "negative", "aspects": ["customer_service:negative"]}
+{"review_id": "b029", "sentiment": "neutral", "aspects": ["customer_service:negative"]}
+{"review_id": "b030", "sentiment": "neutral", "aspects": ["customer_service:positive", "customer_service:negative"]}
+{"review_id": "b031", "sentiment": "negative", "aspects": ["customer_service:negative"]}
+{"review_id": "b032", "sentiment": "positive", "aspects": ["customer_service:positive"]}
+{"review_id": "b033", "sentiment": "negative", "aspects": ["delivery:negative"]}
+{"review_id": "b034", "sentiment": "negative", "aspects": ["packaging:negative"]}
+{"review_id": "b035", "sentiment": "negative", "aspects": ["packaging:negative"]}
+{"review_id": "b036", "sentiment": "positive", "aspects": ["packaging:positive"]}
+{"review_id": "b037", "sentiment": "neutral", "aspects": ["food_quality:positive", "packaging:negative"]}
+{"review_id": "b038", "sentiment": "positive", "aspects": ["delivery:positive", "packaging:positive"]}
+{"review_id": "b039", "sentiment": "negative", "aspects": ["packaging:negative"]}
+{"review_id": "b040", "sentiment": "positive", "aspects": ["delivery:positive"]}
+{"review_id": "b041", "sentiment": "negative", "aspects": ["delivery:negative"]}
+{"review_id": "b042", "sentiment": "positive", "aspects": ["food_quality:positive"]}
+{"review_id": "b043", "sentiment": "negative", "aspects": ["food_quality:negative", "customer_service:negative"]}
+{"review_id": "b044", "sentiment": "positive", "aspects": ["food_quality:positive"]}
+{"review_id": "b045", "sentiment": "negative", "aspects": ["food_quality:negative"]}
+{"review_id": "b046", "sentiment": "positive", "aspects": ["food_quality:positive"]}
+{"review_id": "b047", "sentiment": "positive", "aspects": ["food_quality:positive"]}
+{"review_id": "b048", "sentiment": "neutral", "aspects": ["food_quality:negative"]}
+{"review_id": "b049", "sentiment": "negative", "aspects": ["price_value:negative"]}
+{"review_id": "b050", "sentiment": "negative", "aspects": ["price_value:negative"]}
+{"review_id": "b051", "sentiment": "negative", "aspects": ["price_value:negative", "food_quality:negative"]}
+{"review_id": "b052", "sentiment": "positive", "aspects": ["price_value:positive", "food_quality:positive"]}
+{"review_id": "b053", "sentiment": "positive", "aspects": ["price_value:positive"]}
+{"review_id": "b054", "sentiment": "neutral", "aspects": ["price_value:negative"]}
+{"review_id": "b055", "sentiment": "negative", "aspects": ["price_value:negative"]}
+{"review_id": "b056", "sentiment": "negative", "aspects": ["food_quality:negative"]}
+{"review_id": "b057", "sentiment": "negative", "aspects": ["food_quality:negative"]}
+{"review_id": "b058", "sentiment": "negative", "aspects": ["food_quality:negative", "customer_service:negative"]}
+{"review_id": "b059", "sentiment": "negative", "aspects": ["food_quality:negative"]}
+{"review_id": "b060", "sentiment": "positive", "aspects": ["other:positive"]}
+{"review_id": "b061", "sentiment": "negative", "aspects": ["other:negative"]}
+{"review_id": "b062", "sentiment": "negative", "aspects": ["other:negative"]}
+{"review_id": "b063", "sentiment": "neutral", "aspects": ["customer_service:positive", "other:negative"]}
+{"review_id": "b064", "sentiment": "positive", "aspects": ["food_quality:positive"]}
+{"review_id": "b065", "sentiment": "negative", "aspects": ["food_quality:negative"]}
+{"review_id": "b066", "sentiment": "positive", "aspects": ["food_quality:positive"]}
+{"review_id": "b067", "sentiment": "negative", "aspects": ["food_quality:negative"]}
+{"review_id": "b068", "sentiment": "neutral", "aspects": ["food_quality:neutral"]}
+{"review_id": "b069", "sentiment": "negative", "aspects": ["delivery:negative"]}
+{"review_id": "b070", "sentiment": "negative", "aspects": ["delivery:negative", "customer_service:negative"]}
+{"review_id": "b071", "sentiment": "negative", "aspects": ["delivery:negative"]}
+{"review_id": "b072", "sentiment": "neutral", "aspects": ["delivery:negative", "customer_service:positive"]}
+{"review_id": "b073", "sentiment": "negative", "aspects": ["delivery:negative"]}
+{"review_id": "b074", "sentiment": "positive", "aspects": ["customer_service:positive"]}
+{"review_id": "b075", "sentiment": "negative", "aspects": ["customer_service:negative"]}
+{"review_id": "b076", "sentiment": "negative", "aspects": ["customer_service:negative"]}
+{"review_id": "b077", "sentiment": "positive", "aspects": ["customer_service:positive"]}
+{"review_id": "b078", "sentiment": "neutral", "aspects": ["customer_service:positive", "customer_service:negative"]}
+{"review_id": "b079", "sentiment": "negative", "aspects": ["customer_service:negative"]}
+{"review_id": "b080", "sentiment": "positive", "aspects": ["customer_service:positive"]}
+{"review_id": "b081", "sentiment": "positive", "aspects": ["other:positive"]}
+{"review_id": "b082", "sentiment": "negative", "aspects": ["other:negative"]}
+{"review_id": "b083", "sentiment": "neutral", "aspects": ["other:negative"]}
+{"review_id": "b084", "sentiment": "positive", "aspects": ["other:positive"]}
+{"review_id": "b085", "sentiment": "neutral", "aspects": ["other:positive", "other:negative"]}
+{"review_id": "b086", "sentiment": "positive", "aspects": ["other:positive"]}
+{"review_id": "b087", "sentiment": "negative", "aspects": ["other:negative"]}
+{"review_id": "b088", "sentiment": "neutral", "aspects": ["other:neutral"]}
+{"review_id": "b089", "sentiment": "positive", "aspects": ["other:positive"]}
+{"review_id": "b090", "sentiment": "positive", "aspects": ["other:positive"]}
+{"review_id": "c001", "sentiment": "negative", "aspects": ["food_quality:negative"]}
+{"review_id": "c002", "sentiment": "negative", "aspects": ["food_quality:negative"]}
+{"review_id": "c003", "sentiment": "positive", "aspects": ["food_quality:positive"]}
+{"review_id": "c004", "sentiment": "negative", "aspects": ["food_quality:negative"]}
+{"review_id": "c005", "sentiment": "positive", "aspects": ["food_quality:positive"]}
+{"review_id": "c006", "sentiment": "positive", "aspects": ["food_quality:positive"]}
+{"review_id": "c007", "sentiment": "negative", "aspects": ["food_quality:negative"]}
+{"review_id": "c008", "sentiment": "positive", "aspects": ["food_quality:positive"]}
+{"review_id": "c009", "sentiment": "neutral", "aspects": ["other:neutral"]}
+{"review_id": "c010", "sentiment": "negative", "aspects": ["customer_service:negative"]}
+{"review_id": "c011", "sentiment": "positive", "aspects": ["customer_service:positive"]}
+{"review_id": "c012", "sentiment": "positive", "aspects": ["customer_service:positive"]}
+{"review_id": "c013", "sentiment": "negative", "aspects": ["price_value:negative"]}
+{"review_id": "c014", "sentiment": "negative", "aspects": ["price_value:negative"]}
+{"review_id": "c015", "sentiment": "positive", "aspects": ["delivery:positive"]}
