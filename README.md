@@ -94,7 +94,18 @@ Requer Linux, macOS ou WSL, com [uv](https://docs.astral.sh/uv/) e Docker com Do
      -H "Content-Type: application/json" -d '{"question": "A comida chega fria?", "limit": 3}'
    ```
 
-@@SAIDA@@
+   A primeira busca leva alguns segundos, para carregar o modelo. Primeiro item da resposta, sem os campos `id`, `source_system` e `external_id`:
+
+   ```json
+   {
+     "rating": 1,
+     "content": "Terceira vez que a pizza chega fria. Aprendi: ou como lá, ou não como.",
+     "reviewed_at": "2026-07-05T12:00:00Z",
+     "similarity": 0.8951305150985718
+   }
+   ```
+
+Se a porta 5433 estiver ocupada, troque `POSTGRES_PORT` e a porta de `MESAIQ_DATABASE_URL` no `.env`, e também a do passo 2.
 
 Daqui em diante:
 
