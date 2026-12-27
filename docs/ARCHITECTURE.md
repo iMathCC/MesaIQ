@@ -10,12 +10,12 @@ O MesaIQ é um **monólito modular** com portas e adaptadores: um só processo e
 | --- | --- | --- | --- |
 | Domínio | `src/mesaiq/domain/` | Entidades, enums, exceções e regras invariantes | Só da biblioteca padrão do Python |
 | Aplicação | `src/mesaiq/application/` | Casos de uso, DTOs, portas (`Protocol`) e serviços | Domínio e Pydantic |
-| Infraestrutura | `src/mesaiq/infrastructure/` | Banco, cliente do Gemini e leitor de CSV | Aplicação, domínio e bibliotecas externas |
+| Infraestrutura | `src/mesaiq/infrastructure/` | Banco, cliente do Gemini, modelo de embeddings e leitor de CSV | Aplicação, domínio e bibliotecas externas |
 | Apresentação | `src/mesaiq/api/` | Rotas REST e montagem das dependências | Aplicação |
 
 - Rotas não criam repositórios nem clientes. Só `api/dependencies.py` monta os adaptadores usados pelas rotas; `main.py` monta os da inicialização.
 - Os modelos SQLAlchemy ficam na infraestrutura e não têm regra de negócio. Os repositórios convertem entre eles e as entidades do domínio.
-- O `google-genai` só pode ser importado em `infrastructure/ai/gemini_adapter.py`.
+- O `google-genai` só pode ser importado em `infrastructure/ai/gemini_adapter.py`; `fastembed` e `huggingface-hub`, em `infrastructure/ai/local_embedding_adapter.py`.
 
 ## 2. Implementado hoje
 
@@ -30,6 +30,7 @@ flowchart LR
     DB[Repositórios SQLAlchemy] -. implementa .-> P
     CSV[Leitor de CSV] -. implementa .-> P
     GEM[GeminiLLMAdapter] -. implementa .-> P
+    EMB[LocalEmbeddingAdapter] -. implementa .-> P
     DB --> PG[(PostgreSQL)]
     GEM --> G[API do Gemini]
 ```
@@ -44,6 +45,8 @@ flowchart LR
 | `GET /api/v1/restaurants/{restaurant_id}/reviews/imports/{job_id}` | `GetImportJobUseCase` |
 | `GET /api/v1/restaurants/{restaurant_id}/reviews` | `ListReviewsUseCase` |
 | `POST /api/v1/restaurants/{restaurant_id}/analyses/process` | `ProcessPendingReviewsUseCase` |
+| `POST /api/v1/restaurants/{restaurant_id}/embeddings/generate` | `GenerateEmbeddingsUseCase` |
+| `POST /api/v1/restaurants/{restaurant_id}/reviews/search` | `SearchReviewsUseCase` |
 
 Dois casos de uso recuperam trabalho abandonado: `RecoverStaleImportJobsUseCase`, na inicialização da API, e `RecoverStaleAnalysesUseCase`, no começo de cada processamento.
 
@@ -55,6 +58,7 @@ erDiagram
     restaurants ||--o{ import_jobs : audita
     reviews ||--o{ review_analyses : recebe
     review_analyses ||--o{ review_aspects : contem
+    reviews ||--o| review_embeddings : gera
 
     restaurants {
         uuid id PK
@@ -106,6 +110,13 @@ erDiagram
         string sentiment
         text evidence
     }
+    review_embeddings {
+        uuid review_id PK, FK
+        vector embedding "384 dimensões"
+        string model_name
+        string model_revision
+        timestamptz created_at
+    }
 ```
 
 - Status de importação e de análise: `PENDING`, `PROCESSING`, `COMPLETED` ou `FAILED`.
@@ -113,7 +124,7 @@ erDiagram
 - `uq_review_ai_config` permite uma análise por `(review_id, provider_name, model_name, prompt_version)`.
 - O banco também garante a nota de 1 a 5, os valores dos enums e `rows_total = rows_imported + rows_skipped + rows_rejected`.
 - Índices parciais com subconsulta não são usados, porque o PostgreSQL não os aceita. A busca por análises pendentes usa `LEFT JOIN` e índices B-tree.
-- A extensão `vector` é habilitada pela primeira migration, mas nenhuma tabela a usa ainda.
+- Cada avaliação tem no máximo um vetor, que é apagado junto com ela. Não há índice vetorial.
 
 O esquema é controlado pelo Alembic, em `migrations/`.
 
@@ -168,7 +179,17 @@ A porta `LLMProvider` tem um método, `analyze_review(content) -> AnalysisResult
 
 O `GeminiLLMAdapter` pede a resposta em JSON com esse schema. Se o Gemini informar que outro modelo respondeu, a tentativa falha em vez de ser gravada com o nome errado.
 
-### 2.6 Segurança
+### 2.6 Busca semântica
+
+O modelo é o `intfloat/multilingual-e5-small`, executado localmente com `fastembed` em uma revisão fixa ([ADR-0005](adr/ADR-0005-local-embeddings-fastembed.md)). A porta `EmbeddingProvider` tem um método para avaliações e outro para perguntas, porque o modelo exige prefixos diferentes (`passage: ` e `query: `). Só o adaptador conhece os prefixos.
+
+**Geração dos vetores.** Lotes de 16: lê as avaliações sem vetor do modelo e da revisão ativos, calcula e grava. Nenhuma transação fica aberta enquanto o modelo roda. Se algo falhar, os lotes já gravados ficam e a próxima execução continua dali. Execuções simultâneas podem calcular a mesma avaliação duas vezes, mas a gravação não duplica nem falha.
+
+**Busca.** A consulta filtra restaurante, modelo e revisão antes de ordenar e limitar, então uma avaliação de outro restaurante não aparece nem ocupa lugar. Vetores de modelos ou revisões diferentes nunca são comparados. A comparação é exata, com todos os vetores do restaurante; um índice HNSW só entra se uma medição mostrar ganho sem perda relevante de recall@5.
+
+**Limites.** A busca sempre devolve as avaliações mais próximas, mesmo que nenhuma responda à pergunta. `pending` informa quantas ficaram de fora por não terem vetor. A pergunta vai no corpo da requisição e não é registrada em logs.
+
+### 2.7 Segurança
 
 Nenhuma destas medidas torna o sistema imune a prompt injection; elas se somam:
 
@@ -180,27 +201,19 @@ Nenhuma destas medidas torna o sistema imune a prompt injection; elas se somam:
 
 A API **não tem autenticação**: quem a acessa pode ler e importar dados de qualquer restaurante.
 
-### 2.7 Avaliação de qualidade
+### 2.8 Avaliação de qualidade
 
 A pasta `evals/` mede a análise com avaliações rotuladas, usando o adaptador e as verificações reais, sem banco. A coleta chama o Gemini; o cálculo não. Resultados e limites estão no [relatório](../evals/REPORT.md).
+
+A avaliação da busca está em [`evals/search`](../evals/search/README.md), aguardando rótulos.
 
 ## 3. Planejado
 
 **Nada desta parte existe no código.** São decisões e desenhos que orientam os próximos PRs e podem mudar quando cada um começar.
 
-### 3.1 Busca semântica (PR 2)
+### 3.1 Respostas com fontes (PR 3)
 
-Decidido nos ADRs 0003 e 0004:
-
-- porta `EmbeddingProvider`, com um método para avaliações e outro para consultas;
-- modelo local `intfloat/multilingual-e5-small`, com 384 dimensões, executado fora do event loop;
-- prefixo `passage: ` para avaliações e `query: ` para consultas;
-- tabela `review_embeddings`, no máximo um vetor por avaliação, com `model_name` e `model_revision`;
-- um só modelo ativo. Vetores de modelos ou revisões diferentes nunca são comparados, e trocar de modelo exige refazer todos;
-- busca exata no `pgvector`, sempre filtrada por restaurante. Um índice HNSW só entra se uma medição mostrar ganho sem perda relevante de recall@5.
-
-### 3.2 Respostas com fontes (PR 3)
-
+- Uma pergunta por vez, sem histórico.
 - O modelo **não gera nem executa SQL**. Ele só pode chamar ferramentas de leitura, com argumentos validados:
 
 | Ferramenta | Função |
@@ -217,23 +230,24 @@ Decidido nos ADRs 0003 e 0004:
 - Quem usa vê `external_id`, `source_system` e o texto original do banco, não uma citação escrita pelo modelo. Números vêm do SQL e não podem ser alterados pelo modelo.
 - Sem ferramentas, o assistente só pode cumprimentar ou explicar o uso, sem afirmar nada sobre os dados.
 
-### 3.3 Servidor MCP só de leitura (PR 4)
+### 3.2 Servidor MCP só de leitura (PR 4)
 
 Vai expor consultas do MesaIQ a clientes MCP, sem criar, alterar nem apagar dados. Será mais uma entrada para os casos de uso, como a API REST. As ferramentas, o transporte e o controle de acesso ainda não foram decididos.
 
-### 3.4 Chatbot, painel e interface Gradio (sem PR definido)
+### 3.3 Fora da v1
+
+Não serão feitos na v1. As decisões ficam registradas para uma versão futura:
 
 - Chatbot com histórico, em `chat_sessions` e `chat_messages`.
 - Painel com métricas calculadas em SQL.
 - Interface Gradio Blocks em `src/mesaiq/presentation/`, montada no FastAPI em `/app`, sem regra de negócio.
-
-Esses itens não fazem parte dos 5 PRs do [plano atual](ROADMAP.md#2-plano-atual).
 
 ## 4. Decisões registradas
 
 | ADR | Decisão | Situação no código |
 | --- | --- | --- |
 | [0001](adr/ADR-0001-modular-monolith.md) | Monólito modular | Implementado |
-| [0002](adr/ADR-0002-gradio-presentation.md) | Interface em Gradio | Não implementado |
-| [0003](adr/ADR-0003-postgresql-pgvector.md) | PostgreSQL com pgvector | Parte relacional implementada; vetores, não |
-| [0004](adr/ADR-0004-ai-provider-abstraction.md) | Provedores de IA atrás de portas | LLM implementado; embeddings e ferramentas, não |
+| [0002](adr/ADR-0002-gradio-presentation.md) | Interface em Gradio | Fora da v1 |
+| [0003](adr/ADR-0003-postgresql-pgvector.md) | PostgreSQL com pgvector | Implementado |
+| [0004](adr/ADR-0004-ai-provider-abstraction.md) | Provedores de IA atrás de portas | LLM e embeddings implementados; ferramentas, não |
+| [0005](adr/ADR-0005-local-embeddings-fastembed.md) | Embeddings locais com fastembed | Implementado |

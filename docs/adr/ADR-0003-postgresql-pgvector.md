@@ -1,7 +1,7 @@
 # ADR-0003: Adoção do PostgreSQL com pgvector para Armazenamento Relacional e Vetorial
 
 **Data:** 2026-11-08  
-**Status:** Aceito, implementado em parte: o banco relacional está em uso; embeddings e busca vetorial ainda não existem (em 27/12/2026)  
+**Status:** Aceito, implementado: banco relacional, vetores e busca exata. O histórico de conversas está fora da v1 (em 27/12/2026)  
 **Decisor:** Desenvolvedor do Projeto (Estudante de Ciência da Computação)  
 
 ---

@@ -1,7 +1,7 @@
 # Product Requirements Document (PRD) — MesaIQ
 
-**Versão:** 1.2  
-**Status:** Importação e análise implementadas; o restante, planejado (ver [situação](#11-situação-atual))  
+**Versão:** 1.3  
+**Status:** Importação, análise e busca semântica implementadas; o restante, planejado ou fora da v1 (ver [situação](#11-situação-atual))  
 **Responsável pelo Projeto:** Desenvolvedor do Projeto (Estudante de Ciência da Computação)  
 **Público-alvo:** Desenvolvedor, Avaliadores Técnicos e Agentes Autônomos de Desenvolvimento  
 
@@ -18,13 +18,13 @@ Este documento descreve o produto desejado, não só o que já existe. Os PRs s�
 | RF-01 Importação de CSV | Implementado, pela API REST |
 | RF-02 Análise das avaliações | Implementado |
 | RF-03 Rastreio e recuperação de falhas | Implementado |
-| RF-04 Métricas em SQL | Planejado: consulta no PR 3; painel sem PR definido |
-| RF-05 Embeddings | Planejado para o PR 2 |
-| RF-06 Assistente com ferramentas | Planejado: respostas no PR 3; histórico de conversa sem PR definido |
+| RF-04 Métricas em SQL | Planejado: consulta no PR 3; painel fora da v1 |
+| RF-05 Embeddings | Implementado; qualidade da busca aguardando rótulos |
+| RF-06 Assistente com ferramentas | Planejado para o PR 3, uma pergunta por vez; histórico de conversa fora da v1 |
 | RF-07 Conferência das citações | Planejado para o PR 3 |
 | RF-08 Servidor MCP só de leitura | Planejado para o PR 4 |
 
-A interface Gradio também é planejada, sem PR definido. Hoje o MesaIQ é usado só pela API REST.
+A interface Gradio está fora da v1. Hoje o MesaIQ é usado só pela API REST.
 
 ### 1.2 Produto
 
@@ -66,17 +66,19 @@ O produto é concebido para operar de forma autônoma e independente de APIs fec
 ## 4. Escopo da Primeira Versão (MVP)
 
 ### 4.1 Em Escopo
-Os itens 1 e 2 estão implementados. Os demais são planejados.
+Os itens 1, 2 e 4 estão implementados. O 5 e o 6 são planejados, e as métricas do item 3 também.
 
 1. **Ingestão de Dados e Auditoria**: Upload e processamento síncrono controlado de arquivos CSV com identificação de origem (`source_system`), validação de esquema, deduplicação por chave única `(restaurant_id, source_system, external_id)` e registro prévio de auditoria em `ImportJob`.
 2. **Processamento Semântico com LLM**: Classificação de sentimento geral, geração de resumo e identificação de aspectos específicos com evidências textuais usando Structured Outputs, com suporte a reprocessamento de falhas e chave de rastreamento `(review_id, provider_name, model_name, prompt_version)`.
-3. **Métricas Determinísticas**: Painel analítico com contagens exatas, médias e correlações calculadas exclusivamente em SQL.
-4. **Embeddings Locais e Busca Vetorial**: Geração local de embeddings com modelo ativo único `multilingual-e5-small` (384 dimensões) em thread pool e busca vetorial exata inicial via `pgvector`.
-5. **Chatbot com Tool Calling e Citações Validadas**: Assistente conversacional restrito a um catálogo de ferramentas aprovadas, proibindo SQL arbitrário, com validação referencial no servidor e exibição de dados e trechos originais do banco.
-6. **Interface Unificada**: Aplicação interativa em Gradio Blocks montada sob `/app` no FastAPI.
-7. **Servidor MCP só de leitura**: Consultas do MesaIQ disponíveis para clientes MCP, sem criar, alterar ou apagar dados.
+3. **Métricas Determinísticas**: Contagens exatas e médias calculadas exclusivamente em SQL, usadas nas respostas.
+4. **Embeddings Locais e Busca Vetorial**: Geração local de embeddings com modelo ativo único `multilingual-e5-small` (384 dimensões) em thread separada e busca vetorial exata inicial via `pgvector`.
+5. **Respostas com Tool Calling e Citações Validadas**: Assistente que responde uma pergunta por vez, restrito a um catálogo de ferramentas aprovadas, proibindo SQL arbitrário, com validação referencial no servidor e exibição de dados e trechos originais do banco.
+6. **Servidor MCP só de leitura**: Consultas do MesaIQ disponíveis para clientes MCP, sem criar, alterar ou apagar dados.
 
 ### 4.2 Fora do Escopo da v1 (Não implementar no MVP)
+- Chatbot com histórico de conversas.
+- Painel de métricas.
+- Interface Gradio.
 - Infraestrutura de filas duráveis e mensageria distribuída (Celery, Redis, RabbitMQ, Kafka).
 - Integrações automáticas via scraping ou APIs privadas de terceiros (iFood, Rappi, Google Reviews, TripAdvisor).
 - Multi-tenancy com isolamento estrito de organizações e autenticação complexa (o MVP foca em um restaurante de demonstração).
@@ -93,8 +95,8 @@ Os itens 1 e 2 estão implementados. Os demais são planejados.
 | **RF-02** | **Análise Granular de Feedbacks e Versionamento** | O sistema deve submeter avaliações pendentes ao LLM via Structured Outputs para extrair: sentimento geral (`positive`, `neutral`, `negative`), resumo em até 2 frases, e uma lista de aspectos com categoria (`food_quality`, `delivery`, `packaging`, `customer_service`, `price_value`, `other`), sentimento do aspecto e trecho literal como evidência. Cada análise deve ser registrada em `ReviewAnalysis` com estados `PENDING`, `PROCESSING`, `COMPLETED` ou `FAILED`, respeitando a restrição única `(review_id, provider_name, model_name, prompt_version)`. A análise vigente é determinada pela configuração ativa centralizada. |
 | **RF-03** | **Rastreabilidade, Esgrima de Tentativas e Recuperação de Falhas** | Toda análise deve persistir metadados técnicos de auditoria (`provider_name`, `model_name`, `prompt_version`, `attempt_count`, `attempt_id`, `error_summary`, `started_at`, `finished_at`, `created_at`). Cada reserva atômica gera um novo `attempt_id` (UUID). Análises que permaneçam em `PROCESSING` com `started_at < :stale_before` (calculado via parâmetro `MESAIQ_ANALYSIS_PROCESSING_TIMEOUT_SECONDS`) são marcadas como `FAILED`. A persistência de resultados (`COMPLETED` ou `FAILED`) valida estritamente `attempt_id` e status `PROCESSING` via UPDATE condicional, rejeitando atualizações tardias de tentativas que perderam autoridade. |
 | **RF-04** | **Cálculo de Métricas Determinísticas** | O sistema deve calcular indicadores analíticos exclusivamente via consultas agregadas no PostgreSQL (total de avaliações, nota média geral, distribuição de notas de 1 a 5, distribuição de sentimentos e evolução temporal por `reviewed_at`). |
-| **RF-05** | **Geração de Embeddings Locais e Governança** | O sistema deve gerar embeddings vetoriais de 384 dimensões para o texto das avaliações utilizando o modelo ativo único `intfloat/multilingual-e5-small` executado fora da thread assíncrona principal (via thread pool), aplicando estritamente o prefixo `passage:` para documentos e `query:` para buscas semânticas, mantendo registro da versão e revisão do checkpoint (`model_revision`) e sem comparar vetores de modelos heterogêneos. |
-| **RF-06** | **Assistente Conversacional com Ferramentas Fortemente Tipadas** | O assistente deve manter histórico de conversas e responder a perguntas do usuário executando exclusivamente chamadas de ferramentas pré-autorizadas com esquemas Pydantic dedicados (`get_review_metrics`, `get_top_issues`, `search_reviews`, `get_review_details`), proibindo a geração ou execução de código SQL arbitrário. O contexto do restaurante (`restaurant_id`) é injetado pela aplicação. O assistente referencia avaliações via `review_id` canônico interno. Respostas de métricas numéricas preservam os valores originais retornados pelas consultas SQL sem exibição de código interno. |
+| **RF-05** | **Geração de Embeddings Locais e Governança** | O sistema deve gerar embeddings vetoriais de 384 dimensões para o texto das avaliações utilizando o modelo ativo único `intfloat/multilingual-e5-small` executado fora da thread assíncrona principal (em uma thread separada), aplicando estritamente o prefixo `passage:` para documentos e `query:` para buscas semânticas, mantendo registro da versão e revisão do checkpoint (`model_revision`) e sem comparar vetores de modelos heterogêneos. |
+| **RF-06** | **Assistente Conversacional com Ferramentas Fortemente Tipadas** | O assistente deve responder uma pergunta por vez, sem histórico na v1, executando exclusivamente chamadas de ferramentas pré-autorizadas com esquemas Pydantic dedicados (`get_review_metrics`, `get_top_issues`, `search_reviews`, `get_review_details`), proibindo a geração ou execução de código SQL arbitrário. O contexto do restaurante (`restaurant_id`) é injetado pela aplicação. O assistente referencia avaliações via `review_id` canônico interno. Respostas de métricas numéricas preservam os valores originais retornados pelas consultas SQL sem exibição de código interno. |
 | **RF-07** | **Validação Referencial no Servidor e Citações Fundamentadas** | A aplicação deve verificar rigorosamente no servidor as citações apresentadas pelo assistente, distinguindo validação referencial (conferir se o `review_id` citado consta nos registros recuperados pelas ferramentas naquela resposta) de fundamentação factual. O frontend deve apresentar trechos originais e identificadores (`external_id`, `source_system`) recuperados do banco, rejeitando referências desconhecidas. Respostas sem evidências suficientes devem explicitar tal limitação. |
 | **RF-08** | **Servidor MCP só de leitura** | O sistema deve permitir que clientes MCP consultem os dados de um restaurante pelos mesmos casos de uso da API, sem nenhuma ferramenta que crie, altere ou apague dados. |
 
@@ -116,7 +118,7 @@ Os itens 1 e 2 estão implementados. Os demais são planejados.
 ## 7. Casos de Uso Principais
 
 ### UC-01: Importar Lote de Avaliações
-**Situação:** implementado pela API REST. A interface Gradio é planejada.
+**Situação:** implementado pela API REST.
 
 - **Ator**: Gestor do Restaurante.
 - **Pré-condição**: Arquivo CSV disponível no formato esperado (`source_system`, `external_id`, `rating`, `content`, `reviewed_at`).
@@ -133,7 +135,7 @@ Os itens 1 e 2 estão implementados. Os demais são planejados.
 - **Exceção**: Se ocorrer erro fatal no arquivo (ex.: CSV ilegível), o job é atualizado para `FAILED` com descrição em `error_summary` e na resposta.
 
 ### UC-02: Processar Análises Semânticas e Embeddings (Controlado)
-**Situação:** análises implementadas (passos 1 a 4). Embeddings planejados para o PR 2 (passo 5).
+**Situação:** implementado. Os vetores são gerados por um caso de uso próprio, `GenerateEmbeddingsUseCase`, separado das análises.
 
 - **Ator**: Usuário ou Caso de Uso de Aplicação (`ProcessPendingReviewsUseCase`).
 - **Pré-condição**: Avaliações persistidas sem análise concluída ou com falha para a configuração ativa de IA.
@@ -151,32 +153,31 @@ Os itens 1 e 2 estão implementados. Os demais são planejados.
      - *Passo 7*: A aplicação confere se `rows_affected == 1`. Se zero registros foram atualizados, a tentativa perdeu autoridade (sofreu timeout/recuperação prévia) e o resultado tardio é rejeitado e descartado.
      - *Passo 8*: Em caso de sucesso na atualização, persiste `ReviewAspect`. Se a chamada original tiver falhado por erro da API, a transição para `FAILED` também exige conferência de `attempt_id` e `status = 'PROCESSING'`.
      - *Passo 9*: Confirma a transação.
-  5. *(Planejado)* Para avaliações sem embedding para o modelo ativo, o provedor local gera o vetor (`passage: {content}`) fora da thread principal (thread pool) e persiste em `ReviewEmbedding` (1:0..1) com `model_name` e `model_revision`.
+  5. Para avaliações sem embedding para o modelo ativo, o provedor local gera o vetor (`passage: {content}`) fora da thread principal (em uma thread separada) e persiste em `ReviewEmbedding` (1:0..1) com `model_name` e `model_revision`.
 
-### UC-03: Consulta Conversacional via Chatbot
-**Situação:** planejado. As respostas com fontes são do PR 3; o chatbot com histórico não tem PR definido.
+### UC-03: Pergunta com Resposta e Fontes
+**Situação:** planejado para o PR 3, uma pergunta por vez. O histórico de conversas e a interface estão fora da v1.
 
 - **Ator**: Gestor do Restaurante.
 - **Pré-condição**: Dados importados e analisados no banco.
 - **Fluxo Principal**:
   1. O usuário envia uma mensagem: *"Por que os clientes reclamaram da batata frita nos últimos dias?"*.
-  2. O caso de uso carrega o histórico da sessão e injeta o `restaurant_id` da sessão ativa no contexto de execução.
+  2. O caso de uso injeta no contexto de execução o `restaurant_id` recebido pela API.
   3. O LLM recebe a mensagem junto com as definições tipadas das ferramentas autorizadas.
   4. O LLM emite uma chamada de ferramenta validada pelo schema correspondente (ex.: `SearchReviewsArgs(query="batata frita murcha fria", limit=5)`).
   5. A aplicação executa a busca vetorial no `pgvector`, obtém as avaliações mais similares e formata o resultado como `ToolResult`, registrando a lista autorizada de `review_id` (UUIDs canônicos internos).
   6. O LLM formula a resposta estruturada referenciando o `review_id` das avaliações usadas.
   7. O `CitationVerifierService` no servidor executa a validação referencial: verifica se todos os `review_id` citados constam de fato entre os registros retornados na etapa 5. Citações a IDs não recuperados são rejeitadas.
-  8. O frontend apresenta os identificadores amigáveis (`source_system` e `external_id`) e trechos originais obtidos diretamente do banco como evidências autênticas, sem permitir que o LLM substitua dados numéricos calculados por SQL determinístico.
-  9. A mensagem do usuário e a resposta validada são gravadas em `ChatMessage` com metadados de auditoria.
+  8. A resposta da API apresenta os identificadores amigáveis (`source_system` e `external_id`) e trechos originais obtidos diretamente do banco como evidências autênticas, sem permitir que o LLM substitua dados numéricos calculados por SQL determinístico.
 
 ---
 
 ## 8. Critérios de Aceitação do MVP
 
-O critério 2 está implementado. O 1 também, mas não foi medido com 500 avaliações. Os critérios 3, 4 e 5 dependem de partes planejadas.
+Os critérios 2 e 4 estão implementados. O 1 também, mas não foi medido com 500 avaliações. Os critérios 3 e 5 são planejados.
 
 1. **Upload e Auditoria de CSV**: Upload de arquivo CSV de 500 avaliações conclui registrando métricas exatas no `ImportJob` (`rows_total = rows_imported + rows_skipped + rows_rejected`), persistindo o job antes do processamento, capturando `source_system` e ignorando duplicatas por `(restaurant_id, source_system, external_id)` sem sobrescrever dados prévios.
 2. **Validação de Análises**: Toda análise com status `COMPLETED` deve respeitar rigorosamente o schema estruturado Pydantic. A análise vigente é determinada pela configuração ativa centralizada (`provider_name`, `model_name`, `prompt_version`). Em caso de indisponibilidade de API ou falha de validação, o status da análise deve ser registrado como `FAILED` e a avaliação original deve permanecer íntegra para reprocessamento.
-3. **Métricas Determinísticas**: O painel de analytics exibe indicadores calculados diretamente via SQL (`AVG(rating)`, `COUNT(*)`, agrupamentos por sentimento e data de publicação `reviewed_at`), idênticos aos resultados obtidos via console do PostgreSQL, preservando os valores numéricos sem adulteração pelo LLM.
+3. **Métricas Determinísticas**: As respostas usam indicadores calculados diretamente via SQL (`AVG(rating)`, `COUNT(*)`, agrupamentos por sentimento e data de publicação `reviewed_at`), idênticos aos resultados obtidos via console do PostgreSQL, preservando os valores numéricos sem adulteração pelo LLM.
 4. **Busca Vetorial**: A recuperação semântica RAG é realizada via busca vetorial exata no `pgvector` sobre vetores de 384 dimensões gerados localmente pelo modelo único ativo `multilingual-e5-small` com `model_revision` registrado. A adoção de índices aproximados (HNSW) fica condicionada a benchmarks posteriores de latência e Recall@5.
-5. **Segurança e Citações no Chat**: O chatbot não executa código SQL arbitrário. Todas as afirmações factuais com citações de feedbacks são conferidas pelo servidor (`CitationVerifierService`) contra o identificador canônico `review_id` das avaliações efetivamente retornadas pelas ferramentas pré-autorizadas, exibindo evidências textuais e identificadores (`source_system`, `external_id`) originais do banco de dados.
+5. **Segurança e Citações no Chat**: O assistente não executa código SQL arbitrário. Todas as afirmações factuais com citações de feedbacks são conferidas pelo servidor (`CitationVerifierService`) contra o identificador canônico `review_id` das avaliações efetivamente retornadas pelas ferramentas pré-autorizadas, exibindo evidências textuais e identificadores (`source_system`, `external_id`) originais do banco de dados.

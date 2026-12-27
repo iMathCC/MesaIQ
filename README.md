@@ -4,17 +4,17 @@
 
 API que importa avaliações de restaurantes por CSV e usa um LLM (Google Gemini) para extrair o sentimento, um resumo e os aspectos citados, como comida, entrega e atendimento.
 
-**Em desenvolvimento.** A importação e a análise estão implementadas. Busca semântica, respostas com fontes, servidor MCP, chatbot e interface ainda não existem.
+**Em desenvolvimento.** A importação e a análise estão implementadas. A busca semântica funciona, mas a qualidade dela ainda não foi medida. Respostas com fontes e servidor MCP ainda não existem.
 
 | Entrega | Situação |
 | --- | --- |
 | Base do backend, banco e migrations | Pronta |
 | Importação de avaliações por CSV | Pronta |
 | Análise com LLM | Implementada; qualidade medida em 50 avaliações fictícias ([resultados](#qualidade-da-análise)) |
-| Busca semântica | Planejada |
+| Busca semântica | Implementada; avaliação aguardando rótulos |
 | Respostas com fontes | Planejada |
 | Servidor MCP só de leitura | Planejada |
-| Chatbot com histórico, painel e interface | Planejada, sem data |
+| Chatbot com histórico, painel e interface Gradio | Fora da v1 |
 
 O detalhamento está no [roadmap](docs/ROADMAP.md).
 
@@ -25,6 +25,7 @@ O detalhamento está no [roadmap](docs/ROADMAP.md).
 - **A avaliação é dado, não instrução.** O texto do cliente vai separado das instruções do sistema, e a resposta só é aceita se respeitar o schema Pydantic. Isso reduz o risco de prompt injection, mas não o elimina. [`gemini_adapter.py`](src/mesaiq/infrastructure/ai/gemini_adapter.py)
 - **Evidência inventada não é gravada.** O servidor confere se cada trecho citado pelo modelo existe na avaliação, ignorando só maiúsculas, espaços e a forma Unicode. Se algum não existir, a análise inteira é marcada como falha. [`evidence_verifier.py`](src/mesaiq/application/services/evidence_verifier.py)
 - **Importação que pode ser repetida.** Linhas inválidas são rejeitadas sem derrubar o arquivo, e avaliações já importadas são ignoradas. Cada importação registra quantas linhas entraram, foram ignoradas e foram rejeitadas. [`import_reviews.py`](src/mesaiq/application/use_cases/import_reviews.py)
+- **A busca não mistura restaurantes.** O filtro por restaurante acontece no SQL, antes de ordenar e limitar. [`embedding_repository.py`](src/mesaiq/infrastructure/database/repositories/embedding_repository.py)
 
 ## Arquitetura
 
@@ -38,6 +39,7 @@ flowchart LR
     INF[Infraestrutura] -. implementa .-> APP
     INF --> PG[(PostgreSQL)]
     INF --> G[Gemini]
+    INF --> E[Modelo local<br/>de embeddings]
 ```
 
 | Pasta | Conteúdo |
@@ -45,10 +47,10 @@ flowchart LR
 | `src/mesaiq/api` | Rotas e montagem das dependências |
 | `src/mesaiq/application` | Casos de uso, DTOs e interfaces |
 | `src/mesaiq/domain` | Entidades, enums e exceções |
-| `src/mesaiq/infrastructure` | Banco, leitor de CSV e cliente do Gemini |
+| `src/mesaiq/infrastructure` | Banco, leitor de CSV, cliente do Gemini e modelo de embeddings |
 | `migrations` | Migrations Alembic |
 
-**Stack:** Python 3.12, FastAPI, Pydantic 2, SQLAlchemy 2 assíncrono, Alembic, PostgreSQL 16 e uv.
+**Stack:** Python 3.12, FastAPI, Pydantic 2, SQLAlchemy 2 assíncrono, Alembic, PostgreSQL 16 com pgvector, fastembed e uv.
 
 ## Como rodar
 
@@ -179,6 +181,26 @@ A lista vem da avaliação mais recente para a mais antiga, com até 100 por pá
 
 `analysis` é a análise da configuração ativa (provedor, modelo e versão do prompt), ou `null` se ela ainda não existir.
 
+### Buscar por significado
+
+A busca usa um modelo que roda na sua máquina. O primeiro uso baixa cerca de 490 MB do Hugging Face, e o processo passa a ocupar perto de 1 GB de memória.
+
+Primeiro gere os vetores das avaliações. Repita até `pending` ser zero:
+
+```bash
+curl -X POST \
+  "http://127.0.0.1:8000/api/v1/restaurants/$RESTAURANT_ID/embeddings/generate?limit=100"
+```
+
+Depois pergunte:
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/restaurants/$RESTAURANT_ID/reviews/search \
+  -H "Content-Type: application/json" -d '{"question": "A comida chega fria?", "limit": 5}'
+```
+
+A resposta traz as avaliações mais próximas em `items`, com o texto original e a `similarity`, e em `pending` quantas ficaram de fora por não terem vetor. A busca sempre devolve as mais próximas, mesmo que nenhuma responda à pergunta.
+
 ## Testes
 
 ```bash
@@ -198,7 +220,7 @@ MESAIQ_DATABASE_URL=$MESAIQ_TEST_DATABASE_URL uv run alembic upgrade head
 uv run pytest
 ```
 
-O CI roda tudo isso, inclusive a integração com o PostgreSQL. Nenhum teste chama o Gemini real.
+O CI roda tudo isso, inclusive a integração com o PostgreSQL. Nenhum teste chama o Gemini real. O teste com o modelo de embeddings real é opcional e fica fora do CI: `MESAIQ_RUN_MODEL_TESTS=1 uv run pytest -m real_model`.
 
 ## Qualidade da análise
 
@@ -218,12 +240,17 @@ A diferença entre o total e as que tiveram resposta são os HTTP 503. No total,
 
 `uv run python -m evals.report` refaz as contas sem chamar o Gemini.
 
+## Qualidade da busca
+
+Aguardando rótulos. Os dados, as perguntas e o cálculo estão prontos em [`evals/search`](evals/search/README.md), mas ainda não há resultado.
+
 ## Limitações
 
 - Não há autenticação. Não exponha a API na internet.
 - Não há rotas para listar, editar ou apagar restaurantes.
 - A conferência das evidências garante só que o trecho existe na avaliação, não que ele sustenta o sentimento ou a categoria escolhidos pelo modelo.
-- A análise roda dentro da requisição, uma avaliação por vez; não há processamento em segundo plano.
+- A análise e a geração de vetores rodam dentro da requisição; não há processamento em segundo plano.
+- A busca compara a pergunta com todos os vetores do restaurante. A similaridade ordena os resultados, mas não indica se eles respondem à pergunta.
 
 ## Uso de IA no desenvolvimento
 
@@ -231,7 +258,7 @@ O projeto é desenvolvido com assistência de agentes de IA desde o início. Par
 
 ## Documentação
 
-[Roadmap](docs/ROADMAP.md) · [Requisitos](docs/PRD.md) · [Arquitetura](docs/ARCHITECTURE.md) · Decisões: [monólito modular](docs/adr/ADR-0001-modular-monolith.md), [Gradio](docs/adr/ADR-0002-gradio-presentation.md), [PostgreSQL e pgvector](docs/adr/ADR-0003-postgresql-pgvector.md), [provedores de IA](docs/adr/ADR-0004-ai-provider-abstraction.md)
+[Roadmap](docs/ROADMAP.md) · [Requisitos](docs/PRD.md) · [Arquitetura](docs/ARCHITECTURE.md) · Decisões: [monólito modular](docs/adr/ADR-0001-modular-monolith.md), [Gradio](docs/adr/ADR-0002-gradio-presentation.md), [PostgreSQL e pgvector](docs/adr/ADR-0003-postgresql-pgvector.md), [provedores de IA](docs/adr/ADR-0004-ai-provider-abstraction.md), [embeddings locais](docs/adr/ADR-0005-local-embeddings-fastembed.md)
 
 ## Licença
 
