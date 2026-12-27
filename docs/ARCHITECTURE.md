@@ -219,7 +219,7 @@ erDiagram
    1. *Abrir Transação 1*: Executa o `SELECT ... FOR UPDATE OF r SKIP LOCKED LIMIT 1`.
    2. *Reservar com Novo attempt_id*: A aplicação gera um novo identificador único de tentativa (`attempt_id = uuid4()`). Insere ou atualiza o registro em `review_analyses` com `status = 'PROCESSING'`, `attempt_id = :attempt_id`, `started_at = NOW()` e `attempt_count = attempt_count + 1`.
    3. *Commit da Transação 1*: Finaliza a transação imediatamente, liberando todos os locks de banco de dados antes da chamada de rede.
-   4. *Execução Externa*: Aciona a API externa do Google Gemini via rede (fora de transação e sem reter conexões do pool).
+   4. *Execução Externa*: Aciona a API externa do Google Gemini via rede (fora de transação e sem reter conexões do pool). Ainda fora de transação, confere se cada `evidence` existe no texto da avaliação; se alguma não existir, a tentativa segue como falha.
    5. *Abrir Transação 2*: Após o retorno da API ou captura de erro, abre uma nova transação rápida.
    6. *Persistir com UPDATE Condicional*: Executa a atualização garantindo que a tentativa ainda detém a autoridade da reserva:
       ```sql
@@ -331,7 +331,7 @@ sequenceDiagram
 
         alt Chamada ao Gemini fora de transação
             AppService->>LLM: analyze_review(content)
-            alt Sucesso da LLM validado por Pydantic
+            alt Sucesso da LLM validado por Pydantic e evidências existentes na avaliação
                 LLM-->>AppService: AnalysisResult (sentimento, resumo, aspectos)
                 Note over AppService,DB: Transação 2: Gravação condicional (Esgrima/Fencing)
                 AppService->>DB: BEGIN TX 2
@@ -342,7 +342,7 @@ sequenceDiagram
                 else 0 linhas atualizadas (perdeu autoridade por timeout)
                     AppService->>DB: ROLLBACK TX 2 (Resultado tardio descartado)
                 end
-            else Falha de rede / Timeout / Schema Inválido
+            else Falha de rede / Timeout / Schema Inválido / Evidência inexistente
                 LLM--xAppService: Erro capturado
                 Note over AppService,DB: Transação 2: Registro condicional de falha
                 AppService->>DB: BEGIN TX 2

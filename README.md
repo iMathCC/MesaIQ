@@ -22,6 +22,7 @@ O detalhamento está no [roadmap](docs/ROADMAP.md).
 - **O LLM nunca segura o banco.** Uma transação curta reserva a avaliação, a chamada ao modelo acontece fora de qualquer transação, e outra transação curta grava o resultado. [`process_pending_reviews.py`](src/mesaiq/application/use_cases/process_pending_reviews.py)
 - **Processos simultâneos não repetem trabalho.** A reserva usa `FOR UPDATE SKIP LOCKED`, e cada tentativa tem um `attempt_id`. Um resultado que chega atrasado, depois de a reserva mudar de dono, é descartado. [`analysis_repository.py`](src/mesaiq/infrastructure/database/repositories/analysis_repository.py)
 - **A avaliação é dado, não instrução.** O texto do cliente vai separado das instruções do sistema, e a resposta só é aceita se respeitar o schema Pydantic. Isso reduz o risco de prompt injection, mas não o elimina. [`gemini_adapter.py`](src/mesaiq/infrastructure/ai/gemini_adapter.py)
+- **Evidência inventada não é gravada.** O servidor confere se cada trecho citado pelo modelo existe na avaliação, ignorando só maiúsculas, espaços e a forma Unicode. Se algum não existir, a análise inteira é marcada como falha. [`evidence_verifier.py`](src/mesaiq/application/services/evidence_verifier.py)
 - **Importação que pode ser repetida.** Linhas inválidas são rejeitadas sem derrubar o arquivo, e avaliações já importadas são ignoradas. Cada importação registra quantas linhas entraram, foram ignoradas e foram rejeitadas. [`import_reviews.py`](src/mesaiq/application/use_cases/import_reviews.py)
 
 ## Arquitetura
@@ -202,7 +203,7 @@ O CI roda tudo isso, inclusive a integração com o PostgreSQL. Nenhum teste cha
 
 - Não há autenticação. Não exponha a API na internet.
 - Não há rotas para listar, editar ou apagar restaurantes.
-- O modelo é instruído a citar trechos literais como evidência, mas o servidor ainda não confere se o trecho existe na avaliação.
+- A conferência das evidências garante só que o trecho existe na avaliação, não que ele sustenta o sentimento ou a categoria escolhidos pelo modelo.
 - A análise roda dentro da requisição, uma avaliação por vez; não há processamento em segundo plano.
 
 ## Uso de IA no desenvolvimento
