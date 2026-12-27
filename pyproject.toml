@@ -25,6 +25,7 @@ dependencies = [
     "fastembed>=0.10.0",
     "huggingface-hub>=1.0.0",
     "httpx>=0.27.0",
+    "mcp>=2.4.1,<3",
 ]
 
 [dependency-groups]
@@ -37,6 +38,8 @@ dev = [
 
 [project.scripts]
 mesaiq = "mesaiq.main:main"
+mesaiq-mcp = "mesaiq.mcp.cli:main"
+mesaiq-mcp-role = "mesaiq.mcp.setup_role:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/mesaiq"]

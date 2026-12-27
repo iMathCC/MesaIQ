@@ -1,6 +1,6 @@
 # Arquitetura do MesaIQ
 
-Este documento separa o que o código faz hoje ([parte 2](#2-implementado-hoje)) do que ainda é só plano ([parte 3](#3-planejado)). O andamento está no [roadmap](ROADMAP.md) e o motivo das escolhas está nos [ADRs](#4-decisões-registradas).
+Este documento separa o que o código faz hoje ([parte 2](#2-implementado-hoje)) do que ficou fora da v1 ([parte 3](#3-fora-da-v1)). O andamento está no [roadmap](ROADMAP.md) e o motivo das escolhas está nos [ADRs](#4-decisões-registradas).
 
 ## 1. Princípios
 
@@ -11,9 +11,9 @@ O MesaIQ é um **monólito modular** com portas e adaptadores: um só processo e
 | Domínio | `src/mesaiq/domain/` | Entidades, enums, exceções e regras invariantes | Só da biblioteca padrão do Python |
 | Aplicação | `src/mesaiq/application/` | Casos de uso, DTOs, portas (`Protocol`) e serviços | Domínio e Pydantic |
 | Infraestrutura | `src/mesaiq/infrastructure/` | Banco, cliente do Gemini, modelo de embeddings e leitor de CSV | Aplicação, domínio e bibliotecas externas |
-| Apresentação | `src/mesaiq/api/` | Rotas REST e montagem das dependências | Aplicação |
+| Apresentação | `src/mesaiq/api/` e `src/mesaiq/mcp/` | Rotas REST, servidor MCP e montagem das dependências | Aplicação |
 
-- Rotas não criam repositórios nem clientes. Só `api/dependencies.py` monta os adaptadores usados pelas rotas; `main.py` monta os da inicialização.
+- Rotas não criam repositórios nem clientes. Só `api/dependencies.py` monta os adaptadores usados pelas rotas; `main.py` monta os da inicialização, e `mcp/cli.py`, os do servidor MCP.
 - Os modelos SQLAlchemy ficam na infraestrutura e não têm regra de negócio. Os repositórios convertem entre eles e as entidades do domínio.
 - O `google-genai` só pode ser importado em `infrastructure/ai/gemini_adapter.py`; `fastembed` e `huggingface-hub`, em `infrastructure/ai/local_embedding_adapter.py`.
 
@@ -25,6 +25,8 @@ O MesaIQ é um **monólito modular** com portas e adaptadores: um só processo e
 flowchart LR
     C[Cliente HTTP] --> API[Rotas FastAPI]
     API --> UC[Casos de uso]
+    M[Cliente MCP] --> MCP[Servidor MCP, stdio]
+    MCP --> UC
     UC --> DOM[Domínio]
     UC --> P[Portas]
     DB[Repositórios SQLAlchemy] -. implementa .-> P
@@ -266,17 +268,36 @@ A pasta [`evals/search`](../evals/search/README.md) compara a busca semântica c
 
 A pasta [`evals/answers`](../evals/answers/README.md) avalia as respostas com fontes em 40 perguntas. Os rótulos foram sugeridos por uma IA e validados por uma pessoa que viu as sugestões antes de decidir, o que favorece a concordância e não equivale a uma rotulagem humana independente. Resultados e limites estão no [relatório](../evals/answers/REPORT.md).
 
-## 3. Planejado
+### 2.10 Servidor MCP só de leitura
 
-**Nada desta parte existe no código.** São decisões e desenhos que orientam os próximos PRs e podem mudar quando cada um começar.
+O comando `mesaiq-mcp` é outra entrada para a aplicação, por stdio. O [guia](MCP.md) mostra o uso, e o [ADR-0006](adr/ADR-0006-read-only-mcp-server.md), as decisões.
 
-### 3.1 Servidor MCP só de leitura (PR 4)
+- **Ferramentas.** As quatro da [seção 2.7](#27-respostas-com-fontes), com os mesmos schemas e a mesma validação. `RunReadToolUseCase` executa uma por vez, sem chamar o Gemini.
+- **Restaurante.** Vem de `--restaurant-id` e é conferido ao iniciar. Nenhuma ferramenta o aceita, e argumentos desconhecidos são recusados.
+- **Resultado.** Números, período, avaliações consideradas, cobertura e avisos. O texto do cliente vai em `untrusted_customer_text`, até 2.000 caracteres, com `text_truncated` e `original_text_length`.
+- **Limites.** 30 s por ferramenta e 10 s por comando SQL. Se a primeira busca passar do limite enquanto o modelo carrega, a próxima o encontra carregado.
+- **Falhas.** O cliente recebe uma mensagem fixa e o servidor continua. Ao iniciar, porém, o banco precisa estar no ar, porque as conferências dependem dele.
+- **Logs.** Só em stderr, com ferramenta, situação e duração. As mensagens das bibliotecas são ocultadas, porque podem citar argumentos ou SQL.
 
-Vai expor consultas do MesaIQ a clientes MCP, sem criar, alterar nem apagar dados. Será mais uma entrada para os casos de uso, como a API REST. As ferramentas, o transporte e o controle de acesso ainda não foram decididos.
+| Barreira contra escrita | Onde |
+| --- | --- |
+| Toda transação é `READ ONLY` | `create_read_only_engine`, em `infrastructure/database/read_only.py` |
+| Usuário próprio, com `SELECT` em 5 tabelas | `mesaiq-mcp-role`, em `infrastructure/database/read_only_role.py` |
+| Recusa de iniciar com superusuário, dono, membro de outro papel ou quem possa escrever ou criar | `ensure_read_only_user` |
 
-### 3.2 Fora da v1
+A marca `readOnlyHint` das ferramentas é só uma dica para o cliente. A conexão vem de `MESAIQ_MCP_DATABASE_URL`; a da API não é usada no lugar dela.
 
-Não serão feitos na v1. As decisões ficam registradas para uma versão futura:
+**O que não é garantido:**
+
+- Os dados vão para o modelo do cliente e para a empresa que o oferece.
+- A conferência de citações não vale para o que esse modelo escrever.
+- Marcar o texto como não confiável não impede que o modelo obedeça a ele, nem que use outras ferramentas do cliente, como o terminal.
+- As conferências do usuário são feitas ao iniciar. Uma permissão dada depois só é barrada pela transação `READ ONLY`.
+- O usuário pode se conectar a outros bancos do mesmo servidor PostgreSQL, como qualquer usuário, mas não recebe permissão nas tabelas deles.
+
+## 3. Fora da v1
+
+**Nada desta parte existe no código.** Não serão feitos na v1. As decisões ficam registradas para uma versão futura:
 
 - Chatbot com histórico, em `chat_sessions` e `chat_messages`.
 - Painel com métricas calculadas em SQL.
@@ -291,3 +312,4 @@ Não serão feitos na v1. As decisões ficam registradas para uma versão futura
 | [0003](adr/ADR-0003-postgresql-pgvector.md) | PostgreSQL com pgvector | Implementado |
 | [0004](adr/ADR-0004-ai-provider-abstraction.md) | Provedores de IA atrás de portas | Implementado |
 | [0005](adr/ADR-0005-local-embeddings-fastembed.md) | Embeddings locais com fastembed | Implementado |
+| [0006](adr/ADR-0006-read-only-mcp-server.md) | Servidor MCP só de leitura, por stdio | Implementado |

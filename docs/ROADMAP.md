@@ -12,6 +12,7 @@
 | CI com PostgreSQL real | Concluída |
 | Busca semântica com modelo local, dentro de um restaurante | Concluída |
 | Respostas com fontes conferidas, uma pergunta por vez | Concluída; [resultado publicado](../evals/answers/REPORT.md) |
+| Servidor MCP só de leitura, por stdio ([como usar](MCP.md)) | Concluída |
 | Medição da busca em 20 perguntas fictícias ([relatório](../evals/search/REPORT.md)) | Concluída |
 | Medição da qualidade da análise em 50 avaliações fictícias ([relatório](../evals/REPORT.md)) | Concluída |
 
@@ -31,8 +32,8 @@ Como cada parte funciona está em [Implementado hoje](ARCHITECTURE.md#2-implemen
 | --- | --- | --- |
 | 1 | Documentação de acordo com o código | Concluído |
 | 2 | Busca semântica | Concluído |
-| 3 | Respostas com fontes | Implementado e avaliado; aguardando merge |
-| 4 | Servidor MCP só de leitura | Planejado |
+| 3 | Respostas com fontes | Concluído |
+| 4 | Servidor MCP só de leitura | Implementado; aguardando merge |
 | 5 | Fechamento e release | Planejado |
 
 ### PR 2: busca semântica
@@ -57,7 +58,9 @@ Como cada parte funciona está em [Implementado hoje](ARCHITECTURE.md#2-implemen
 
 ### PR 4: servidor MCP só de leitura
 
-- Expor consultas do MesaIQ a clientes MCP, reaproveitando os casos de uso.
+- [x] Expor as quatro consultas a clientes MCP por stdio, com o restaurante definido ao iniciar.
+- [x] Impedir a escrita com duas barreiras: transação `READ ONLY` e usuário do banco só com `SELECT`.
+- [x] Preparar um banco de demonstração e o [passo a passo](MCP.md) para o Claude Code.
 
 **Pronto quando:** nenhuma ferramenta cria, altera ou apaga dados, e os testes confirmam isso.
 
@@ -90,7 +93,7 @@ Conferidas no código em 27/12/2026. As linhas podem mudar com novos commits.
 
 ## 4. Fora da v1
 
-Chatbot com histórico, painel de métricas e interface Gradio não serão feitos na v1. As decisões já tomadas ficam registradas na [arquitetura](ARCHITECTURE.md#32-fora-da-v1).
+Chatbot com histórico, painel de métricas e interface Gradio não serão feitos na v1. As decisões já tomadas ficam registradas na [arquitetura](ARCHITECTURE.md#3-fora-da-v1).
 
 ## 5. Nomes antigos
 

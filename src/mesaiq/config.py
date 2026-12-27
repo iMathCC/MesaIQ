@@ -6,58 +6,32 @@ from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
-class Settings(BaseSettings):
-    """Application configuration sourced from ``MESAIQ_*`` variables.
+def _async_url(value: SecretStr, variable: str) -> SecretStr:
+    if not value.get_secret_value().startswith("postgresql+asyncpg://"):
+        raise ValueError(f"{variable} must start with postgresql+asyncpg://")
+    return value
 
-    Values are read from the process environment and, when present, from a
-    local ``.env`` file. Secrets are wrapped in :class:`~pydantic.SecretStr`
-    so they are not rendered in logs or error messages.
+
+class CommonSettings(BaseSettings):
+    """What the API and the MCP server share. Reads ``MESAIQ_*`` variables.
+
+    Secrets are wrapped in :class:`~pydantic.SecretStr` so they are not rendered in logs or
+    error messages.
     """
 
     model_config = SettingsConfigDict(
         env_prefix="MESAIQ_",
-        env_file=".env",
         env_file_encoding="utf-8",
         case_sensitive=False,
         extra="ignore",
         hide_input_in_errors=True,
     )
 
-    app_name: str = "MesaIQ"
-    environment: str = "development"
-    database_url: SecretStr
     log_level: str = "INFO"
-    max_upload_size_bytes: int = 10 * 1024 * 1024  # 10 MB limit for uploads
-    import_processing_timeout_seconds: int = Field(default=900, gt=0)
-
-    # --- AI analysis (active configuration defines the "current" analysis) ---
-    gemini_api_key: SecretStr | None = None
+    # The active AI configuration, which defines the "current" analysis of a review.
     analysis_provider_name: str = "gemini"
     analysis_model_name: str = "gemini-3.5-flash-lite"
     analysis_prompt_version: str = "v1"
-    analysis_max_attempts: int = Field(default=3, ge=1)
-    analysis_batch_limit: int = Field(default=20, ge=1, le=100)
-    llm_request_timeout_seconds: float = Field(default=60.0, gt=0)
-    analysis_processing_timeout_seconds: int = Field(default=300, gt=0)
-
-    @field_validator("database_url")
-    @classmethod
-    def validate_database_url(cls, value: SecretStr) -> SecretStr:
-        """Ensure the async PostgreSQL driver is used."""
-        url = value.get_secret_value()
-        if not url.startswith("postgresql+asyncpg://"):
-            raise ValueError("MESAIQ_DATABASE_URL must start with postgresql+asyncpg://")
-        return value
-
-    @model_validator(mode="after")
-    def validate_analysis_timeouts(self) -> "Settings":
-        """The abandonment timeout must exceed the LLM request timeout with margin."""
-        if self.analysis_processing_timeout_seconds <= self.llm_request_timeout_seconds:
-            raise ValueError(
-                "MESAIQ_ANALYSIS_PROCESSING_TIMEOUT_SECONDS must be greater than "
-                "MESAIQ_LLM_REQUEST_TIMEOUT_SECONDS"
-            )
-        return self
 
     @field_validator("log_level")
     @classmethod
@@ -68,6 +42,56 @@ class Settings(BaseSettings):
         if normalized not in allowed:
             raise ValueError(f"Invalid log level: {value!r}")
         return normalized
+
+
+class McpSettings(CommonSettings):
+    """Configuration of the MCP server.
+
+    It never reads ``.env`` nor falls back to the connection of the API, which can write.
+    """
+
+    mcp_database_url: SecretStr
+
+    @field_validator("mcp_database_url")
+    @classmethod
+    def validate_mcp_database_url(cls, value: SecretStr) -> SecretStr:
+        """Ensure the async PostgreSQL driver is used."""
+        return _async_url(value, "MESAIQ_MCP_DATABASE_URL")
+
+
+class Settings(CommonSettings):
+    """Configuration of the API, from the environment and, when present, a local ``.env``."""
+
+    model_config = SettingsConfigDict(env_file=".env")
+
+    app_name: str = "MesaIQ"
+    environment: str = "development"
+    database_url: SecretStr
+    max_upload_size_bytes: int = 10 * 1024 * 1024  # 10 MB limit for uploads
+    import_processing_timeout_seconds: int = Field(default=900, gt=0)
+
+    # --- AI analysis ---
+    gemini_api_key: SecretStr | None = None
+    analysis_max_attempts: int = Field(default=3, ge=1)
+    analysis_batch_limit: int = Field(default=20, ge=1, le=100)
+    llm_request_timeout_seconds: float = Field(default=60.0, gt=0)
+    analysis_processing_timeout_seconds: int = Field(default=300, gt=0)
+
+    @field_validator("database_url")
+    @classmethod
+    def validate_database_url(cls, value: SecretStr) -> SecretStr:
+        """Ensure the async PostgreSQL driver is used."""
+        return _async_url(value, "MESAIQ_DATABASE_URL")
+
+    @model_validator(mode="after")
+    def validate_analysis_timeouts(self) -> "Settings":
+        """The abandonment timeout must exceed the LLM request timeout with margin."""
+        if self.analysis_processing_timeout_seconds <= self.llm_request_timeout_seconds:
+            raise ValueError(
+                "MESAIQ_ANALYSIS_PROCESSING_TIMEOUT_SECONDS must be greater than "
+                "MESAIQ_LLM_REQUEST_TIMEOUT_SECONDS"
+            )
+        return self
 
 
 @lru_cache

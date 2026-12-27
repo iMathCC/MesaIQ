@@ -66,7 +66,7 @@ class CitedMetricResponse(BaseModel):
         return cls(
             id=metric.id,
             label=metric.label,
-            value=int(metric.value) if metric.unit == MetricUnit.COUNT else metric.value,
+            value=metric.exact_value,
             display_value=metric.display_value,
             unit=metric.unit,
             reviews_counted=metric.reviews_counted,
@@ -106,17 +106,6 @@ class AnswerResponse(BaseModel):
     @classmethod
     def from_dto(cls, answer: Answer) -> "AnswerResponse":
         coverage = answer.coverage
-        warnings = []
-        if answer.missing_analysis:
-            warnings.append(
-                f"{coverage.without_analysis} de {coverage.reviews} avaliações do restaurante "
-                "ainda não têm análise e ficam fora dos números de sentimento e de críticas."
-            )
-        if answer.missing_vectors:
-            warnings.append(
-                f"{coverage.without_vector} de {coverage.reviews} avaliações do restaurante "
-                "ainda não têm vetor e ficam fora da busca."
-            )
         reviews = {review.id: review for claim in answer.claims for review in claim.reviews}
         metrics = {metric.id: metric for claim in answer.claims for metric in claim.metrics}
         return cls(
@@ -137,7 +126,9 @@ class AnswerResponse(BaseModel):
                 without_analysis=coverage.without_analysis,
                 without_vector=coverage.without_vector,
             ),
-            warnings=warnings,
+            warnings=coverage.warnings(
+                analysis=answer.missing_analysis, vectors=answer.missing_vectors
+            ),
         )
 
 

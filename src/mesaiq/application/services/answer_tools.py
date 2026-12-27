@@ -1,4 +1,4 @@
-"""The four read-only tools that the model may ask for."""
+"""The four read-only tools that a model may ask for, in the API or through MCP."""
 
 from collections.abc import Callable
 from uuid import UUID
