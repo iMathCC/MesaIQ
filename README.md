@@ -213,3 +213,7 @@ O projeto é desenvolvido com assistência de agentes de IA desde o início. Par
 ## Documentação
 
 [Roadmap](docs/ROADMAP.md) · [Requisitos](docs/PRD.md) · [Arquitetura planejada](docs/ARCHITECTURE.md) · [Auditoria](docs/AUDIT.md) · Decisões: [monólito modular](docs/adr/ADR-0001-modular-monolith.md), [Gradio](docs/adr/ADR-0002-gradio-presentation.md), [PostgreSQL e pgvector](docs/adr/ADR-0003-postgresql-pgvector.md), [provedores de IA](docs/adr/ADR-0004-ai-provider-abstraction.md)
+
+## Licença
+
+Distribuído sob a [licença MIT](LICENSE).

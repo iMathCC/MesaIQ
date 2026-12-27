@@ -11,10 +11,14 @@ from mesaiq.application.dtos.analysis import (
     ReservedAnalysis,
 )
 from mesaiq.application.ports.llm_provider import LLMProvider, LLMProviderError
+from mesaiq.application.ports.repositories import AnalysisRejectedError
 from mesaiq.application.ports.unit_of_work import UnitOfWork
+from mesaiq.application.services.analysis_text import verify_storable_text
 from mesaiq.application.services.evidence_verifier import verify_evidence
 from mesaiq.application.use_cases.import_reviews import RestaurantNotFoundError
 from mesaiq.application.use_cases.recover_stale_analyses import RecoverStaleAnalysesUseCase
+from mesaiq.domain.exceptions import InvalidCharacterError
+from mesaiq.domain.validation import ensure_storable_text
 
 logger = logging.getLogger(__name__)
 
@@ -24,11 +28,17 @@ MAX_ERROR_SUMMARY_LENGTH = 500
 def _summarize_error(exc: Exception) -> str:
     """Build a bounded, non-sensitive error summary.
 
-    Provider errors carry adapter-controlled messages; any other exception is
-    reduced to its class name so internals and review text never reach the database.
+    Provider errors carry adapter-controlled messages; any other exception, or a
+    message that cannot be stored, is reduced to its class name so internals and
+    review text never reach the database.
     """
     if isinstance(exc, LLMProviderError):
-        return str(exc)[:MAX_ERROR_SUMMARY_LENGTH]
+        message = str(exc)[:MAX_ERROR_SUMMARY_LENGTH]
+        try:
+            ensure_storable_text("error_summary", message)
+        except InvalidCharacterError:
+            return f"Unexpected error: {type(exc).__name__}"
+        return message
     return f"Unexpected error: {type(exc).__name__}"
 
 
@@ -117,6 +127,7 @@ class ProcessPendingReviewsUseCase:
         """Call the LLM and verify its evidence outside any transaction, then persist."""
         try:
             result = await self._llm.analyze_review(reservation.content)
+            verify_storable_text(result)
             verify_evidence(result, reservation.content)
         except Exception as exc:
             logger.warning(
@@ -127,14 +138,19 @@ class ProcessPendingReviewsUseCase:
             )
             return await self._persist_failure(reservation, _summarize_error(exc))
 
-        async with self._uow_factory() as uow:
-            accepted = await uow.analyses.complete(
-                analysis_id=reservation.analysis_id,
-                attempt_id=reservation.attempt_id,
-                result=result,
-                finished_at=datetime.now(UTC),
-            )
-            await uow.commit()
+        try:
+            async with self._uow_factory() as uow:
+                accepted = await uow.analyses.complete(
+                    analysis_id=reservation.analysis_id,
+                    attempt_id=reservation.attempt_id,
+                    result=result,
+                    finished_at=datetime.now(UTC),
+                )
+                await uow.commit()
+        except AnalysisRejectedError as exc:
+            # General database failures are not caught: they must stop the batch.
+            logger.warning("Analysis %s was not stored: %s", reservation.analysis_id, exc)
+            return await self._persist_failure(reservation, str(exc))
 
         if not accepted:
             logger.warning(

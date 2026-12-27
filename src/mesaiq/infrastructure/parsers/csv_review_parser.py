@@ -4,6 +4,8 @@ import csv
 import io
 
 from mesaiq.application.dtos.import_reviews import RawReviewRow
+from mesaiq.domain.exceptions import InvalidCharacterError
+from mesaiq.domain.validation import ensure_storable_text
 
 REQUIRED_COLUMNS: frozenset[str] = frozenset(
     {
@@ -53,6 +55,14 @@ class CsvReviewParserImpl:
 
         # Normalize header column names (stripped)
         header = [col.strip() for col in header_row]
+
+        # Column names reach the stored error messages below, so they must be storable.
+        # The position is reported instead of the name.
+        for position, col in enumerate(header, start=1):
+            try:
+                ensure_storable_text("CSV header", col)
+            except InvalidCharacterError as exc:
+                raise ValueError(f"{exc} in column {position}") from exc
 
         # Check for duplicate columns in header
         if len(header) != len(set(header)):
