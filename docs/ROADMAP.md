@@ -86,7 +86,7 @@ flowchart LR
 
 **Decisões de implementação:** uma falha não é retentada na mesma execução (evita tempestade de retries em quota/429); `error_summary` guarda só mensagens controladas pela aplicação e pelo adapter, o código SQLSTATE quando o banco recusa os dados de uma análise, ou o nome da classe da exceção; dados recusados falham só aquela análise, e uma falha geral do banco interrompe o lote; o texto da avaliação vai em parte separada do `system_instruction`; `temperature` não é enviado, porque o Google descontinuou os parâmetros de amostragem no Gemini 3.5; se o Gemini informar que outro modelo respondeu, a tentativa vira `FAILED` em vez de ser gravada com o `model_name` configurado (versões do mesmo modelo são aceitas).
 
-**Pendências conhecidas:** (1) medir qualidade, latência e tokens em volume (a validação fim a fim com chave real cobriu só 5 avaliações fictícias); (2) worker contínuo (hoje o gatilho é síncrono, limite 100).
+**Pendências conhecidas:** (1) medir a qualidade com avaliações reais e em volume, e os tokens (a [avaliação atual](../evals/REPORT.md) cobre 50 textos fictícios); (2) worker contínuo (hoje o gatilho é síncrono, limite 100).
 - **Critério de Conclusão:** Avaliações com status `COMPLETED` respeitam 100% o schema estruturado para a configuração ativa, falhas de timeout são recuperadas como `FAILED` e locks de banco não são retidos durante chamadas externas de IA.
 
 ---
