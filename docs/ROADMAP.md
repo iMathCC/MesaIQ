@@ -11,7 +11,7 @@
 | Rotas de cadastro e leitura | Concluída |
 | CI com PostgreSQL real | Concluída |
 | Busca semântica com modelo local, dentro de um restaurante | Concluída |
-| Respostas com fontes conferidas, uma pergunta por vez | Concluída; avaliação não executada |
+| Respostas com fontes conferidas, uma pergunta por vez | Concluída; avaliação aguardando rótulos |
 | Medição da busca em 20 perguntas fictícias ([relatório](../evals/search/REPORT.md)) | Concluída |
 | Medição da qualidade da análise em 50 avaliações fictícias ([relatório](../evals/REPORT.md)) | Concluída |
 
@@ -31,7 +31,7 @@ Como cada parte funciona está em [Implementado hoje](ARCHITECTURE.md#2-implemen
 | --- | --- | --- |
 | 1 | Documentação de acordo com o código | Concluído |
 | 2 | Busca semântica | Concluído |
-| 3 | Respostas com fontes | Implementado; avaliação não executada |
+| 3 | Respostas com fontes | Implementado; avaliação aguardando rótulos |
 | 4 | Servidor MCP só de leitura | Planejado |
 | 5 | Fechamento e release | Planejado |
 
@@ -50,7 +50,8 @@ Como cada parte funciona está em [Implementado hoje](ARCHITECTURE.md#2-implemen
 - [x] Conferir no servidor se cada avaliação citada foi mesmo recuperada naquela pergunta, e se os números estão nas fontes.
 - [x] Mostrar o texto original do banco como fonte.
 - [x] Preparar a avaliação: 40 perguntas, coleta, rotulagem e cálculo ([detalhes](../evals/answers/README.md)).
-- [ ] Executar a avaliação com o Gemini, rotular as afirmações e publicar o resultado.
+- [x] Coletar as respostas do Gemini às 40 perguntas.
+- [ ] Rotular as afirmações e publicar o resultado.
 
 **Pronto quando:** uma citação que não foi recuperada é recusada, e há testes com tentativas de prompt injection.
 

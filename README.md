@@ -12,7 +12,7 @@ API que importa avaliações de restaurantes por CSV e usa um LLM (Google Gemini
 | Importação de avaliações por CSV | Pronta |
 | Análise com LLM | Implementada; qualidade medida em 50 avaliações fictícias ([resultados](#qualidade-da-análise)) |
 | Busca semântica | Implementada; qualidade medida em 20 perguntas fictícias ([resultados](#qualidade-da-busca)) |
-| Respostas com fontes | Implementada; avaliação não executada |
+| Respostas com fontes | Implementada; avaliação aguardando rótulos |
 | Servidor MCP só de leitura | Planejada |
 | Chatbot com histórico, painel e interface Gradio | Fora da v1 |
 
@@ -294,7 +294,7 @@ Comparação com a busca textual do PostgreSQL em português, em 200 avaliaçõe
 - A conferência das evidências garante só que o trecho existe na avaliação, não que ele sustenta o sentimento ou a categoria escolhidos pelo modelo.
 - A análise e a geração de vetores rodam dentro da requisição; não há processamento em segundo plano.
 - A conferência das respostas garante que a fonte existe e que os números estão nela, não que ela sustenta a afirmação. Uma avaliação maliciosa ainda pode distorcer o texto. Os [detalhes](docs/ARCHITECTURE.md#27-respostas-com-fontes) dizem o que não é coberto.
-- A qualidade das respostas com fontes não foi medida.
+- A avaliação das respostas com fontes aguarda rótulos.
 - A busca compara a pergunta com todos os vetores do restaurante. A similaridade ordena os resultados, mas não indica se eles respondem à pergunta.
 
 ## Uso de IA no desenvolvimento

@@ -10,7 +10,7 @@ As regras abaixo valem para todo o projeto, inclusive para o que ainda não foi 
 |---|---|
 | Importação de CSV, análise com o Gemini, API REST e avaliação da análise | Existe |
 | Embeddings locais e busca semântica | Existe |
-| Respostas com fontes, uma pergunta por vez, com ferramentas e `CitationVerifierService` | Existe; avaliação não executada |
+| Respostas com fontes, uma pergunta por vez, com ferramentas e `CitationVerifierService` | Existe; avaliação aguardando rótulos |
 | Servidor MCP só de leitura | Planejado (PR 4) |
 | Chatbot com histórico, painel de métricas e interface Gradio (`src/mesaiq/presentation/`) | Fora da v1 |
 
