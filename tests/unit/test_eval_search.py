@@ -10,6 +10,7 @@ from evals.search.records import (
     ORIGIN_PATH,
     QUESTIONS_PATH,
     REVIEWS_PATH,
+    SEARCH_DIR,
     LabelItem,
     Method,
     Origin,
@@ -153,3 +154,13 @@ def test_labeling_file_matches_its_origin() -> None:
             r'\{"id": "i\d{3}", "question": ".+", "review": ".+", "relevant": (null|true|false)\}',
             line,
         )
+
+
+def test_published_report_has_the_computed_results() -> None:
+    result = build_report(
+        Question.load(QUESTIONS_PATH),
+        SearchReview.load(REVIEWS_PATH),
+        LabelItem.load(LABELS_PATH),
+        Origin.load(ORIGIN_PATH),
+    )
+    assert result in (SEARCH_DIR / "REPORT.md").read_text(encoding="utf-8")
