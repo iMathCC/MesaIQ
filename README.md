@@ -213,7 +213,7 @@ curl -X POST http://127.0.0.1:8000/api/v1/restaurants/$RESTAURANT_ID/answers \
   -H "Content-Type: application/json" -d '{"question": "Qual é a nota média e do que os clientes reclamam na fila?"}'
 ```
 
-Trecho de uma resposta real do Gemini, com avaliações fictícias:
+Trecho de uma resposta real do Gemini, com avaliações fictícias. É da primeira versão do prompt; hoje a média sairia como "3,00":
 
 ```json
 {
