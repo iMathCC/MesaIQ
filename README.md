@@ -10,7 +10,7 @@ API que importa avaliações de restaurantes por CSV e usa um LLM (Google Gemini
 | --- | --- |
 | Base do backend, banco e migrations | Pronta |
 | Importação de avaliações por CSV | Pronta |
-| Análise com LLM | Implementada; validada com o Gemini real em 5 avaliações fictícias, ainda sem medir a qualidade em volume |
+| Análise com LLM | Implementada; qualidade medida em 50 avaliações fictícias ([resultados](#qualidade-da-análise)) |
 | Embeddings e busca semântica (RAG) | Planejada |
 | Chatbot com ferramentas e citação das avaliações | Planejada |
 | Interface e painel de métricas | Planejada |
@@ -198,6 +198,24 @@ uv run pytest
 ```
 
 O CI roda tudo isso, inclusive a integração com o PostgreSQL. Nenhum teste chama o Gemini real.
+
+## Qualidade da análise
+
+Medida com o Gemini real (`gemini-3.5-flash-lite`, prompt `v1`) em 50 avaliações fictícias, rotuladas por uma só pessoa:
+
+| Medida | Resultado |
+| --- | --- |
+| Acurácia de sentimento, sem as 12 avaliações mistas | 86.8% (33/38) |
+| Mesma medida, só nas que tiveram resposta | 94.3% (33/35) |
+| Regra ingênua nas 38: responder sempre "negativo" | 50.0% (19/38) |
+| Aspectos com o sentimento certo: precisão | 82.9% (58/70) |
+| Aspectos com o sentimento certo: recall | 69.0% (58/84) |
+| Mesmo recall, só nas que tiveram resposta | 77.3% (58/75) |
+| Chamadas que falharam (HTTP 503 do Gemini) | 12.0% (6/50) |
+
+A diferença entre o total e as que tiveram resposta são os HTTP 503. No total, essas falhas contam como erro: são 3 dos 5 erros de sentimento. O ponto mais fraco é a categoria "outro", com 2 de 13 casos encontrados: em vários casos de espera, o modelo classificou como atendimento, e o prompt `v1` não define as categorias. A amostra é pequena e os textos foram escritos por IA, então o resultado não garante o mesmo desempenho com avaliações reais. Detalhes, erros e limites estão no [relatório](evals/REPORT.md).
+
+`uv run python -m evals.report` refaz as contas sem chamar o Gemini.
 
 ## Limitações
 
