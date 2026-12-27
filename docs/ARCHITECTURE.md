@@ -212,15 +212,21 @@ O modelo não gera SQL. Uma ferramenta desconhecida, um argumento inválido, mai
 
 **Conferência.** Cada afirmação precisa citar avaliações ou métricas recuperadas naquela pergunta e naquele restaurante. Os números e as datas do texto precisam estar nas fontes citadas pela mesma afirmação:
 
-- lê `4,5`, `4.5`, `1.234`, porcentagens, notas ("nota 2", "duas estrelas"), números por extenso e "metade";
+- lê `4,5`, `4.5`, `1.234`, porcentagens, notas ("nota 2", "duas estrelas"), números por extenso, "metade", dúzias, "mil", "milhões" e "bilhões";
 - porcentagens podem ser arredondadas; médias também, com ao menos uma casa; contagens, não;
+- em afirmação que cita métrica, o período escrito precisa ser o período inteiro da métrica que sustenta o número. Um mês sem ano usa o ano da métrica. Períodos relativos ("mês passado"), vagos ("fim de agosto") ou mais de um período recusam a resposta;
+- links, domínios e e-mails recusam a resposta, mesmo que estejam na avaliação. O texto original continua na fonte;
 - a nota de uma avaliação só vale como nota, não como quantidade.
 
 **O que a conferência não cobre:**
 
 - se a fonte sustenta o sentido da afirmação. "Não há críticas", citando uma avaliação real, passa;
 - "um" e "uma" sozinhos, "nenhum", ordinais, frações como "um terço" e termos vagos como "vários" ou "a maioria";
+- recortes que não são datas, como "à noite" ou "no delivery", ao lado de um número geral;
+- endereços disfarçados, como "loja ponto com", e perfis de redes sociais;
 - um número certo com o significado errado, como uma média igual a uma contagem citada.
+
+**Formato.** O modelo recebe os valores já em formato brasileiro ("3,16", "41,11%", "26") e os copia. Se o texto não disser o período de uma métrica, ele aparece junto dela na API, em `period`.
 
 **Sem dados.** O modelo responde `no_data` quando as avaliações não tratam do assunto, e a mensagem mostrada é fixa. Se todas as consultas voltarem vazias, a segunda chamada não acontece. Um total igual a zero é um resultado, não falta de dados. `warnings` avisa quando há avaliações sem análise ou sem vetor que as consultas usadas não enxergam.
 
