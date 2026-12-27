@@ -10,6 +10,7 @@ from mesaiq.api.dependencies import get_process_pending_reviews_use_case
 from mesaiq.application.dtos.analysis import AnalysisConfig, AnalysisResult
 from mesaiq.application.use_cases.process_pending_reviews import ProcessPendingReviewsUseCase
 from mesaiq.config import Settings
+from mesaiq.domain.entities.restaurant import Restaurant
 from mesaiq.domain.entities.review import Review
 from mesaiq.domain.enums import Sentiment
 from mesaiq.main import create_app
@@ -51,7 +52,7 @@ def test_processes_pending_reviews_through_the_use_case(settings: Settings) -> N
     )
     use_case = ProcessPendingReviewsUseCase(
         uow_factory=lambda: FakeUnitOfWork(
-            FakeRestaurantRepository({}),
+            FakeRestaurantRepository({rest_id: Restaurant(id=rest_id, name="Cantina")}),
             FakeReviewRepository(),
             FakeImportJobRepository(),
             analyses_repo=repo,
@@ -77,3 +78,24 @@ def test_processes_pending_reviews_through_the_use_case(settings: Settings) -> N
         "discarded": 0,
     }
     assert too_big.status_code == 422
+
+
+def test_unknown_restaurant_returns_404_before_any_work(settings: Settings) -> None:
+    use_case = ProcessPendingReviewsUseCase(
+        uow_factory=lambda: FakeUnitOfWork(
+            FakeRestaurantRepository({}), FakeReviewRepository(), FakeImportJobRepository()
+        ),
+        llm=StubLLM(),
+        config=AnalysisConfig("gemini", "m1", "v1"),
+        max_attempts=3,
+        processing_timeout_seconds=300,
+    )
+    app = create_app(settings)
+    app.dependency_overrides[get_process_pending_reviews_use_case] = lambda: use_case
+    missing_id = uuid4()
+
+    with TestClient(app) as client:
+        response = client.post(f"/api/v1/restaurants/{missing_id}/analyses/process")
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": f"Restaurant with ID '{missing_id}' was not found."}

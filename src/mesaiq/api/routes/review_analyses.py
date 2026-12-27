@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Query, status
 from pydantic import BaseModel
 
 from mesaiq.api.dependencies import get_process_pending_reviews_use_case, get_settings_dep
+from mesaiq.api.errors import NOT_FOUND_RESPONSE
 from mesaiq.application.dtos.analysis import ProcessPendingResult
 from mesaiq.application.use_cases.process_pending_reviews import ProcessPendingReviewsUseCase
 from mesaiq.config import Settings
@@ -38,6 +39,7 @@ class ProcessAnalysesResponse(BaseModel):
     "/{restaurant_id}/analyses/process",
     response_model=ProcessAnalysesResponse,
     status_code=status.HTTP_200_OK,
+    responses=NOT_FOUND_RESPONSE,
     summary="Analyze pending reviews with the active LLM configuration",
 )
 async def process_pending_reviews(

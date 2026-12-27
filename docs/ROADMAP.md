@@ -80,7 +80,8 @@ flowchart LR
   - [x] Salvar metadados técnicos de auditoria (`provider_name`, `model_name`, `prompt_version`, `attempt_count`, `error_summary`, `started_at`, `finished_at`).
   - [x] Implementar lógica de reprocessamento para análises em estado `FAILED` preservando as avaliações originais intactas.
   - [x] Criar suíte de testes com mocks do provedor de LLM para testar tratamento de erros e respostas parciais.
-  - [x] Expor gatilho administrativo `POST /api/v1/restaurants/{restaurant_id}/analyses/process?limit=N` (503 sem `MESAIQ_GEMINI_API_KEY`).
+  - [x] Expor gatilho administrativo `POST /api/v1/restaurants/{restaurant_id}/analyses/process?limit=N` (503 sem `MESAIQ_GEMINI_API_KEY`; 404 se o restaurante não existir).
+  - [x] Expor rotas de cadastro e leitura: `POST /restaurants`, `GET /restaurants/{id}`, `GET /restaurants/{id}/reviews` (paginada, com a análise da configuração ativa) e `GET /restaurants/{id}/reviews/imports/{job_id}`.
 
 **Decisões de implementação:** uma falha não é retentada na mesma execução (evita tempestade de retries em quota/429); `error_summary` guarda só mensagens controladas pelo adapter ou o nome da classe da exceção; o texto da avaliação vai em parte separada do `system_instruction`; `temperature` não é enviado, porque o Google descontinuou os parâmetros de amostragem no Gemini 3.5; se o Gemini informar que outro modelo respondeu, a tentativa vira `FAILED` em vez de ser gravada com o `model_name` configurado (versões do mesmo modelo são aceitas).
 

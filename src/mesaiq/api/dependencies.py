@@ -13,7 +13,11 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from mesaiq.application.dtos.analysis import AnalysisConfig
 from mesaiq.application.ports.unit_of_work import UnitOfWork
+from mesaiq.application.use_cases.create_restaurant import CreateRestaurantUseCase
+from mesaiq.application.use_cases.get_import_job import GetImportJobUseCase
+from mesaiq.application.use_cases.get_restaurant import GetRestaurantUseCase
 from mesaiq.application.use_cases.import_reviews import ImportReviewsUseCase
+from mesaiq.application.use_cases.list_reviews import ListReviewsUseCase
 from mesaiq.application.use_cases.process_pending_reviews import ProcessPendingReviewsUseCase
 from mesaiq.config import Settings
 from mesaiq.infrastructure.ai.gemini_adapter import PROVIDER_NAME, GeminiLLMAdapter
@@ -51,8 +55,49 @@ def get_import_reviews_use_case(
     return ImportReviewsUseCase(uow_factory=uow_factory, parser=CsvReviewParserImpl())
 
 
+def get_create_restaurant_use_case(
+    uow_factory: Annotated[Callable[[], UnitOfWork], Depends(get_uow_factory)],
+) -> CreateRestaurantUseCase:
+    """Assemble the restaurant registration use case."""
+    return CreateRestaurantUseCase(uow_factory)
+
+
+def get_get_restaurant_use_case(
+    uow_factory: Annotated[Callable[[], UnitOfWork], Depends(get_uow_factory)],
+) -> GetRestaurantUseCase:
+    """Assemble the restaurant reading use case."""
+    return GetRestaurantUseCase(uow_factory)
+
+
+def get_get_import_job_use_case(
+    uow_factory: Annotated[Callable[[], UnitOfWork], Depends(get_uow_factory)],
+) -> GetImportJobUseCase:
+    """Assemble the import job reading use case."""
+    return GetImportJobUseCase(uow_factory)
+
+
+def get_analysis_config(
+    settings: Annotated[Settings, Depends(get_settings_dep)],
+) -> AnalysisConfig:
+    """Return the active AI configuration, which defines the current analysis."""
+    return AnalysisConfig(
+        provider_name=settings.analysis_provider_name,
+        model_name=settings.analysis_model_name,
+        prompt_version=settings.analysis_prompt_version,
+    )
+
+
+def get_list_reviews_use_case(
+    uow_factory: Annotated[Callable[[], UnitOfWork], Depends(get_uow_factory)],
+    config: Annotated[AnalysisConfig, Depends(get_analysis_config)],
+) -> ListReviewsUseCase:
+    """Assemble the review listing use case."""
+    return ListReviewsUseCase(uow_factory, config)
+
+
 def get_process_pending_reviews_use_case(
     settings: Annotated[Settings, Depends(get_settings_dep)],
+    config: Annotated[AnalysisConfig, Depends(get_analysis_config)],
     uow_factory: Annotated[Callable[[], UnitOfWork], Depends(get_uow_factory)],
 ) -> ProcessPendingReviewsUseCase:
     """Assemble the LLM analysis use case; 503 when the provider is not configured."""
@@ -69,11 +114,7 @@ def get_process_pending_reviews_use_case(
     return ProcessPendingReviewsUseCase(
         uow_factory=uow_factory,
         llm=llm,
-        config=AnalysisConfig(
-            provider_name=settings.analysis_provider_name,
-            model_name=settings.analysis_model_name,
-            prompt_version=settings.analysis_prompt_version,
-        ),
+        config=config,
         max_attempts=settings.analysis_max_attempts,
         processing_timeout_seconds=settings.analysis_processing_timeout_seconds,
     )

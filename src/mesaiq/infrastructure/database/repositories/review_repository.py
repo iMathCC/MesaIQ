@@ -1,10 +1,18 @@
 """SQLAlchemy implementation of ReviewRepository."""
 
+from uuid import UUID
+
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from mesaiq.application.dtos.analysis import AnalysisConfig
+from mesaiq.application.dtos.reviews import ReviewWithAnalysis
 from mesaiq.domain.entities.review import Review as ReviewEntity
 from mesaiq.infrastructure.database.models import Review as ReviewModel
+from mesaiq.infrastructure.database.models import ReviewAnalysis as AnalysisModel
+from mesaiq.infrastructure.database.models import ReviewAspect as AspectModel
+from mesaiq.infrastructure.database.repositories.analysis_repository import to_analysis_entity
 
 DEFAULT_BATCH_SIZE = 500
 
@@ -62,3 +70,70 @@ class SqlAlchemyReviewRepository:
 
         total_skipped = len(reviews) - total_inserted
         return total_inserted, total_skipped
+
+    async def count_by_restaurant(self, restaurant_id: UUID) -> int:
+        """Count the reviews of a restaurant."""
+        stmt = (
+            select(func.count())
+            .select_from(ReviewModel)
+            .where(ReviewModel.restaurant_id == restaurant_id)
+        )
+        return (await self._session.execute(stmt)).scalar_one()
+
+    async def list_with_analysis(
+        self,
+        *,
+        restaurant_id: UUID,
+        config: AnalysisConfig,
+        limit: int,
+        offset: int,
+    ) -> list[ReviewWithAnalysis]:
+        """List one page with two queries: reviews plus analyses, then all aspects."""
+        # uq_review_ai_config allows at most one analysis per review and configuration,
+        # so the join never duplicates a review.
+        stmt = (
+            select(ReviewModel, AnalysisModel)
+            .outerjoin(
+                AnalysisModel,
+                (AnalysisModel.review_id == ReviewModel.id)
+                & (AnalysisModel.provider_name == config.provider_name)
+                & (AnalysisModel.model_name == config.model_name)
+                & (AnalysisModel.prompt_version == config.prompt_version),
+            )
+            .where(ReviewModel.restaurant_id == restaurant_id)
+            .order_by(ReviewModel.reviewed_at.desc(), ReviewModel.id.desc())
+            .limit(limit)
+            .offset(offset)
+        )
+        rows = (await self._session.execute(stmt)).all()
+
+        aspects: dict[UUID, list[AspectModel]] = {
+            analysis.id: [] for _, analysis in rows if analysis is not None
+        }
+        if aspects:
+            aspect_stmt = (
+                select(AspectModel)
+                .where(AspectModel.analysis_id.in_(aspects))
+                .order_by(AspectModel.category, AspectModel.id)
+            )
+            for aspect in (await self._session.execute(aspect_stmt)).scalars():
+                aspects[aspect.analysis_id].append(aspect)
+
+        return [
+            ReviewWithAnalysis(
+                review=ReviewEntity(
+                    id=review.id,
+                    restaurant_id=review.restaurant_id,
+                    source_system=review.source_system,
+                    external_id=review.external_id,
+                    rating=review.rating,
+                    content=review.content,
+                    reviewed_at=review.reviewed_at,
+                    imported_at=review.imported_at,
+                ),
+                analysis=to_analysis_entity(analysis, aspects[analysis.id])
+                if analysis is not None
+                else None,
+            )
+            for review, analysis in rows
+        ]

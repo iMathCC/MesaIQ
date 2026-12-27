@@ -293,7 +293,11 @@ class ImportReviewsUseCase:
             # Original job is guaranteed to still be in PROCESSING!
             try:
                 async with self._uow_factory() as uow:
-                    job.fail(error_summary=f"Database error during persistence: {exc}")
+                    # The job is readable through the API, and database errors carry SQL
+                    # and review text. The full error is only in the log above.
+                    job.fail(
+                        error_summary=f"Database error during persistence: {type(exc).__name__}"
+                    )
                     await uow.import_jobs.update(job)
                     await uow.commit()
             except Exception as inner_exc:

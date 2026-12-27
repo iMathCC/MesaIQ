@@ -12,6 +12,7 @@ from mesaiq.application.dtos.analysis import (
 )
 from mesaiq.application.ports.llm_provider import LLMProvider, LLMProviderError
 from mesaiq.application.ports.unit_of_work import UnitOfWork
+from mesaiq.application.use_cases.import_reviews import RestaurantNotFoundError
 from mesaiq.application.use_cases.recover_stale_analyses import RecoverStaleAnalysesUseCase
 
 logger = logging.getLogger(__name__)
@@ -57,9 +58,17 @@ class ProcessPendingReviewsUseCase:
         self._recovery = RecoverStaleAnalysesUseCase(uow_factory, processing_timeout_seconds)
 
     async def execute(self, *, restaurant_id: UUID, limit: int) -> ProcessPendingResult:
-        """Process up to ``limit`` reviews and return outcome counters."""
+        """Process up to ``limit`` reviews and return outcome counters.
+
+        Raises:
+            RestaurantNotFoundError: the restaurant does not exist; nothing is changed.
+        """
         if limit < 1:
             raise ValueError("limit must be at least 1")
+
+        async with self._uow_factory() as uow:
+            if await uow.restaurants.get_by_id(restaurant_id) is None:
+                raise RestaurantNotFoundError(restaurant_id)
 
         recovered = await self._recovery.execute()
         reserved = completed = failed = discarded = 0

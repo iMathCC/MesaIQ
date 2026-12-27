@@ -25,6 +25,10 @@ class FieldTooLongError(DomainException):
         self.max_length = max_length
 
 
+class InvalidCharacterError(DomainException):
+    """Raised when a text field contains a character that cannot be stored."""
+
+
 class InvalidImportJobStateError(DomainException):
     """Raised when an invalid state transition or operation is performed on an ImportJob."""
 

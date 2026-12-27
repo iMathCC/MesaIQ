@@ -8,11 +8,13 @@ import pytest
 
 from mesaiq.application.dtos.analysis import AnalysisConfig, AnalysisResult, AspectResult
 from mesaiq.application.ports.llm_provider import LLMInvalidResponseError, LLMProviderError
+from mesaiq.application.use_cases.import_reviews import RestaurantNotFoundError
 from mesaiq.application.use_cases.process_pending_reviews import ProcessPendingReviewsUseCase
 from mesaiq.application.use_cases.recover_stale_analyses import (
     STALE_ANALYSIS_ERROR_SUMMARY,
     RecoverStaleAnalysesUseCase,
 )
+from mesaiq.domain.entities.restaurant import Restaurant
 from mesaiq.domain.entities.review import Review
 from mesaiq.domain.enums import AnalysisStatus, AspectCategory, Sentiment
 from tests.fakes import FakeAnalysisRepository
@@ -70,9 +72,10 @@ def _build(
     restaurant_id = uuid4()
     repo = FakeAnalysisRepository([_review(restaurant_id, i + 1) for i in range(n_reviews)])
     llm = FakeLLM(outcomes)
+    restaurant = Restaurant(id=restaurant_id, name="Cantina")
     use_case = ProcessPendingReviewsUseCase(
         uow_factory=lambda: FakeUnitOfWork(
-            FakeRestaurantRepository({}),
+            FakeRestaurantRepository({restaurant_id: restaurant}),
             FakeReviewRepository(),
             FakeImportJobRepository(),
             analyses_repo=repo,
@@ -95,6 +98,22 @@ async def test_completes_pending_reviews_in_reviewed_at_order() -> None:
     assert analysis.status == AnalysisStatus.COMPLETED
     assert analysis.attempt_count == 1
     assert analysis.aspects[0].evidence == "ótima"
+
+
+async def test_unknown_restaurant_changes_nothing() -> None:
+    use_case, repo, llm, rid = _build([GOOD], n_reviews=1)
+    await repo.reserve_next(
+        restaurant_id=rid,  # type: ignore[arg-type]
+        config=CONFIG,
+        max_attempts=3,
+        attempt_id=uuid4(),
+        now=datetime.now(UTC) - timedelta(hours=1),
+    )
+    with pytest.raises(RestaurantNotFoundError):
+        await use_case.execute(restaurant_id=uuid4(), limit=1)
+
+    assert llm.calls == []
+    assert next(iter(repo.analyses.values())).status == AnalysisStatus.PROCESSING
 
 
 async def test_limit_caps_processing() -> None:
