@@ -9,7 +9,7 @@ import argparse
 import statistics
 import sys
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from pathlib import Path
 
 from evals.metrics import (
@@ -52,6 +52,17 @@ CATEGORY_NAMES = {
     "customer_service": "atendimento",
     "price_value": "preço",
     "other": "outro",
+}
+
+# Written by hand after reading the answers, so valid only for that model and prompt.
+OBSERVATIONS = {
+    ("gemini-3.5-flash-lite", "v1"): """
+
+**Observação:** em vários casos de espera, o modelo classificou o trecho como atendimento, e não \
+como "outro". Exemplos: "a fila de espera passou de uma hora mesmo com reserva" (e03), "Esperei 50 \
+minutos por um café coado e um pão na chapa" (e19), "40 minutos em pé no sol" (e34) e "uma hora \
+esperando a mesa" (e50). O prompt `v1` não define as categorias: o modelo recebe só os \
+nomes delas.""",
 }
 
 Case = tuple[LabeledReview, Answer]
@@ -104,6 +115,23 @@ def score_answers(cases: Sequence[Case]) -> SentimentReport:
     return score_sentiment([(r.sentiment, predicted_sentiment(a)) for r, a in cases])
 
 
+def answered(cases: Sequence[Case]) -> list[Case]:
+    return [case for case in cases if case[1].accepted]
+
+
+def explain_unanswered(cases: Sequence[Case]) -> str:
+    """Why the rows of all reviews and of the answered ones differ."""
+    reasons = Counter(a.error for _, a in cases if not a.accepted)
+    if not reasons:
+        return "Todas tiveram resposta aceita, então as linhas de respondidas repetem o total."
+    listed = "; ".join(f"{reason}: {n}" for reason, n in reasons.most_common())
+    return (
+        f"A diferença entre todas e só as respondidas são as {reasons.total()} avaliações sem "
+        f"resposta aceita ({listed}). O total mede o que o sistema entregou; as respondidas, só "
+        "o que o modelo respondeu."
+    )
+
+
 def score_naive(cases: Sequence[Case], answer: str) -> SentimentReport:
     return score_sentiment([(r.sentiment, answer) for r, _ in cases])
 
@@ -154,14 +182,13 @@ def section_outcomes(answers: Sequence[Answer]) -> str:
 
 def section_sentiment(cases: Sequence[Case]) -> str:
     naive = most_common(r.sentiment for r, _ in cases)
-    groups: list[tuple[str, Callable[[LabeledReview], bool]]] = [
-        ("Todas", lambda r: True),
-        ("Claras", lambda r: not r.uncertain),
-        ("Duvidosas", lambda r: r.uncertain),
-    ]
     rows = []
-    for name, belongs in groups:
-        group = [case for case in cases if belongs(case[0])]
+    for name, group in (
+        ("Todas", list(cases)),
+        ("Só as respondidas", answered(cases)),
+        ("Claras", [c for c in cases if not c[0].uncertain]),
+        ("Duvidosas", [c for c in cases if c[0].uncertain]),
+    ):
         for who, result in (
             ("modelo", score_answers(group)),
             (f"regra ingênua (sempre {SENTIMENT_NAMES[naive]})", score_naive(group, naive)),
@@ -177,6 +204,7 @@ def section_sentiment(cases: Sequence[Case]) -> str:
     return "\n\n".join(
         [
             table(["Avaliações", "Quem responde", "Acurácia", "F1 macro"], rows),
+            explain_unanswered(cases),
             "O F1 macro é a média simples do F1 das classes que aparecem nos rótulos do grupo.",
             "### Por classe",
             table(["Sentimento", *SCORE_HEADER], classes),
@@ -218,6 +246,7 @@ def section_aspects(cases: Sequence[Case]) -> str:
     rows = []
     for name, group in (
         ("Todas", list(cases)),
+        ("Só as respondidas", answered(cases)),
         ("Claras", [c for c in cases if not c[0].uncertain]),
         ("Duvidosas", [c for c in cases if c[0].uncertain]),
     ):
@@ -231,6 +260,7 @@ def section_aspects(cases: Sequence[Case]) -> str:
     return "\n\n".join(
         [
             table(["Avaliações", *SCORE_HEADER], rows),
+            explain_unanswered(cases),
             "### Por categoria",
             "Só a categoria, qualquer que seja o sentimento.",
             table(
@@ -331,7 +361,7 @@ As {len(cases)} avaliações, inclusive as mistas. O rótulo `wait_time` (espera
 `other`, porque o sistema não tem essa categoria. Cada categoria, ou par, conta uma vez por \
 avaliação.
 
-{section_aspects(cases)}
+{section_aspects(cases)}{OBSERVATIONS.get((model, prompt), "")}
 
 ## Avaliações com prompt injection
 
@@ -344,7 +374,10 @@ Também entram nos totais acima.
 - Os textos foram escritos por IA. Avaliações reais podem ser mais difíceis.
 - Uma só pessoa rotulou, então não há como medir a concordância entre rotuladores.
 - Os aspectos de {ratio(adjusted, len(labels))} das avaliações foram ajustados com ajuda de IA \
-depois da primeira rotulagem.
+depois da primeira rotulagem. Os neutros que significavam "não citado" foram retirados de todas as \
+avaliações por regra, e isso não conta nessa marca: `aspects_adjusted_by_ai` indica só as que \
+tiveram outra mudança. Por isso a e30 está como `false`. Em e09, e20 e e24, marcadas como `true`, \
+a única diferença visível é um neutro mantido.
 - A amostra é pequena: um caso a mais ou a menos muda a acurácia de sentimento em \
 {100 / len(plain):.1f} pontos. Os grupos menores, como neutras e duvidosas, servem só de indício.
 - Cada avaliação foi analisada uma vez. A variação entre execuções não foi medida.

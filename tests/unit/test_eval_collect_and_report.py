@@ -168,6 +168,8 @@ def test_report_keeps_rejected_answers_in_the_total() -> None:
 
     # Not mixed: a is right, b is wrong, c was rejected although it said the right class.
     assert "| Todas | modelo | 33.3% (1/3) |" in report
+    assert "| Só as respondidas | modelo | 50.0% (1/2) |" in report
+    assert "são as 1 avaliações sem resposta aceita (1 of 1 evidence: 1)" in report
     assert "| Claras | modelo | 50.0% (1/2) |" in report
     assert "| Duvidosas | modelo | 0.0% (0/1) |" in report
     assert "| Todas | regra ingênua (sempre positivo) | 66.7% (2/3) |" in report
@@ -178,6 +180,11 @@ def test_report_keeps_rejected_answers_in_the_total() -> None:
     # Mixed: only what was answered.
     assert "neutro: 100.0% (1/1)." in report
     # Aspects: found in a, b and d; missed in c.
+    answered = (
+        "| Só as respondidas (3), categoria e sentimento | 100.0% (3/3) | 100.0% (3/3) | 1.00 |"
+    )
+    assert answered in report
+    assert "Observação" not in report  # written for another model and prompt
     assert "| Todas (4), categoria e sentimento | 100.0% (3/3) | 75.0% (3/4) | 0.86 |" in report
 
 

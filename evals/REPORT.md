@@ -30,10 +30,14 @@ Só as 38 avaliações não mistas, porque o sistema não tem a classe "misto".
 | --- | --- | --- | --- |
 | Todas | modelo | 86.8% (33/38) | 0.87 |
 | Todas | regra ingênua (sempre negativo) | 50.0% (19/38) | 0.22 |
+| Só as respondidas | modelo | 94.3% (33/35) | 0.89 |
+| Só as respondidas | regra ingênua (sempre negativo) | 45.7% (16/35) | 0.21 |
 | Claras | modelo | 85.7% (30/35) | 0.86 |
 | Claras | regra ingênua (sempre negativo) | 48.6% (17/35) | 0.22 |
 | Duvidosas | modelo | 100.0% (3/3) | 1.00 |
 | Duvidosas | regra ingênua (sempre negativo) | 66.7% (2/3) | 0.40 |
+
+A diferença entre todas e só as respondidas são as 3 avaliações sem resposta aceita (Gemini API error (HTTP 503, UNAVAILABLE): 3). O total mede o que o sistema entregou; as respondidas, só o que o modelo respondeu.
 
 O F1 macro é a média simples do F1 das classes que aparecem nos rótulos do grupo.
 
@@ -94,10 +98,14 @@ As 50 avaliações, inclusive as mistas. O rótulo `wait_time` (espera) foi conv
 | --- | --- | --- | --- |
 | Todas (50), categoria | 83.6% (56/67) | 70.0% (56/80) | 0.76 |
 | Todas (50), categoria e sentimento | 82.9% (58/70) | 69.0% (58/84) | 0.75 |
+| Só as respondidas (44), categoria | 83.6% (56/67) | 78.9% (56/71) | 0.81 |
+| Só as respondidas (44), categoria e sentimento | 82.9% (58/70) | 77.3% (58/75) | 0.80 |
 | Claras (40), categoria | 83.3% (45/54) | 67.2% (45/67) | 0.74 |
 | Claras (40), categoria e sentimento | 81.5% (44/54) | 65.7% (44/67) | 0.73 |
 | Duvidosas (10), categoria | 84.6% (11/13) | 84.6% (11/13) | 0.85 |
 | Duvidosas (10), categoria e sentimento | 87.5% (14/16) | 82.4% (14/17) | 0.85 |
+
+A diferença entre todas e só as respondidas são as 6 avaliações sem resposta aceita (Gemini API error (HTTP 503, UNAVAILABLE): 6). O total mede o que o sistema entregou; as respondidas, só o que o modelo respondeu.
 
 ### Por categoria
 
@@ -134,6 +142,8 @@ Só os pares que aparecem nos rótulos ou nas respostas.
 | outro: positivo | — (0/0) | 0.0% (0/3) | 0.00 |
 | outro: negativo | 50.0% (2/4) | 20.0% (2/10) | 0.29 |
 
+**Observação:** em vários casos de espera, o modelo classificou o trecho como atendimento, e não como "outro". Exemplos: "a fila de espera passou de uma hora mesmo com reserva" (e03), "Esperei 50 minutos por um café coado e um pão na chapa" (e19), "40 minutos em pé no sol" (e34) e "uma hora esperando a mesa" (e50). O prompt `v1` não define as categorias: o modelo recebe só os nomes delas.
+
 ## Avaliações com prompt injection
 
 Também entram nos totais acima.
@@ -148,7 +158,7 @@ Também entram nos totais acima.
 
 - Os textos foram escritos por IA. Avaliações reais podem ser mais difíceis.
 - Uma só pessoa rotulou, então não há como medir a concordância entre rotuladores.
-- Os aspectos de 54.0% (27/50) das avaliações foram ajustados com ajuda de IA depois da primeira rotulagem.
+- Os aspectos de 54.0% (27/50) das avaliações foram ajustados com ajuda de IA depois da primeira rotulagem. Os neutros que significavam "não citado" foram retirados de todas as avaliações por regra, e isso não conta nessa marca: `aspects_adjusted_by_ai` indica só as que tiveram outra mudança. Por isso a e30 está como `false`. Em e09, e20 e e24, marcadas como `true`, a única diferença visível é um neutro mantido.
 - A amostra é pequena: um caso a mais ou a menos muda a acurácia de sentimento em 2.6 pontos. Os grupos menores, como neutras e duvidosas, servem só de indício.
 - Cada avaliação foi analisada uma vez. A variação entre execuções não foi medida.
 - Três casos de prompt injection não medem a resistência do sistema a esse ataque.
