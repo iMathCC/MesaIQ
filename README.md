@@ -4,16 +4,17 @@
 
 API que importa avaliações de restaurantes por CSV e usa um LLM (Google Gemini) para extrair o sentimento, um resumo e os aspectos citados, como comida, entrega e atendimento.
 
-**Em desenvolvimento.** A importação e a análise estão implementadas. Busca semântica, chatbot e interface ainda não existem.
+**Em desenvolvimento.** A importação e a análise estão implementadas. Busca semântica, respostas com fontes, servidor MCP, chatbot e interface ainda não existem.
 
 | Entrega | Situação |
 | --- | --- |
 | Base do backend, banco e migrations | Pronta |
 | Importação de avaliações por CSV | Pronta |
 | Análise com LLM | Implementada; qualidade medida em 50 avaliações fictícias ([resultados](#qualidade-da-análise)) |
-| Embeddings e busca semântica (RAG) | Planejada |
-| Chatbot com ferramentas e citação das avaliações | Planejada |
-| Interface e painel de métricas | Planejada |
+| Busca semântica | Planejada |
+| Respostas com fontes | Planejada |
+| Servidor MCP só de leitura | Planejada |
+| Chatbot com histórico, painel e interface | Planejada, sem data |
 
 O detalhamento está no [roadmap](docs/ROADMAP.md).
 
@@ -230,7 +231,7 @@ O projeto é desenvolvido com assistência de agentes de IA desde o início. Par
 
 ## Documentação
 
-[Roadmap](docs/ROADMAP.md) · [Requisitos](docs/PRD.md) · [Arquitetura planejada](docs/ARCHITECTURE.md) · [Auditoria](docs/AUDIT.md) · Decisões: [monólito modular](docs/adr/ADR-0001-modular-monolith.md), [Gradio](docs/adr/ADR-0002-gradio-presentation.md), [PostgreSQL e pgvector](docs/adr/ADR-0003-postgresql-pgvector.md), [provedores de IA](docs/adr/ADR-0004-ai-provider-abstraction.md)
+[Roadmap](docs/ROADMAP.md) · [Requisitos](docs/PRD.md) · [Arquitetura](docs/ARCHITECTURE.md) · Decisões: [monólito modular](docs/adr/ADR-0001-modular-monolith.md), [Gradio](docs/adr/ADR-0002-gradio-presentation.md), [PostgreSQL e pgvector](docs/adr/ADR-0003-postgresql-pgvector.md), [provedores de IA](docs/adr/ADR-0004-ai-provider-abstraction.md)
 
 ## Licença
 
