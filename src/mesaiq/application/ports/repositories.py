@@ -6,6 +6,12 @@ from typing import Protocol
 from uuid import UUID
 
 from mesaiq.application.dtos.analysis import AnalysisConfig, AnalysisResult, ReservedAnalysis
+from mesaiq.application.dtos.answers import (
+    Coverage,
+    IssueStatistics,
+    Period,
+    ReviewStatistics,
+)
 from mesaiq.application.dtos.embeddings import (
     EmbeddingModel,
     PendingReview,
@@ -51,6 +57,16 @@ class ReviewRepository(Protocol):
 
     async def count_by_restaurant(self, restaurant_id: UUID) -> int:
         """Count the reviews of a restaurant."""
+        ...
+
+    async def find(self, *, restaurant_id: UUID, review_id: UUID) -> Review | None:
+        """Fetch a review by id, or None if the restaurant does not have it."""
+        ...
+
+    async def find_by_external_id(
+        self, *, restaurant_id: UUID, source_system: str, external_id: str
+    ) -> Review | None:
+        """Fetch a review by its original identifier, or None if the restaurant lacks it."""
         ...
 
     async def list_with_analysis(
@@ -202,4 +218,29 @@ class EmbeddingRepository(Protocol):
         The restaurant and the model must be filtered in the query, before ordering and
         limiting: reviews of another restaurant can never appear or take a place.
         """
+        ...
+
+
+class StatisticsRepository(Protocol):
+    """Port for numbers computed in SQL, always within one restaurant.
+
+    Only COMPLETED analyses of the active configuration count as analyzed.
+    """
+
+    async def review_statistics(
+        self, *, restaurant_id: UUID, config: AnalysisConfig, period: Period
+    ) -> ReviewStatistics:
+        """Count the reviews of the period by rating and by sentiment."""
+        ...
+
+    async def top_issues(
+        self, *, restaurant_id: UUID, config: AnalysisConfig, period: Period, limit: int
+    ) -> IssueStatistics:
+        """Count the reviews with a negative aspect of each category."""
+        ...
+
+    async def coverage(
+        self, *, restaurant_id: UUID, config: AnalysisConfig, model: EmbeddingModel
+    ) -> Coverage:
+        """Count the reviews, and those without an analysis or a vector."""
         ...

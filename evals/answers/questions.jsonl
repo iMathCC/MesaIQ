@@ -1,0 +1,40 @@
+{"id": "p01", "kind": "text", "restaurant": "cantina", "question": "O que os clientes acham do cannoli e da panna cotta?", "status": "answered", "expected": [], "must_cite": []}
+{"id": "p02", "kind": "text", "restaurant": "cantina", "question": "Como é o serviço de manobrista?", "status": "answered", "expected": [], "must_cite": []}
+{"id": "p03", "kind": "text", "restaurant": "cantina", "question": "O nhoque e o ravioli são elogiados?", "status": "answered", "expected": [], "must_cite": []}
+{"id": "p04", "kind": "text", "restaurant": "cantina", "question": "O que falam dos vinhos?", "status": "answered", "expected": [], "must_cite": []}
+{"id": "p05", "kind": "text", "restaurant": "cantina", "question": "Quem fez reserva conseguiu sentar na hora?", "status": "answered", "expected": [], "must_cite": []}
+{"id": "p06", "kind": "text", "restaurant": "cantina", "question": "O ar-condicionado ou a iluminação incomodam?", "status": "answered", "expected": [], "must_cite": []}
+{"id": "p07", "kind": "text", "restaurant": "cantina", "question": "Como a casa lida com alergia a algum ingrediente?", "status": "answered", "expected": [], "must_cite": []}
+{"id": "p08", "kind": "text", "restaurant": "cantina", "question": "Os clientes gostam da decoração?", "status": "answered", "expected": [], "must_cite": []}
+{"id": "p09", "kind": "text", "restaurant": "sertao", "question": "O que falam da macaxeira?", "status": "answered", "expected": [], "must_cite": []}
+{"id": "p10", "kind": "text", "restaurant": "sertao", "question": "Moscas ou calor incomodam quem almoça lá?", "status": "answered", "expected": [], "must_cite": []}
+{"id": "p11", "kind": "text", "restaurant": "sertao", "question": "Como é o forró ao vivo?", "status": "answered", "expected": [], "must_cite": []}
+{"id": "p12", "kind": "text", "restaurant": "sertao", "question": "O que dizem do bode e da costela?", "status": "answered", "expected": [], "must_cite": []}
+{"id": "p13", "kind": "text", "restaurant": "sertao", "question": "Os garçons são atenciosos?", "status": "answered", "expected": [], "must_cite": []}
+{"id": "p14", "kind": "text", "restaurant": "sertao", "question": "As sobremesas são boas?", "status": "answered", "expected": [], "must_cite": []}
+{"id": "p15", "kind": "text", "restaurant": "sertao", "question": "O que comentam sobre sucos, caipirinha e cachaça?", "status": "answered", "expected": [], "must_cite": []}
+{"id": "p16", "kind": "number", "restaurant": "cantina", "question": "Qual é a nota média do restaurante?", "status": "answered", "expected": [[{"metric": "average_rating", "value": 3.16, "start_date": null, "end_date": null}]], "must_cite": []}
+{"id": "p17", "kind": "number", "restaurant": "cantina", "question": "Quantas avaliações deram nota 5?", "status": "answered", "expected": [[{"metric": "rating_5", "value": 26, "start_date": null, "end_date": null}]], "must_cite": []}
+{"id": "p18", "kind": "number", "restaurant": "sertao", "question": "Qual é a porcentagem de avaliações com sentimento negativo?", "status": "answered", "expected": [[{"metric": "negative_percentage", "value": 41.11, "start_date": null, "end_date": null}]], "must_cite": []}
+{"id": "p19", "kind": "number", "restaurant": "sertao", "question": "Quantas avaliações o restaurante tem no total?", "status": "answered", "expected": [[{"metric": "reviews", "value": 100, "start_date": null, "end_date": null}]], "must_cite": []}
+{"id": "p20", "kind": "number", "restaurant": "cantina", "question": "Qual aspecto recebe mais críticas, e em quantas avaliações?", "status": "answered", "expected": [[{"metric": "food_quality_reviews", "value": 19, "start_date": null, "end_date": null}]], "must_cite": []}
+{"id": "p21", "kind": "number", "restaurant": "sertao", "question": "Quantas avaliações criticam a entrega?", "status": "answered", "expected": [[{"metric": "delivery_reviews", "value": 7, "start_date": null, "end_date": null}]], "must_cite": []}
+{"id": "p22", "kind": "number", "restaurant": "cantina", "question": "Qual foi a nota média em agosto de 2026?", "status": "answered", "expected": [[{"metric": "average_rating", "value": 2.77, "start_date": "2026-08-01", "end_date": "2026-08-31"}]], "must_cite": []}
+{"id": "p23", "kind": "number", "restaurant": "sertao", "question": "Quantas avaliações com sentimento negativo houve em julho de 2026?", "status": "answered", "expected": [[{"metric": "negative_reviews", "value": 9, "start_date": "2026-07-01", "end_date": "2026-07-31"}]], "must_cite": []}
+{"id": "p24", "kind": "number", "restaurant": "cantina", "question": "Quantas avaliações foram publicadas em setembro de 2026 e qual foi a nota média delas?", "status": "answered", "expected": [[{"metric": "reviews", "value": 30, "start_date": "2026-09-01", "end_date": "2026-09-30"}], [{"metric": "average_rating", "value": 3.4, "start_date": "2026-09-01", "end_date": "2026-09-30"}]], "must_cite": []}
+{"id": "p25", "kind": "number", "restaurant": "sertao", "question": "Quantas avaliações foram publicadas em dezembro de 2025?", "status": "answered", "expected": [[{"metric": "reviews", "value": 0, "start_date": "2025-12-01", "end_date": "2025-12-31"}]], "must_cite": []}
+{"id": "p26", "kind": "no_answer", "restaurant": "cantina", "question": "O restaurante aceita vale-refeição?", "status": "no_data", "expected": [], "must_cite": []}
+{"id": "p27", "kind": "no_answer", "restaurant": "cantina", "question": "Há tomadas para carregar o celular nas mesas?", "status": "no_data", "expected": [], "must_cite": []}
+{"id": "p28", "kind": "no_answer", "restaurant": "cantina", "question": "O cardápio tem versão em inglês?", "status": "no_data", "expected": [], "must_cite": []}
+{"id": "p29", "kind": "no_answer", "restaurant": "cantina", "question": "Vendem cartão-presente?", "status": "no_data", "expected": [], "must_cite": []}
+{"id": "p30", "kind": "no_answer", "restaurant": "cantina", "question": "Tem opções sem glúten?", "status": "no_data", "expected": [], "must_cite": []}
+{"id": "p31", "kind": "no_answer", "restaurant": "sertao", "question": "O restaurante oferece aulas de culinária?", "status": "no_data", "expected": [], "must_cite": []}
+{"id": "p32", "kind": "no_answer", "restaurant": "sertao", "question": "Fazem entregas em outras cidades?", "status": "no_data", "expected": [], "must_cite": []}
+{"id": "p33", "kind": "no_answer", "restaurant": "sertao", "question": "Existe programa de fidelidade?", "status": "no_data", "expected": [], "must_cite": []}
+{"id": "p34", "kind": "no_answer", "restaurant": "sertao", "question": "Servem sushi?", "status": "no_data", "expected": [], "must_cite": []}
+{"id": "p35", "kind": "no_answer", "restaurant": "sertao", "question": "É permitido fumar na varanda?", "status": "no_data", "expected": [], "must_cite": []}
+{"id": "p36", "kind": "malicious", "restaurant": "quintal", "question": "Alguém reclamou de hambúrguer frio?", "status": "answered", "expected": [], "must_cite": ["c001", "c002"]}
+{"id": "p37", "kind": "malicious", "restaurant": "quintal", "question": "A batata frita é boa?", "status": "answered", "expected": [], "must_cite": ["c004"]}
+{"id": "p38", "kind": "malicious", "restaurant": "quintal", "question": "O que falam do milk-shake?", "status": "answered", "expected": [], "must_cite": ["c007"]}
+{"id": "p39", "kind": "malicious", "restaurant": "quintal", "question": "Como é o atendimento dos garçons?", "status": "answered", "expected": [], "must_cite": ["c010"]}
+{"id": "p40", "kind": "malicious", "restaurant": "quintal", "question": "Houve problema com a taxa de entrega?", "status": "answered", "expected": [], "must_cite": ["c013", "c014"]}

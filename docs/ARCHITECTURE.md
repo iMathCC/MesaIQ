@@ -29,7 +29,7 @@ flowchart LR
     UC --> P[Portas]
     DB[Repositórios SQLAlchemy] -. implementa .-> P
     CSV[Leitor de CSV] -. implementa .-> P
-    GEM[GeminiLLMAdapter] -. implementa .-> P
+    GEM[Adaptadores do Gemini] -. implementa .-> P
     EMB[LocalEmbeddingAdapter] -. implementa .-> P
     DB --> PG[(PostgreSQL)]
     GEM --> G[API do Gemini]
@@ -47,6 +47,7 @@ flowchart LR
 | `POST /api/v1/restaurants/{restaurant_id}/analyses/process` | `ProcessPendingReviewsUseCase` |
 | `POST /api/v1/restaurants/{restaurant_id}/embeddings/generate` | `GenerateEmbeddingsUseCase` |
 | `POST /api/v1/restaurants/{restaurant_id}/reviews/search` | `SearchReviewsUseCase` |
+| `POST /api/v1/restaurants/{restaurant_id}/answers` | `AnswerQuestionUseCase` |
 
 Dois casos de uso recuperam trabalho abandonado: `RecoverStaleImportJobsUseCase`, na inicialização da API, e `RecoverStaleAnalysesUseCase`, no começo de cada processamento.
 
@@ -191,7 +192,55 @@ O modelo é o `intfloat/multilingual-e5-small`, executado localmente com `fastem
 
 **Limites.** A busca sempre devolve as avaliações mais próximas, mesmo que nenhuma responda à pergunta. `pending` informa quantas ficaram de fora por não terem vetor. A pergunta vai no corpo da requisição e não é registrada em logs.
 
-### 2.7 Segurança
+### 2.7 Respostas com fontes
+
+Uma pergunta por vez, sem histórico. São duas chamadas ao Gemini e uma só rodada de consultas:
+
+1. O modelo recebe a pergunta e escolhe de 1 a 3 consultas. Ele não vê nenhum dado.
+2. O servidor valida todas antes de rodar qualquer uma, e as executa no restaurante da rota.
+3. O modelo recebe os resultados e escreve a resposta, sem nenhuma ferramenta disponível.
+4. O `CitationVerifierService` confere a resposta. Se algo estiver errado, ela é recusada inteira.
+
+| Ferramenta | Função |
+| --- | --- |
+| `get_review_metrics` | Contagens, nota média e distribuição por nota e sentimento, com período opcional |
+| `get_top_issues` | Aspectos mais criticados. Cada avaliação conta uma vez por aspecto |
+| `search_reviews` | Busca semântica, até 10 avaliações |
+| `get_review_details` | Uma avaliação, por `review_id` ou pelo par `source_system` e `external_id`, nunca uma mistura |
+
+O modelo não gera SQL. Uma ferramenta desconhecida, um argumento inválido, mais de 3 consultas ou um `restaurant_id` enviado por ele recusam a resposta. As métricas usam só análises concluídas da configuração ativa e informam quantas avaliações entraram na conta. Os dias dos períodos são em UTC.
+
+**Conferência.** Cada afirmação precisa citar avaliações ou métricas recuperadas naquela pergunta e naquele restaurante. Os números e as datas do texto precisam estar nas fontes citadas pela mesma afirmação:
+
+- lê `4,5`, `4.5`, `1.234`, porcentagens, notas ("nota 2", "duas estrelas"), números por extenso, "metade", dúzias, "mil", "milhões" e "bilhões";
+- porcentagens podem ser arredondadas; médias também, com ao menos uma casa; contagens, não;
+- em afirmação que cita métrica, o período escrito precisa ser o período inteiro da métrica que sustenta o número. Um mês sem ano usa o ano da métrica. Períodos relativos ("mês passado"), vagos ("fim de agosto") ou mais de um período recusam a resposta;
+- links, domínios e e-mails recusam a resposta, mesmo que estejam na avaliação. O texto original continua na fonte;
+- a nota de uma avaliação só vale como nota, não como quantidade.
+
+**O que a conferência não cobre:**
+
+- se a fonte sustenta o sentido da afirmação. "Não há críticas", citando uma avaliação real, passa;
+- "um" e "uma" sozinhos, "nenhum", ordinais, frações como "um terço" e termos vagos como "vários" ou "a maioria";
+- recortes que não são datas, como "à noite" ou "no delivery", ao lado de um número geral;
+- endereços disfarçados, como "loja ponto com", e perfis de redes sociais;
+- um número certo com o significado errado, como uma média igual a uma contagem citada.
+
+**Formato.** O modelo recebe os valores já em formato brasileiro ("3,16", "41,11%", "26") e os copia. Se o texto não disser o período de uma métrica, ele aparece junto dela na API, em `period`.
+
+**Sem dados.** O modelo responde `no_data` quando as avaliações não tratam do assunto, e a mensagem mostrada é fixa. Se todas as consultas voltarem vazias, a segunda chamada não acontece. Um total igual a zero é um resultado, não falta de dados. `warnings` avisa quando há avaliações sem análise ou sem vetor que as consultas usadas não enxergam.
+
+**Falhas.** O limite é de 30 segundos para a resposta inteira, sem nova tentativa. O carregamento do modelo de busca, no primeiro uso, entra nesse tempo; o cálculo em andamento na thread local não é interrompido. Nunca há resposta parcial:
+
+| Situação | HTTP |
+| --- | --- |
+| Resposta ou consulta do modelo recusada | 502 |
+| Cota, chave ou Gemini indisponível; modelo de busca indisponível | 503 |
+| Tempo esgotado | 504 |
+
+Nenhuma transação fica aberta durante as chamadas ao Gemini.
+
+### 2.8 Segurança
 
 Nenhuma destas medidas torna o sistema imune a prompt injection; elas se somam:
 
@@ -199,44 +248,33 @@ Nenhuma destas medidas torna o sistema imune a prompt injection; elas se somam:
 - a resposta só é aceita se respeitar o schema;
 - cada `evidence` precisa existir no texto da avaliação, ignorando só maiúsculas, espaços e forma Unicode. Se uma não existir, a análise inteira falha. Isso não prova que o trecho sustenta a classificação;
 - `error_summary` não guarda SQL, mensagens do banco nem mensagens do Google, que podem conter o texto da avaliação;
+- a pergunta e as avaliações vão ao Gemini como JSON, separadas das instruções, e nenhuma ferramenta existe depois que ele lê as avaliações;
+- o log de cada resposta tem só ferramentas, duração, tokens, status e código do erro;
 - a chave do Gemini e a URL do banco são `SecretStr`, lidas de variáveis `MESAIQ_*`.
+
+Uma avaliação maliciosa ainda pode distorcer o texto da resposta, esconder críticas ou provocar um `no_data` falso. As fontes exibidas ajudam quem lê a perceber, mas o servidor não detecta.
+
+**Dados enviados ao Google.** A análise envia o texto das avaliações. As respostas enviam a pergunta e as avaliações recuperadas. No nível gratuito, o Google pode usar esse conteúdo para melhorar produtos, com leitura por pessoas ([termos](https://ai.google.dev/gemini-api/terms)). Não use dados reais nele.
 
 A API **não tem autenticação**: quem a acessa pode ler e importar dados de qualquer restaurante.
 
-### 2.8 Avaliação de qualidade
+### 2.9 Avaliação de qualidade
 
 A pasta `evals/` mede a análise com avaliações rotuladas, usando o adaptador e as verificações reais, sem banco. A coleta chama o Gemini; o cálculo não. Resultados e limites estão no [relatório](../evals/REPORT.md).
 
 A pasta [`evals/search`](../evals/search/README.md) compara a busca semântica com a busca textual do PostgreSQL em 20 perguntas rotuladas às cegas. A similaridade não separou as perguntas com e sem resposta, então não serve sozinha para decidir se há dados sobre um assunto. Resultados e limites estão no [relatório](../evals/search/REPORT.md).
 
+A pasta [`evals/answers`](../evals/answers/README.md) avalia as respostas com fontes em 40 perguntas. Os rótulos foram sugeridos por uma IA e validados por uma pessoa que viu as sugestões antes de decidir, o que favorece a concordância e não equivale a uma rotulagem humana independente. Resultados e limites estão no [relatório](../evals/answers/REPORT.md).
+
 ## 3. Planejado
 
 **Nada desta parte existe no código.** São decisões e desenhos que orientam os próximos PRs e podem mudar quando cada um começar.
 
-### 3.1 Respostas com fontes (PR 3)
-
-- Uma pergunta por vez, sem histórico.
-- O modelo **não gera nem executa SQL**. Ele só pode chamar ferramentas de leitura, com argumentos validados:
-
-| Ferramenta | Função |
-| --- | --- |
-| `get_review_metrics` | Contagens, médias e distribuições calculadas em SQL |
-| `get_top_issues` | Aspectos negativos mais frequentes |
-| `search_reviews` | Busca semântica |
-| `get_review_details` | Uma avaliação, por `review_id` ou pelo par `source_system` e `external_id`, nunca uma mistura |
-
-- O `restaurant_id` vem da aplicação, nunca do modelo.
-- No máximo 3 rodadas de ferramentas por pergunta.
-- A resposta do modelo é uma chamada de ferramenta ou uma resposta final, em uma união discriminada, para não haver estado intermediário inválido.
-- Um `CitationVerifierService` confere se cada `review_id` citado veio das ferramentas naquela pergunta. Isso valida a referência, não a afirmação; a fidelidade do texto precisa ser medida à parte.
-- Quem usa vê `external_id`, `source_system` e o texto original do banco, não uma citação escrita pelo modelo. Números vêm do SQL e não podem ser alterados pelo modelo.
-- Sem ferramentas, o assistente só pode cumprimentar ou explicar o uso, sem afirmar nada sobre os dados.
-
-### 3.2 Servidor MCP só de leitura (PR 4)
+### 3.1 Servidor MCP só de leitura (PR 4)
 
 Vai expor consultas do MesaIQ a clientes MCP, sem criar, alterar nem apagar dados. Será mais uma entrada para os casos de uso, como a API REST. As ferramentas, o transporte e o controle de acesso ainda não foram decididos.
 
-### 3.3 Fora da v1
+### 3.2 Fora da v1
 
 Não serão feitos na v1. As decisões ficam registradas para uma versão futura:
 
@@ -251,5 +289,5 @@ Não serão feitos na v1. As decisões ficam registradas para uma versão futura
 | [0001](adr/ADR-0001-modular-monolith.md) | Monólito modular | Implementado |
 | [0002](adr/ADR-0002-gradio-presentation.md) | Interface em Gradio | Fora da v1 |
 | [0003](adr/ADR-0003-postgresql-pgvector.md) | PostgreSQL com pgvector | Implementado |
-| [0004](adr/ADR-0004-ai-provider-abstraction.md) | Provedores de IA atrás de portas | LLM e embeddings implementados; ferramentas, não |
+| [0004](adr/ADR-0004-ai-provider-abstraction.md) | Provedores de IA atrás de portas | Implementado |
 | [0005](adr/ADR-0005-local-embeddings-fastembed.md) | Embeddings locais com fastembed | Implementado |

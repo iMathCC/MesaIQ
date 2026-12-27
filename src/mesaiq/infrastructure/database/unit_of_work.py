@@ -20,6 +20,9 @@ from mesaiq.infrastructure.database.repositories.restaurant_repository import (
 from mesaiq.infrastructure.database.repositories.review_repository import (
     SqlAlchemyReviewRepository,
 )
+from mesaiq.infrastructure.database.repositories.statistics_repository import (
+    SqlAlchemyStatisticsRepository,
+)
 
 
 class SqlAlchemyUnitOfWork(UnitOfWork):
@@ -36,6 +39,7 @@ class SqlAlchemyUnitOfWork(UnitOfWork):
         self.import_jobs = SqlAlchemyImportJobRepository(self._session)
         self.analyses = SqlAlchemyAnalysisRepository(self._session)
         self.embeddings = SqlAlchemyEmbeddingRepository(self._session)
+        self.statistics = SqlAlchemyStatisticsRepository(self._session)
         return self
 
     async def __aexit__(

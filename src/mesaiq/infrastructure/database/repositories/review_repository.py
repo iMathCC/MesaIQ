@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -93,6 +93,26 @@ class SqlAlchemyReviewRepository:
             .where(ReviewModel.restaurant_id == restaurant_id)
         )
         return (await self._session.execute(stmt)).scalar_one()
+
+    async def find(self, *, restaurant_id: UUID, review_id: UUID) -> ReviewEntity | None:
+        """Fetch one review by id, only if it belongs to the restaurant."""
+        return await self._find_one(restaurant_id, ReviewModel.id == review_id)
+
+    async def find_by_external_id(
+        self, *, restaurant_id: UUID, source_system: str, external_id: str
+    ) -> ReviewEntity | None:
+        """Fetch one review by its original identifier within the restaurant."""
+        return await self._find_one(
+            restaurant_id,
+            (ReviewModel.source_system == source_system) & (ReviewModel.external_id == external_id),
+        )
+
+    async def _find_one(
+        self, restaurant_id: UUID, condition: ColumnElement[bool]
+    ) -> ReviewEntity | None:
+        stmt = select(ReviewModel).where(ReviewModel.restaurant_id == restaurant_id, condition)
+        row = (await self._session.execute(stmt)).scalar_one_or_none()
+        return None if row is None else to_review_entity(row)
 
     async def list_with_analysis(
         self,

@@ -8,6 +8,11 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from mesaiq.application.ports.embedding_provider import EmbeddingProviderError
+from mesaiq.application.ports.llm_provider import (
+    LLMInvalidResponseError,
+    LLMProviderError,
+    LLMTimeoutError,
+)
 from mesaiq.application.use_cases.import_reviews import RestaurantNotFoundError
 from mesaiq.domain.exceptions import ImportJobNotFoundError
 
@@ -20,9 +25,15 @@ EMBEDDING_ERROR_RESPONSE: dict[int | str, dict[str, Any]] = {
     status.HTTP_503_SERVICE_UNAVAILABLE: {"description": "Embedding model unavailable"}
 }
 
+ANSWER_ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
+    status.HTTP_502_BAD_GATEWAY: {"description": "The model's answer was refused"},
+    status.HTTP_503_SERVICE_UNAVAILABLE: {"description": "A model is unavailable or out of quota"},
+    status.HTTP_504_GATEWAY_TIMEOUT: {"description": "The answer took too long"},
+}
+
 
 def register_error_handlers(app: FastAPI) -> None:
-    """Answer 404 for missing resources, 422 for invalid requests and 503 without the model."""
+    """Answer without internal details, nor text of the request or of a provider."""
 
     @app.exception_handler(RequestValidationError)
     async def invalid_request(_: Request, exc: RequestValidationError) -> JSONResponse:
@@ -54,4 +65,26 @@ def register_error_handlers(app: FastAPI) -> None:
         return JSONResponse(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             content={"detail": "Embedding model unavailable."},
+        )
+
+    # Starlette picks the handler of the most specific class. The use case has logged them.
+    @app.exception_handler(LLMInvalidResponseError)
+    async def llm_answer_refused(_: Request, __: LLMInvalidResponseError) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            content={"detail": "The model's answer was refused."},
+        )
+
+    @app.exception_handler(LLMTimeoutError)
+    async def llm_timeout(_: Request, __: LLMTimeoutError) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_504_GATEWAY_TIMEOUT,
+            content={"detail": "The answer took too long."},
+        )
+
+    @app.exception_handler(LLMProviderError)
+    async def llm_unavailable(_: Request, __: LLMProviderError) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={"detail": "LLM provider unavailable or out of quota."},
         )

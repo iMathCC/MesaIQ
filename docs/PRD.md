@@ -1,7 +1,7 @@
 # Product Requirements Document (PRD) — MesaIQ
 
-**Versão:** 1.3  
-**Status:** Importação, análise e busca semântica implementadas; o restante, planejado ou fora da v1 (ver [situação](#11-situação-atual))  
+**Versão:** 1.4  
+**Status:** Importação, análise, busca semântica e respostas com fontes implementadas; o restante, planejado ou fora da v1 (ver [situação](#11-situação-atual))  
 **Responsável pelo Projeto:** Desenvolvedor do Projeto (Estudante de Ciência da Computação)  
 **Público-alvo:** Desenvolvedor, Avaliadores Técnicos e Agentes Autônomos de Desenvolvimento  
 
@@ -18,10 +18,10 @@ Este documento descreve o produto desejado, não só o que já existe. Os PRs s�
 | RF-01 Importação de CSV | Implementado, pela API REST |
 | RF-02 Análise das avaliações | Implementado |
 | RF-03 Rastreio e recuperação de falhas | Implementado |
-| RF-04 Métricas em SQL | Planejado: consulta no PR 3; painel fora da v1 |
+| RF-04 Métricas em SQL | Implementado nas respostas; evolução temporal só por período escolhido; painel fora da v1 |
 | RF-05 Embeddings | Implementado; busca medida em 20 perguntas fictícias ([relatório](../evals/search/REPORT.md)) |
-| RF-06 Assistente com ferramentas | Planejado para o PR 3, uma pergunta por vez; histórico de conversa fora da v1 |
-| RF-07 Conferência das citações | Planejado para o PR 3 |
+| RF-06 Assistente com ferramentas | Implementado, uma pergunta por vez; [qualidade medida em 40 perguntas fictícias](../evals/answers/REPORT.md); histórico de conversa fora da v1 |
+| RF-07 Conferência das citações | Implementado |
 | RF-08 Servidor MCP só de leitura | Planejado para o PR 4 |
 
 A interface Gradio está fora da v1. Hoje o MesaIQ é usado só pela API REST.
@@ -66,7 +66,7 @@ O produto é concebido para operar de forma autônoma e independente de APIs fec
 ## 4. Escopo da Primeira Versão (MVP)
 
 ### 4.1 Em Escopo
-Os itens 1, 2 e 4 estão implementados. O 5 e o 6 são planejados, e as métricas do item 3 também.
+Os itens 1 a 5 estão implementados. O 6 é planejado.
 
 1. **Ingestão de Dados e Auditoria**: Upload e processamento síncrono controlado de arquivos CSV com identificação de origem (`source_system`), validação de esquema, deduplicação por chave única `(restaurant_id, source_system, external_id)` e registro prévio de auditoria em `ImportJob`.
 2. **Processamento Semântico com LLM**: Classificação de sentimento geral, geração de resumo e identificação de aspectos específicos com evidências textuais usando Structured Outputs, com suporte a reprocessamento de falhas e chave de rastreamento `(review_id, provider_name, model_name, prompt_version)`.
@@ -156,25 +156,25 @@ Os itens 1, 2 e 4 estão implementados. O 5 e o 6 são planejados, e as métrica
   5. Para avaliações sem embedding para o modelo ativo, o provedor local gera o vetor (`passage: {content}`) fora da thread principal (em uma thread separada) e persiste em `ReviewEmbedding` (1:0..1) com `model_name` e `model_revision`.
 
 ### UC-03: Pergunta com Resposta e Fontes
-**Situação:** planejado para o PR 3, uma pergunta por vez. O histórico de conversas e a interface estão fora da v1.
+**Situação:** implementado pela API REST, uma pergunta por vez. O histórico de conversas e a interface estão fora da v1.
 
 - **Ator**: Gestor do Restaurante.
-- **Pré-condição**: Dados importados e analisados no banco.
+- **Pré-condição**: Dados importados, analisados e com vetores no banco.
 - **Fluxo Principal**:
-  1. O usuário envia uma mensagem: *"Por que os clientes reclamaram da batata frita nos últimos dias?"*.
+  1. O usuário envia uma pergunta: *"Por que os clientes reclamaram da batata frita nos últimos dias?"*.
   2. O caso de uso injeta no contexto de execução o `restaurant_id` recebido pela API.
-  3. O LLM recebe a mensagem junto com as definições tipadas das ferramentas autorizadas.
-  4. O LLM emite uma chamada de ferramenta validada pelo schema correspondente (ex.: `SearchReviewsArgs(query="batata frita murcha fria", limit=5)`).
-  5. A aplicação executa a busca vetorial no `pgvector`, obtém as avaliações mais similares e formata o resultado como `ToolResult`, registrando a lista autorizada de `review_id` (UUIDs canônicos internos).
-  6. O LLM formula a resposta estruturada referenciando o `review_id` das avaliações usadas.
-  7. O `CitationVerifierService` no servidor executa a validação referencial: verifica se todos os `review_id` citados constam de fato entre os registros retornados na etapa 5. Citações a IDs não recuperados são rejeitadas.
+  3. O LLM recebe a pergunta junto com as definições tipadas das ferramentas autorizadas.
+  4. O LLM pede até 3 consultas, em uma só rodada, validadas pelo schema correspondente (ex.: `SearchReviewsArguments(query="batata frita murcha fria", limit=5)`).
+  5. A aplicação executa a busca vetorial no `pgvector`, obtém as avaliações mais similares e guarda o resultado em `Evidence`, registrando a lista autorizada de `review_id` (UUIDs canônicos internos).
+  6. Em uma segunda chamada, sem ferramentas, o LLM formula a resposta estruturada referenciando o `review_id` das avaliações usadas.
+  7. O `CitationVerifierService` no servidor executa a validação referencial: verifica se todos os `review_id` citados constam de fato entre os registros retornados na etapa 5. Uma citação a ID não recuperado ou um número que não está nas fontes citadas recusa a resposta inteira.
   8. A resposta da API apresenta os identificadores amigáveis (`source_system` e `external_id`) e trechos originais obtidos diretamente do banco como evidências autênticas, sem permitir que o LLM substitua dados numéricos calculados por SQL determinístico.
 
 ---
 
 ## 8. Critérios de Aceitação do MVP
 
-Os critérios 2 e 4 estão implementados. O 1 também, mas não foi medido com 500 avaliações. Os critérios 3 e 5 são planejados.
+Os critérios 2 a 5 estão implementados. O 1 também, mas não foi medido com 500 avaliações.
 
 1. **Upload e Auditoria de CSV**: Upload de arquivo CSV de 500 avaliações conclui registrando métricas exatas no `ImportJob` (`rows_total = rows_imported + rows_skipped + rows_rejected`), persistindo o job antes do processamento, capturando `source_system` e ignorando duplicatas por `(restaurant_id, source_system, external_id)` sem sobrescrever dados prévios.
 2. **Validação de Análises**: Toda análise com status `COMPLETED` deve respeitar rigorosamente o schema estruturado Pydantic. A análise vigente é determinada pela configuração ativa centralizada (`provider_name`, `model_name`, `prompt_version`). Em caso de indisponibilidade de API ou falha de validação, o status da análise deve ser registrado como `FAILED` e a avaliação original deve permanecer íntegra para reprocessamento.

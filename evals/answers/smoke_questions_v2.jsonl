@@ -1,0 +1,3 @@
+{"id": "s04", "kind": "number", "restaurant": "cantina", "question": "Quantas avaliações deram nota 4 em julho de 2026?", "status": "answered", "expected": [[{"metric": "rating_4", "value": 7, "start_date": "2026-07-01", "end_date": "2026-07-31"}]], "must_cite": []}
+{"id": "s05", "kind": "number", "restaurant": "sertao", "question": "Qual é a nota média e o que dizem do camarão e do peixe?", "status": "answered", "expected": [[{"metric": "average_rating", "value": 3.1, "start_date": null, "end_date": null}]], "must_cite": []}
+{"id": "s06", "kind": "no_answer", "restaurant": "sertao", "question": "O restaurante tem quartos para hospedagem?", "status": "no_data", "expected": [], "must_cite": []}
