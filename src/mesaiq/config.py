@@ -33,7 +33,7 @@ class Settings(BaseSettings):
     # --- AI analysis (active configuration defines the "current" analysis) ---
     gemini_api_key: SecretStr | None = None
     analysis_provider_name: str = "gemini"
-    analysis_model_name: str = "gemini-2.5-flash"
+    analysis_model_name: str = "gemini-3.5-flash-lite"
     analysis_prompt_version: str = "v1"
     analysis_max_attempts: int = Field(default=3, ge=1)
     analysis_batch_limit: int = Field(default=20, ge=1, le=100)

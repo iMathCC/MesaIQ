@@ -90,3 +90,14 @@ def test_processing_timeout_must_exceed_llm_request_timeout() -> None:
             llm_request_timeout_seconds=120,
             analysis_processing_timeout_seconds=60,
         )
+
+
+def test_default_analysis_model_is_a_supported_one(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("MESAIQ_ANALYSIS_MODEL_NAME", raising=False)
+
+    settings = Settings(  # type: ignore[call-arg]
+        _env_file=None,
+        database_url=SecretStr("postgresql+asyncpg://user:pw@localhost:5433/db"),
+    )
+
+    assert settings.analysis_model_name == "gemini-3.5-flash-lite"
