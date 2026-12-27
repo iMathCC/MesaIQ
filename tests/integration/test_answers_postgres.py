@@ -17,12 +17,13 @@ from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async
 
 from mesaiq.api.dependencies import get_answer_question_use_case
 from mesaiq.api.routes.answers import NO_DATA_MESSAGE
-from mesaiq.application.dtos.analysis import AnalysisConfig
+from mesaiq.application.dtos.analysis import AnalysisConfig, StopReason
 from mesaiq.application.dtos.answers import Evidence
 from mesaiq.application.dtos.embeddings import ReviewVector
 from mesaiq.application.ports.llm_provider import (
     LLMInvalidResponseError,
     LLMProviderError,
+    LLMRefusedError,
     LLMTimeoutError,
 )
 from mesaiq.application.use_cases.answer_question import AnswerQuestionUseCase
@@ -567,7 +568,8 @@ def _raise(error: Exception) -> Callable[[], Awaitable[None]]:
 @pytest.mark.parametrize(
     ("error", "status"),
     [
-        (LLMProviderError("Gemini API error (HTTP 429, RESOURCE_EXHAUSTED)"), 503),
+        (LLMProviderError("Gemini API error (HTTP 503, UNAVAILABLE)"), 503),
+        (LLMRefusedError("Gemini API error (HTTP 429)", StopReason.QUOTA_EXCEEDED), 503),
         (LLMTimeoutError("Gemini request failed: TimeoutError"), 504),
         (LLMInvalidResponseError("Gemini returned an empty response"), 502),
     ],

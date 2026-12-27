@@ -3,6 +3,7 @@
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from importlib.metadata import version
 
 from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -25,7 +26,7 @@ from mesaiq.infrastructure.database.unit_of_work import SqlAlchemyUnitOfWork
 
 logger = logging.getLogger(__name__)
 
-API_VERSION = "0.1.0"
+API_VERSION = version("mesaiq")  # the only source is pyproject.toml
 API_DESCRIPTION = (
     "MesaIQ transforma avaliações de restaurantes em inteligência acionável, "
     "combinando métricas determinísticas e análise semântica fundamentada."

@@ -40,6 +40,14 @@ class RestaurantRepository(Protocol):
         """Fetch a restaurant by its UUID, or None if not found."""
         ...
 
+    async def count(self) -> int:
+        """Count the restaurants."""
+        ...
+
+    async def list_page(self, *, limit: int, offset: int) -> list[Restaurant]:
+        """List one page, by creation date and then by id."""
+        ...
+
 
 class ReviewRepository(Protocol):
     """Port for Review persistence operations."""
@@ -167,6 +175,14 @@ class AnalysisRepository(Protocol):
         finished_at: datetime,
     ) -> bool:
         """Mark FAILED under the same fencing condition as ``complete``."""
+        ...
+
+    async def release(self, *, analysis_id: UUID, attempt_id: UUID, error_summary: str) -> bool:
+        """Give the attempt back: PENDING again, with one attempt less.
+
+        Uses the same fencing condition as ``complete``, so it never touches the
+        reservation of another attempt.
+        """
         ...
 
     async def fail_stale_processing(

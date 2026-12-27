@@ -42,6 +42,7 @@ flowchart LR
 | `GET /api/v1/health` | Nenhum: informa que o processo está de pé |
 | `GET /api/v1/health/ready` | Nenhum: confere a conexão com o banco |
 | `POST /api/v1/restaurants` | `CreateRestaurantUseCase` |
+| `GET /api/v1/restaurants` | `ListRestaurantsUseCase` |
 | `GET /api/v1/restaurants/{restaurant_id}` | `GetRestaurantUseCase` |
 | `POST /api/v1/restaurants/{restaurant_id}/reviews/imports` | `ImportReviewsUseCase` |
 | `GET /api/v1/restaurants/{restaurant_id}/reviews/imports/{job_id}` | `GetImportJobUseCase` |
@@ -166,7 +167,9 @@ sequenceDiagram
 
 **Reserva sem repetição.** A avaliação é escolhida com `FOR UPDATE OF reviews SKIP LOCKED LIMIT 1`. Depois de obter o lock, a análise é lida de novo na mesma transação. A releitura é necessária porque a escolha usa um snapshot anterior ao lock: outra transação pode ter reservado a avaliação e confirmado nesse intervalo. Isso depende do isolamento `READ COMMITTED`, o padrão do PostgreSQL; em `REPEATABLE READ` a garantia não valeria.
 
-**Resultado atrasado é descartado.** Cada reserva gera um `attempt_id`. Tanto o sucesso quanto a falha são gravados por um `UPDATE` que exige o mesmo `attempt_id` e o status `PROCESSING`. Se nenhuma linha mudar, a tentativa perdeu a reserva e o resultado é ignorado.
+**Resultado atrasado é descartado.** Cada reserva gera um `attempt_id`. O sucesso, a falha e a devolução são gravados por um `UPDATE` que exige o mesmo `attempt_id` e o status `PROCESSING`. Se nenhuma linha mudar, a tentativa perdeu a reserva e o resultado é ignorado.
+
+**Recusa por cota ou chave.** O lote para na primeira recusa, e `stop_reason` diz o motivo. Pelo mesmo `UPDATE` condicional, a análise em curso volta para `PENDING` sem gastar a tentativa. As avaliações restantes não são tocadas. Dois processamentos simultâneos param cada um na sua própria recusa. Outras falhas, como um HTTP 503, viram `FAILED` e o lote continua.
 
 **Tentativa abandonada.** Análises em `PROCESSING` há mais de `MESAIQ_ANALYSIS_PROCESSING_TIMEOUT_SECONDS` viram `FAILED`. Esse prazo precisa ser maior que `MESAIQ_LLM_REQUEST_TIMEOUT_SECONDS`, e a configuração recusa valores que não respeitem isso.
 

@@ -112,6 +112,17 @@ class FakeAnalysisRepository:
         analysis.finished_at = finished_at
         return True
 
+    async def release(self, *, analysis_id: UUID, attempt_id: UUID, error_summary: str) -> bool:
+        analysis = self._owns(analysis_id, attempt_id)
+        if analysis is None:
+            return False
+        analysis.status = AnalysisStatus.PENDING
+        analysis.attempt_count -= 1
+        analysis.attempt_id = None
+        analysis.started_at = None
+        analysis.error_summary = error_summary
+        return True
+
     async def fail_stale_processing(
         self,
         *,

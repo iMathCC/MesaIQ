@@ -23,6 +23,7 @@ from mesaiq.application.dtos.answers import (
 from mesaiq.application.ports.llm_provider import (
     LLMInvalidResponseError,
     LLMProviderError,
+    LLMRefusedError,
     LLMTimeoutError,
 )
 from mesaiq.domain.entities.review import Review
@@ -166,7 +167,10 @@ async def test_invalid_answers(text: str) -> None:
 @pytest.mark.parametrize(
     ("google", "error"),
     [
-        (FakeGoogle({"error": {"message": "segredo", "status": "RESOURCE_EXHAUSTED"}}, 429), None),
+        (
+            FakeGoogle({"error": {"message": "segredo", "status": "RESOURCE_EXHAUSTED"}}, 429),
+            LLMRefusedError,
+        ),
         (FakeGoogle({"error": {"message": "segredo", "status": "UNAVAILABLE"}}, 503), None),
         (FakeGoogle({"error": {"message": "segredo"}}, 504), LLMTimeoutError),
         (FakeGoogle({}, error=httpx.ReadTimeout("segredo")), LLMTimeoutError),

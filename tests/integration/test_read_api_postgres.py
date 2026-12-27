@@ -376,3 +376,38 @@ async def test_dates_just_inside_the_limits_are_stored_as_finite(
             ReviewModel.restaurant_id == restaurant_id
         )
         assert (await session.execute(stmt)).scalar_one() is True
+
+
+async def test_list_restaurants_has_a_stable_order(client: TestClient, db: Database) -> None:
+    # Old dates put these first, whatever else is in the database. Three have the same date.
+    dates = [datetime(1990, 1, day, tzinfo=UTC) for day in (2, 2, 2, 1, 3)]
+    mine = [Restaurant(name=f"R{index}", created_at=day) for index, day in enumerate(dates)]
+    db.restaurant_ids += [restaurant.id for restaurant in mine]
+    async with SqlAlchemyUnitOfWork(db.factory) as uow:
+        for restaurant in reversed(mine):
+            await uow.restaurants.create(restaurant)
+        await uow.commit()
+    expected = [str(r.id) for r in sorted(mine, key=lambda r: (r.created_at, r.id))]
+
+    pages = [client.get(BASE, params={"limit": 2, "offset": at}).json() for at in (0, 2, 4)]
+    assert [item["id"] for page in pages for item in page["items"]][:5] == expected
+    assert [(page["limit"], page["offset"]) for page in pages] == [(2, 0), (2, 2), (2, 4)]
+    assert pages[0]["items"][0] == client.get(f"{BASE}/{expected[0]}").json()
+
+    total = pages[0]["total"]
+    assert total >= 5
+    # A new restaurant goes to the end: earlier pages stay the same.
+    created = client.post(BASE, json={"name": "Novo"}).json()
+    db.restaurant_ids.append(UUID(created["id"]))
+    assert client.get(BASE, params={"limit": 2}).json() == pages[0] | {"total": total + 1}
+    last = client.get(BASE, params={"offset": total}).json()
+    assert [item["id"] for item in last["items"]] == [created["id"]]
+    assert client.get(BASE, params={"offset": total + 1}).json()["items"] == []
+
+
+@pytest.mark.parametrize(
+    "query", ["limit=0", "limit=101", "limit=x", "offset=-1", "offset=9999999999999999999999"]
+)
+def test_list_restaurants_validates_paging(client: TestClient, query: str) -> None:
+    assert client.get(f"{BASE}?{query}").status_code == 422
+    assert client.get(BASE).json()["limit"] == 20

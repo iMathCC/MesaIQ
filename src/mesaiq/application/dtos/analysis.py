@@ -1,6 +1,7 @@
 """Typed DTOs for the LLM review analysis flow."""
 
 from dataclasses import dataclass
+from enum import StrEnum
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -56,12 +57,24 @@ class ReservedAnalysis:
     attempt_count: int
 
 
+class StopReason(StrEnum):
+    """Why a run stopped before the end: the provider would refuse any other review."""
+
+    QUOTA_EXCEEDED = "quota_exceeded"
+    INVALID_CREDENTIALS = "invalid_credentials"
+
+
 @dataclass(frozen=True)
 class ProcessPendingResult:
-    """Outcome counters of one ProcessPendingReviewsUseCase run."""
+    """Outcome counters of one ProcessPendingReviewsUseCase run.
+
+    ``reserved`` is the sum of completed, failed, discarded and released.
+    """
 
     recovered_stale: int
     reserved: int
     completed: int
     failed: int
     discarded: int
+    released: int = 0
+    stop_reason: StopReason | None = None

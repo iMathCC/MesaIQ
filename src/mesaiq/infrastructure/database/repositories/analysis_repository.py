@@ -252,6 +252,26 @@ class SqlAlchemyAnalysisRepository:
         outcome: CursorResult[tuple[()]] = await self._session.execute(stmt)  # type: ignore[assignment]
         return outcome.rowcount == 1
 
+    async def release(self, *, analysis_id: UUID, attempt_id: UUID, error_summary: str) -> bool:
+        """Conditionally undo the reservation; False if fenced out."""
+        stmt = (
+            update(AnalysisModel)
+            .where(
+                AnalysisModel.id == analysis_id,
+                AnalysisModel.attempt_id == attempt_id,
+                AnalysisModel.status == _PROCESSING,
+            )
+            .values(
+                status=AnalysisStatus.PENDING.value,
+                attempt_count=AnalysisModel.attempt_count - 1,
+                attempt_id=None,
+                started_at=None,
+                error_summary=error_summary,
+            )
+        )
+        outcome: CursorResult[tuple[()]] = await self._session.execute(stmt)  # type: ignore[assignment]
+        return outcome.rowcount == 1
+
     async def fail_stale_processing(
         self,
         *,

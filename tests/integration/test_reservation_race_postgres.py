@@ -25,8 +25,11 @@ from mesaiq.application.dtos.analysis import (
     AnalysisConfig,
     AnalysisResult,
     AspectResult,
+    ProcessPendingResult,
     ReservedAnalysis,
+    StopReason,
 )
+from mesaiq.application.ports.llm_provider import LLMProviderError, LLMRefusedError
 from mesaiq.application.use_cases.process_pending_reviews import ProcessPendingReviewsUseCase
 from mesaiq.domain.entities.restaurant import Restaurant
 from mesaiq.domain.entities.review import Review
@@ -260,3 +263,154 @@ async def test_simultaneous_runs_analyze_each_review_once(env: Env) -> None:
         analysis = await env.analysis(review.id)
         assert analysis.status == AnalysisStatus.COMPLETED
         assert analysis.attempt_count == (2 if review.id in failed_ids else 1)
+
+
+# --- refusal by quota or key -----------------------------------------------------------
+
+
+GOOD = AnalysisResult(overall_sentiment=Sentiment.POSITIVE, summary="Gostou.", aspects=[])
+QUOTA = LLMRefusedError("Gemini API error (HTTP 429)", StopReason.QUOTA_EXCEEDED)
+KEY = LLMRefusedError("Gemini API error (HTTP 403)", StopReason.INVALID_CREDENTIALS)
+
+
+class ScriptedLLM:
+    """Answers in order; ``before`` runs during the call, as something slow would allow."""
+
+    def __init__(
+        self,
+        *script: AnalysisResult | Exception,
+        before: Callable[[], Awaitable[Any]] | None = None,
+    ) -> None:
+        self.script = list(script)
+        self.calls = 0
+        self._before = before
+
+    async def analyze_review(self, content: str) -> AnalysisResult:
+        self.calls += 1
+        if self._before:
+            await self._before()
+        item = self.script.pop(0)
+        if isinstance(item, Exception):
+            raise item
+        return item
+
+
+async def run(env: Env, llm: ScriptedLLM, limit: int = 100) -> ProcessPendingResult:
+    use_case = ProcessPendingReviewsUseCase(
+        uow_factory=lambda: SqlAlchemyUnitOfWork(env.factory),
+        llm=llm,
+        config=CONFIG,
+        max_attempts=3,
+        processing_timeout_seconds=300,
+    )
+    async with asyncio.timeout(TIMEOUT_SECONDS):
+        return await use_case.execute(restaurant_id=env.restaurant.id, limit=limit)
+
+
+async def states(env: Env) -> list[tuple[str, int]]:
+    """Status and attempts of every analysis that exists, in the order of the reviews."""
+    async with env.factory() as session:
+        rows = await session.execute(
+            text(
+                "SELECT a.status, a.attempt_count FROM review_analyses a "
+                "JOIN reviews r ON r.id = a.review_id WHERE r.restaurant_id = :id "
+                "ORDER BY r.reviewed_at"
+            ),
+            {"id": env.restaurant.id},
+        )
+        return [(row.status, row.attempt_count) for row in rows]
+
+
+@pytest.mark.parametrize("refusal", [QUOTA, KEY], ids=["quota", "key"])
+async def test_refusal_stops_the_run_without_spending_attempts(
+    env: Env, refusal: LLMRefusedError
+) -> None:
+    reviews = await env.add_reviews(5)
+    llm = ScriptedLLM(GOOD, LLMProviderError("HTTP 503"), refusal)
+
+    result = await run(env, llm)
+
+    assert llm.calls == 3
+    assert (result.reserved, result.completed, result.failed) == (3, 1, 1)
+    assert (result.released, result.discarded) == (1, 0)
+    assert result.stop_reason == refusal.reason
+    # The isolated failure costs an attempt; the refused one does not; two were not touched.
+    assert await states(env) == [("COMPLETED", 1), ("FAILED", 1), ("PENDING", 0)]
+    released = await env.analysis(reviews[2].id)
+    assert (released.attempt_id, released.started_at) == (None, None)
+    assert released.error_summary == str(refusal)
+
+    after = await run(env, ScriptedLLM(GOOD, GOOD, GOOD, GOOD))
+    assert (after.completed, after.stop_reason) == (4, None)
+    assert await states(env) == [("COMPLETED", n) for n in (1, 2, 1, 1, 1)]
+
+
+async def test_repeated_refusals_never_exhaust_the_attempts(env: Env) -> None:
+    await env.add_reviews(1)
+    await env.reserve_and_fail()
+    await env.reserve_and_fail()  # one attempt left of three
+    for _ in range(4):
+        assert (await run(env, ScriptedLLM(QUOTA))).released == 1
+        assert await states(env) == [("PENDING", 2)]
+    assert (await run(env, ScriptedLLM(GOOD))).completed == 1
+    assert await states(env) == [("COMPLETED", 3)]
+
+
+async def test_refusal_never_undoes_the_reservation_of_another_attempt(env: Env) -> None:
+    (review,) = await env.add_reviews(1)
+    newer: list[ReservedAnalysis | None] = []
+
+    async def lose_the_reservation() -> None:
+        async with env.factory() as session:  # as the recovery of abandoned analyses does
+            await session.execute(
+                text("UPDATE review_analyses SET status = 'FAILED' WHERE review_id = :id"),
+                {"id": review.id},
+            )
+            await session.commit()
+        newer.append(await env.reserve())
+
+    result = await run(env, ScriptedLLM(QUOTA, before=lose_the_reservation))
+
+    assert (result.released, result.discarded) == (0, 1)
+    assert result.stop_reason == StopReason.QUOTA_EXCEEDED
+    analysis = await env.analysis(review.id)
+    assert newer[0] is not None and analysis.attempt_id == newer[0].attempt_id
+    assert (analysis.status, analysis.attempt_count) == (AnalysisStatus.PROCESSING, 2)
+
+
+async def test_two_simultaneous_runs_refused_at_the_same_time(env: Env) -> None:
+    await env.add_reviews(6)
+    together = asyncio.Barrier(2)
+    llms = [ScriptedLLM(QUOTA, before=together.wait) for _ in range(2)]
+
+    results = await asyncio.gather(*(run(env, llm) for llm in llms))
+
+    # Each had its own review in progress, made one call and gave it back.
+    assert [llm.calls for llm in llms] == [1, 1]
+    assert [r.released for r in results] == [1, 1]
+    assert {r.stop_reason for r in results} == {StopReason.QUOTA_EXCEEDED}
+    assert await states(env) == [("PENDING", 0), ("PENDING", 0)]
+
+
+async def test_a_refused_run_does_not_disturb_the_other(env: Env) -> None:
+    await env.add_reviews(4)
+    together = asyncio.Barrier(2)
+    started = False
+
+    async def first_call_together() -> None:
+        nonlocal started
+        if not started:
+            started = together.n_waiting == 1
+            await together.wait()
+
+    refused, working = await asyncio.gather(
+        run(env, ScriptedLLM(QUOTA, before=first_call_together)),
+        run(env, ScriptedLLM(*[GOOD] * 4, before=first_call_together)),
+    )
+
+    assert (refused.released, refused.completed) == (1, 0)
+    assert working.stop_reason is None and working.failed == working.discarded == 0
+    # What the other run did not reach is still pending; nothing is lost or repeated.
+    left = await run(env, ScriptedLLM(*[GOOD] * 4))
+    assert working.completed + left.completed == 4
+    assert await states(env) == [("COMPLETED", 1)] * 4

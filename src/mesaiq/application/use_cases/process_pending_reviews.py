@@ -9,8 +9,13 @@ from mesaiq.application.dtos.analysis import (
     AnalysisConfig,
     ProcessPendingResult,
     ReservedAnalysis,
+    StopReason,
 )
-from mesaiq.application.ports.llm_provider import LLMProvider, LLMProviderError
+from mesaiq.application.ports.llm_provider import (
+    LLMProvider,
+    LLMProviderError,
+    LLMRefusedError,
+)
 from mesaiq.application.ports.repositories import AnalysisRejectedError
 from mesaiq.application.ports.unit_of_work import UnitOfWork
 from mesaiq.application.services.analysis_text import verify_storable_text
@@ -49,6 +54,9 @@ class ProcessPendingReviewsUseCase:
     commits, releasing every lock; (2) the LLM is called outside any transaction;
     (3) a second short transaction persists the outcome through a conditional UPDATE
     that only succeeds for the attempt that still owns the reservation.
+
+    When the provider refuses for quota or credentials, the run stops: the review in
+    progress gets its attempt back and the others are not touched.
     """
 
     def __init__(
@@ -82,21 +90,29 @@ class ProcessPendingReviewsUseCase:
                 raise RestaurantNotFoundError(restaurant_id)
 
         recovered = await self._recovery.execute()
-        reserved = completed = failed = discarded = 0
+        reserved = completed = failed = discarded = released = 0
+        stop_reason: StopReason | None = None
         attempted: set[UUID] = set()
 
-        while reserved < limit:
+        while reserved < limit and stop_reason is None:
             reservation = await self._reserve(restaurant_id, frozenset(attempted))
             if reservation is None:
                 break
             reserved += 1
             attempted.add(reservation.review_id)
 
-            outcome = await self._analyze_and_persist(reservation)
+            try:
+                outcome = await self._analyze_and_persist(reservation)
+            except LLMRefusedError as exc:
+                stop_reason = exc.reason
+                outcome = await self._release(reservation, _summarize_error(exc))
+                logger.warning("Analysis run stopped: %s", stop_reason)
             if outcome == "completed":
                 completed += 1
             elif outcome == "failed":
                 failed += 1
+            elif outcome == "released":
+                released += 1
             else:
                 discarded += 1
 
@@ -106,6 +122,8 @@ class ProcessPendingReviewsUseCase:
             completed=completed,
             failed=failed,
             discarded=discarded,
+            released=released,
+            stop_reason=stop_reason,
         )
 
     async def _reserve(
@@ -129,6 +147,8 @@ class ProcessPendingReviewsUseCase:
             result = await self._llm.analyze_review(reservation.content)
             verify_storable_text(result)
             verify_evidence(result, reservation.content)
+        except LLMRefusedError:
+            raise
         except Exception as exc:
             logger.warning(
                 "Analysis failed for review %s (attempt %s): %s",
@@ -160,6 +180,16 @@ class ProcessPendingReviewsUseCase:
             )
             return "discarded"
         return "completed"
+
+    async def _release(self, reservation: ReservedAnalysis, error_summary: str) -> str:
+        async with self._uow_factory() as uow:
+            accepted = await uow.analyses.release(
+                analysis_id=reservation.analysis_id,
+                attempt_id=reservation.attempt_id,
+                error_summary=error_summary,
+            )
+            await uow.commit()
+        return "released" if accepted else "discarded"
 
     async def _persist_failure(self, reservation: ReservedAnalysis, error_summary: str) -> str:
         async with self._uow_factory() as uow:

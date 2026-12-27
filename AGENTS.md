@@ -14,7 +14,7 @@ As regras abaixo valem para todo o projeto, inclusive para o que ainda não foi 
 | Servidor MCP só de leitura, por stdio (`src/mesaiq/mcp/`) | Existe |
 | Chatbot com histórico, painel de métricas e interface Gradio (`src/mesaiq/presentation/`) | Fora da v1 |
 
-O estado atual fica em `docs/ROADMAP.md`. Atualize esta tabela quando ele mudar.
+A versão atual é a 1.0.0. O estado fica em `docs/ROADMAP.md`. Atualize esta tabela quando ele mudar.
 
 ---
 
@@ -74,7 +74,7 @@ O estado atual fica em `docs/ROADMAP.md`. Atualize esta tabela quando ele mudar.
 2. **Structured Outputs e Versionamento**:
    - Sempre utilize esquemas estritos (Pydantic models) para instruir o modelo a gerar respostas estruturadas (análise de sentimentos, aspectos, resumos).
    - Registre o status da análise (`PENDING`, `PROCESSING`, `COMPLETED`, `FAILED`), o identificador único da tentativa atual (`attempt_id` UUID para esgrima/fencing de concorrência) e os metadados de auditoria (`provider_name`, `model_name`, `prompt_version`, `attempt_count`, `error_summary`).
-   - A persistência de resultados (`COMPLETED` ou `FAILED`) deve obrigatoriamente validar `attempt_id` e `status = 'PROCESSING'` via UPDATE condicional para rejeitar atualizações de tentativas obsoletas que perderam a reserva por timeout.
+   - A persistência de resultados (`COMPLETED` ou `FAILED`) deve obrigatoriamente validar `attempt_id` e `status = 'PROCESSING'` via UPDATE condicional para rejeitar atualizações de tentativas obsoletas que perderam a reserva por timeout. A devolução para `PENDING`, quando o provedor recusa por cota ou chave, segue a mesma regra e não gasta a tentativa.
    - Permita múltiplas análises por avaliação com base na chave única `(review_id, provider_name, model_name, prompt_version)`. A análise vigente é determinada pela configuração ativa do sistema e não por ordenação temporal de modelos arbitrários.
 3. **Embeddings Locais e Governança**:
    - O modelo de embeddings ativo no MVP é `intfloat/multilingual-e5-small` (384 dimensões), executado com `fastembed` em uma revisão fixa (ADR-0005).

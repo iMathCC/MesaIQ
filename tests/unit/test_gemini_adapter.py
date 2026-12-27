@@ -11,6 +11,7 @@ from google.genai import errors as genai_errors
 from google.genai import types
 from pydantic import SecretStr
 
+from mesaiq.application.dtos.analysis import StopReason
 from mesaiq.application.ports.llm_provider import LLMInvalidResponseError, LLMProviderError
 from mesaiq.domain.enums import AspectCategory, Sentiment
 from mesaiq.infrastructure.ai.gemini_adapter import (
@@ -92,6 +93,30 @@ async def test_api_error_is_wrapped_without_leaking_message() -> None:
         await _adapter(FakeModels(error=error)).analyze_review("ok")
     assert "SECRET" not in str(info.value)
     assert "429" in str(info.value)
+
+
+@pytest.mark.parametrize(
+    ("code", "error", "reason"),
+    [
+        (429, {"status": "RESOURCE_EXHAUSTED"}, StopReason.QUOTA_EXCEEDED),
+        (402, {}, StopReason.QUOTA_EXCEEDED),
+        (401, {}, StopReason.INVALID_CREDENTIALS),
+        (403, {"status": "PERMISSION_DENIED"}, StopReason.INVALID_CREDENTIALS),
+        (400, {"details": [{"reason": "API_KEY_INVALID"}]}, StopReason.INVALID_CREDENTIALS),
+        (400, {"status": "INVALID_ARGUMENT"}, None),
+        (404, {"status": "NOT_FOUND"}, None),
+        (500, {}, None),
+        (503, {"status": "UNAVAILABLE"}, None),
+        (504, {}, None),
+    ],
+)
+async def test_only_quota_and_key_are_refusals(
+    code: int, error: dict[str, Any], reason: StopReason | None
+) -> None:
+    api_error = genai_errors.APIError(code, {"error": error})
+    with pytest.raises(LLMProviderError) as info:
+        await _adapter(FakeModels(error=api_error)).analyze_review("ok")
+    assert getattr(info.value, "reason", None) == reason
 
 
 async def test_unexpected_exception_is_wrapped() -> None:

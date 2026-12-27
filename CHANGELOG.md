@@ -1,0 +1,27 @@
+# Mudanças
+
+## 1.0.0 — 27/12/2026
+
+Primeira versão. É um projeto de portfólio, para uso local e com dados fictícios.
+
+### O que entrou
+
+- Importação de avaliações por CSV, sem duplicar e com registro de cada importação.
+- Análise com o Gemini: sentimento, resumo e aspectos, com o trecho da avaliação que serve de evidência.
+- Proteção para processamentos simultâneos e recuperação de análises abandonadas.
+- Parada da análise quando o Gemini recusa por cota ou por causa da chave, sem gastar tentativas.
+- Busca por significado com um modelo local e `pgvector`.
+- Respostas a uma pergunta por vez, com números calculados em SQL e com fontes e números conferidos no servidor.
+- Servidor MCP só de leitura, por stdio, com quatro consultas a um restaurante.
+- Rotas para cadastrar, listar e ler restaurantes, e para listar avaliações.
+- Medição da análise, da busca e das respostas com dados fictícios, com os dados e as contas no repositório.
+
+### Limites conhecidos
+
+- Não há autenticação. Não exponha a API na internet.
+- As medições usam poucos casos, todos fictícios. Não garantem o mesmo com avaliações reais.
+- A conferência das respostas não detecta uma afirmação que distorce a fonte citada, e não vale para o que um cliente MCP escrever.
+- Importação, análise e geração de vetores rodam dentro da requisição.
+- Não há chatbot com histórico, painel nem interface web.
+
+A lista completa, com os motivos, está no [roadmap](docs/ROADMAP.md#3-pendências-aceitas-na-v1).

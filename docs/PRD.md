@@ -1,7 +1,7 @@
 # Product Requirements Document (PRD) — MesaIQ
 
-**Versão:** 1.4  
-**Status:** Importação, análise, busca semântica e respostas com fontes implementadas; o restante, planejado ou fora da v1 (ver [situação](#11-situação-atual))  
+**Versão:** 1.5  
+**Status:** Escopo da v1 implementado; o restante está fora da v1 (ver [situação](#11-situação-atual))  
 **Responsável pelo Projeto:** Desenvolvedor do Projeto (Estudante de Ciência da Computação)  
 **Público-alvo:** Desenvolvedor, Avaliadores Técnicos e Agentes Autônomos de Desenvolvimento  
 
@@ -66,7 +66,7 @@ O produto é concebido para operar de forma autônoma e independente de APIs fec
 ## 4. Escopo da Primeira Versão (MVP)
 
 ### 4.1 Em Escopo
-Os itens 1 a 5 estão implementados. O 6 é planejado.
+Todos os itens estão implementados.
 
 1. **Ingestão de Dados e Auditoria**: Upload e processamento síncrono controlado de arquivos CSV com identificação de origem (`source_system`), validação de esquema, deduplicação por chave única `(restaurant_id, source_system, external_id)` e registro prévio de auditoria em `ImportJob`.
 2. **Processamento Semântico com LLM**: Classificação de sentimento geral, geração de resumo e identificação de aspectos específicos com evidências textuais usando Structured Outputs, com suporte a reprocessamento de falhas e chave de rastreamento `(review_id, provider_name, model_name, prompt_version)`.
@@ -108,7 +108,7 @@ Os itens 1 a 5 estão implementados. O 6 é planejado.
 |---|---|---|
 | **RNF-01** | **Segurança** | Credenciais e chaves de API (ex.: `MESAIQ_GEMINI_API_KEY`) devem ser lidas exclusivamente de variáveis de ambiente gerenciadas por `pydantic-settings`. Nenhum arquivo com segredos (`.env`) deve ser versionado. |
 | **RNF-02** | **Defesa em Profundidade contra Injeção** | Todo conteúdo textual de avaliações deve ser tratado como dado não confiável (*untrusted input*), isolado de instruções do sistema. A segurança baseia-se em defesa em profundidade: separação de prompts, ferramentas somente de leitura, validação tipada de parâmetros, verificação de citações no servidor e testes com payloads adversariais. Não se deve assumir que tags ou delimitadores forneçam imunidade completa contra prompt injection. |
-| **RNF-03** | **Confiabilidade e Resiliência** | A ingestão de avaliações deve persistir os dados brutos no banco antes da execução da análise de IA. Falhas na API do provedor de LLM ou estouro de limites de requisição registram o status `FAILED` na análise correspondente, preservando a avaliação original intacta para reprocessamento controlado posterior. |
+| **RNF-03** | **Confiabilidade e Resiliência** | A ingestão de avaliações deve persistir os dados brutos no banco antes da execução da análise de IA. Falhas isoladas na API do provedor de LLM registram o status `FAILED` na análise correspondente. Recusas por cota ou por causa da chave param o lote e devolvem a análise em curso para `PENDING`, sem gastar a tentativa. Nos dois casos, a avaliação original fica intacta para reprocessamento controlado posterior. |
 | **RNF-04** | **Eficiência e Custos** | Embeddings semânticos devem ser processados localmente em CPU/GPU sem custo de chamadas a APIs externas. O sistema não deve reprocessar avaliações que já possuam análise com status `COMPLETED` para a mesma combinação de `model_name` e `prompt_version`. |
 | **RNF-05** | **Arquitetura e Tipagem** | A arquitetura deve seguir o padrão Monólito Modular / Clean Architecture com tipagem estrita no Python 3.12, verificação estática via `mypy` e checagem de código com `ruff`. |
 | **RNF-06** | **Qualidade de Software** | Cobertura de testes unitários para regras de domínio e casos de uso, testes de integração para persistência e validação contínua em pipeline de CI (GitHub Actions). |
@@ -151,7 +151,7 @@ Os itens 1 a 5 estão implementados. O 6 é planejado.
      - *Passo 5*: Abre nova transação de banco de curta duração.
      - *Passo 6*: Executa `UPDATE review_analyses SET status = 'COMPLETED', finished_at = NOW() WHERE id = :analysis_id AND attempt_id = :attempt_id AND status = 'PROCESSING'`.
      - *Passo 7*: A aplicação confere se `rows_affected == 1`. Se zero registros foram atualizados, a tentativa perdeu autoridade (sofreu timeout/recuperação prévia) e o resultado tardio é rejeitado e descartado.
-     - *Passo 8*: Em caso de sucesso na atualização, persiste `ReviewAspect`. Se a chamada original tiver falhado por erro da API, a transição para `FAILED` também exige conferência de `attempt_id` e `status = 'PROCESSING'`.
+     - *Passo 8*: Em caso de sucesso na atualização, persiste `ReviewAspect`. Se a chamada original tiver falhado por erro da API, a transição para `FAILED` também exige conferência de `attempt_id` e `status = 'PROCESSING'`. Se o provedor recusar por cota ou por causa da chave, a análise volta para `PENDING` com a mesma conferência, sem gastar a tentativa, e o lote para.
      - *Passo 9*: Confirma a transação.
   5. Para avaliações sem embedding para o modelo ativo, o provedor local gera o vetor (`passage: {content}`) fora da thread principal (em uma thread separada) e persiste em `ReviewEmbedding` (1:0..1) com `model_name` e `model_revision`.
 
@@ -177,7 +177,7 @@ Os itens 1 a 5 estão implementados. O 6 é planejado.
 Os critérios 2 a 5 estão implementados. O 1 também, mas não foi medido com 500 avaliações.
 
 1. **Upload e Auditoria de CSV**: Upload de arquivo CSV de 500 avaliações conclui registrando métricas exatas no `ImportJob` (`rows_total = rows_imported + rows_skipped + rows_rejected`), persistindo o job antes do processamento, capturando `source_system` e ignorando duplicatas por `(restaurant_id, source_system, external_id)` sem sobrescrever dados prévios.
-2. **Validação de Análises**: Toda análise com status `COMPLETED` deve respeitar rigorosamente o schema estruturado Pydantic. A análise vigente é determinada pela configuração ativa centralizada (`provider_name`, `model_name`, `prompt_version`). Em caso de indisponibilidade de API ou falha de validação, o status da análise deve ser registrado como `FAILED` e a avaliação original deve permanecer íntegra para reprocessamento.
+2. **Validação de Análises**: Toda análise com status `COMPLETED` deve respeitar rigorosamente o schema estruturado Pydantic. A análise vigente é determinada pela configuração ativa centralizada (`provider_name`, `model_name`, `prompt_version`). Em caso de indisponibilidade de API ou falha de validação (exceto recusa por cota ou por causa da chave, que devolve a análise para `PENDING`), o status da análise deve ser registrado como `FAILED` e a avaliação original deve permanecer íntegra para reprocessamento.
 3. **Métricas Determinísticas**: As respostas usam indicadores calculados diretamente via SQL (`AVG(rating)`, `COUNT(*)`, agrupamentos por sentimento e data de publicação `reviewed_at`), idênticos aos resultados obtidos via console do PostgreSQL, preservando os valores numéricos sem adulteração pelo LLM.
 4. **Busca Vetorial**: A recuperação semântica RAG é realizada via busca vetorial exata no `pgvector` sobre vetores de 384 dimensões gerados localmente pelo modelo único ativo `multilingual-e5-small` com `model_revision` registrado. A adoção de índices aproximados (HNSW) fica condicionada a benchmarks posteriores de latência e Recall@5.
 5. **Segurança e Citações no Chat**: O assistente não executa código SQL arbitrário. Todas as afirmações factuais com citações de feedbacks são conferidas pelo servidor (`CitationVerifierService`) contra o identificador canônico `review_id` das avaliações efetivamente retornadas pelas ferramentas pré-autorizadas, exibindo evidências textuais e identificadores (`source_system`, `external_id`) originais do banco de dados.
