@@ -5,9 +5,11 @@ from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import CursorResult, select, true, update
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from mesaiq.application.dtos.analysis import AnalysisConfig, AnalysisResult, ReservedAnalysis
+from mesaiq.application.ports.repositories import AnalysisRejectedError
 from mesaiq.domain.entities.review_analysis import ReviewAnalysis as AnalysisEntity
 from mesaiq.domain.entities.review_analysis import ReviewAspect as AspectEntity
 from mesaiq.domain.enums import AnalysisStatus, AspectCategory, Sentiment
@@ -16,6 +18,8 @@ from mesaiq.infrastructure.database.models import ReviewAnalysis as AnalysisMode
 from mesaiq.infrastructure.database.models import ReviewAspect as AspectModel
 
 _PROCESSING = AnalysisStatus.PROCESSING.value
+# SQLSTATE classes caused by the data itself: data exception and integrity violation.
+_DATA_ERROR_CLASSES = ("22", "23")
 
 
 def to_analysis_entity(model: AnalysisModel, aspects: Sequence[AspectModel]) -> AnalysisEntity:
@@ -145,6 +149,30 @@ class SqlAlchemyAnalysisRepository:
         finished_at: datetime,
     ) -> bool:
         """Conditionally persist COMPLETED plus aspects; False if fenced out."""
+        try:
+            return await self._complete(
+                analysis_id=analysis_id,
+                attempt_id=attempt_id,
+                result=result,
+                finished_at=finished_at,
+            )
+        except DBAPIError as exc:
+            sqlstate = getattr(exc.orig, "sqlstate", None) or ""
+            if not sqlstate.startswith(_DATA_ERROR_CLASSES):
+                raise
+            # Only the code is exposed: the database message carries SQL and review text.
+            raise AnalysisRejectedError(
+                f"The database rejected the analysis (SQLSTATE {sqlstate})"
+            ) from exc
+
+    async def _complete(
+        self,
+        *,
+        analysis_id: UUID,
+        attempt_id: UUID,
+        result: AnalysisResult,
+        finished_at: datetime,
+    ) -> bool:
         stmt = (
             update(AnalysisModel)
             .where(

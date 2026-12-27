@@ -12,6 +12,10 @@ from mesaiq.domain.entities.review import Review
 from mesaiq.domain.entities.review_analysis import ReviewAnalysis
 
 
+class AnalysisRejectedError(Exception):
+    """The database is working, but refused the data of one analysis."""
+
+
 class RestaurantRepository(Protocol):
     """Port for Restaurant persistence operations."""
 
@@ -122,6 +126,10 @@ class AnalysisRepository(Protocol):
         """Persist a COMPLETED result only if attempt_id matches and status is PROCESSING.
 
         Returns False (and persists nothing) when the attempt lost its reservation.
+
+        Raises:
+            AnalysisRejectedError: the data of this analysis was refused. Any other
+                error is a general database failure. The transaction must be rolled back.
         """
         ...
 
