@@ -1,7 +1,7 @@
 # Roadmap de Desenvolvimento — MesaIQ
 
 **Versão:** 1.4
-**Status do Projeto:** Entregas 0, 1 e 2 concluídas e mergeadas na `main`; Entrega 3 implementada (pendente validação com Gemini real)
+**Status do Projeto:** Entregas 0, 1 e 2 concluídas e mergeadas na `main`; Entrega 3 implementada e validada com o Gemini real em uma amostra pequena
 
 **Responsável pelo Projeto:** Desenvolvedor do Projeto (Estudante de Ciência da Computação)
 
@@ -69,7 +69,7 @@ flowchart LR
 ---
 
 ### Entrega 3: AI Analysis (LLM Structured Outputs)
-- **Status:** **IMPLEMENTADA (aguardando validação com chave Gemini real)**
+- **Status:** **IMPLEMENTADA (validada com o Gemini real em 5 avaliações fictícias, em 2026-12-27)**
 - **Objetivo:** Extrair sentimentos gerais, resumos e aspectos granulares das avaliações através do Google Gemini com Structured Outputs, suportando histórico de análises por configuração ativa, reserva individual atômica e recuperação de análises abandonadas.
 - **Tarefas Principais:**
   - [x] Criar migrations para as tabelas `review_analyses` e `review_aspects` com restrição única `(review_id, provider_name, model_name, prompt_version)`.
@@ -84,7 +84,7 @@ flowchart LR
 
 **Decisões de implementação:** uma falha não é retentada na mesma execução (evita tempestade de retries em quota/429); `error_summary` guarda só mensagens controladas pelo adapter ou o nome da classe da exceção; o texto da avaliação vai em parte separada do `system_instruction`; `temperature` não é enviado, porque o Google descontinuou os parâmetros de amostragem no Gemini 3.5; se o Gemini informar que outro modelo respondeu, a tentativa vira `FAILED` em vez de ser gravada com o `model_name` configurado (versões do mesmo modelo são aceitas).
 
-**Pendências conhecidas:** (1) validar fim a fim com chave real e medir latência/tokens; (2) verificar no servidor que `evidence` é trecho literal da avaliação (hoje só limitado em tamanho); (3) worker contínuo (hoje o gatilho é síncrono, limite 100).
+**Pendências conhecidas:** (1) medir qualidade, latência e tokens em volume (a validação fim a fim com chave real cobriu só 5 avaliações fictícias); (2) verificar no servidor que `evidence` é trecho literal da avaliação (hoje só limitado em tamanho); (3) worker contínuo (hoje o gatilho é síncrono, limite 100).
 - **Critério de Conclusão:** Avaliações com status `COMPLETED` respeitam 100% o schema estruturado para a configuração ativa, falhas de timeout são recuperadas como `FAILED` e locks de banco não são retidos durante chamadas externas de IA.
 
 ---

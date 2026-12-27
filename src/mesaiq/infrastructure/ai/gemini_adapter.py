@@ -22,6 +22,9 @@ PROVIDER_NAME = "gemini"
 # Variants such as "-lite" or "-preview-tts" are different models and do not match.
 _VERSION_SUFFIX = re.compile(r"-(?:\d{3}|latest|(?:preview|exp)(?:-\d{2}-(?:\d{4}|\d{2}))?)$")
 
+# Machine-readable codes such as "INVALID_ARGUMENT"; free text never matches.
+_ERROR_CODE = re.compile(r"[A-Z][A-Z0-9_]{0,62}")
+
 ANALYSIS_SYSTEM_INSTRUCTION = """\
 Você analisa avaliações de clientes de restaurantes e responde SOMENTE com o JSON do schema.
 
@@ -40,6 +43,24 @@ idioma da avaliação) e liste os aspectos mencionados (no máximo 10).
 def _base_model(name: str) -> str:
     """Reduce a model name to its identity, without resource path and version."""
     return _VERSION_SUFFIX.sub("", name.rsplit("/", 1)[-1])
+
+
+def _describe_api_error(exc: genai_errors.APIError) -> str:
+    """Describe an API error by its codes only: Google's message may echo the request."""
+    body = exc.details if isinstance(exc.details, dict) else {}
+    error = body.get("error")
+    details = error.get("details") if isinstance(error, dict) else None
+    reasons = [
+        detail.get("reason")
+        for detail in (details if isinstance(details, list) else [])
+        if isinstance(detail, dict)
+    ]
+    codes = [
+        code
+        for code in (exc.status, *reasons)
+        if isinstance(code, str) and _ERROR_CODE.fullmatch(code)
+    ]
+    return f"Gemini API error ({', '.join([f'HTTP {exc.code}', *codes])})"
 
 
 class GeminiLLMAdapter:
@@ -61,7 +82,9 @@ class GeminiLLMAdapter:
         self._config = types.GenerateContentConfig(
             system_instruction=ANALYSIS_SYSTEM_INSTRUCTION,
             response_mime_type="application/json",
-            response_schema=AnalysisResult,
+            # Not response_schema: the SDK would send "additional_properties" in it,
+            # a field that the Gemini Developer API rejects.
+            response_json_schema=AnalysisResult.model_json_schema(),
         )
 
     async def analyze_review(self, content: str) -> AnalysisResult:
@@ -75,8 +98,7 @@ class GeminiLLMAdapter:
                 config=self._config,
             )
         except genai_errors.APIError as exc:
-            # Only status metadata is exposed: SDK messages may echo request details.
-            raise LLMProviderError(f"Gemini API error (HTTP {exc.code})") from exc
+            raise LLMProviderError(_describe_api_error(exc)) from exc
         except Exception as exc:
             raise LLMProviderError(f"Gemini request failed: {type(exc).__name__}") from exc
 
