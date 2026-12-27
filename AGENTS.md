@@ -11,7 +11,7 @@ As regras abaixo valem para todo o projeto, inclusive para o que ainda não foi 
 | Importação de CSV, análise com o Gemini, API REST e avaliação da análise | Existe |
 | Embeddings locais e busca semântica | Existe |
 | Respostas com fontes, uma pergunta por vez, com ferramentas e `CitationVerifierService` | Existe |
-| Servidor MCP só de leitura | Planejado (PR 4) |
+| Servidor MCP só de leitura, por stdio (`src/mesaiq/mcp/`) | Existe |
 | Chatbot com histórico, painel de métricas e interface Gradio (`src/mesaiq/presentation/`) | Fora da v1 |
 
 O estado atual fica em `docs/ROADMAP.md`. Atualize esta tabela quando ele mudar.
@@ -58,7 +58,7 @@ O estado atual fica em `docs/ROADMAP.md`. Atualize esta tabela quando ele mudar.
 - Chamadas para modelos de inferência local (embeddings) devem ser despachadas para uma thread separada para não bloquear o loop de eventos assíncrono.
 - Todo acesso externo (I/O, rede, disco, banco) reside nesta camada.
 
-### 2.4 Presentation (`src/mesaiq/api/` para REST e `src/mesaiq/presentation/` para a UI Gradio)
+### 2.4 Presentation (`src/mesaiq/api/` para REST, `src/mesaiq/mcp/` para MCP e `src/mesaiq/presentation/` para a UI Gradio)
 - Responsável pelos pontos de entrada da aplicação: FastAPI routers (APIs REST). A UI em Gradio Blocks está fora da v1.
 - Se a interface Gradio for criada, ela será montada no FastAPI sob a rota `/app` via `gr.mount_gradio_app`.
 - **Proibição**: Nenhuma regra de negócio deve ser implementada em rotas de API ou eventos de botões do Gradio. A camada de apresentação deve apenas delegar chamadas para os casos de uso da camada `application`.
@@ -94,6 +94,13 @@ O estado atual fica em `docs/ROADMAP.md`. Atualize esta tabela quando ele mudar.
    - O assistente utiliza o identificador canônico interno `review_id` para referenciar evidências estruturadas nas ferramentas.
    - A aplicação verifica no servidor (`CitationVerifierService`) se o `review_id` citado consta nos dados recuperados pela ferramenta antes de exibir a resposta, apresentando ao usuário o `external_id` e o `source_system` com o texto original do banco.
 
+5. **Servidor MCP só de leitura (ADR-0006)**:
+   - Só stdio, só as quatro ferramentas acima e um restaurante por processo, definido ao iniciar. O Gemini não é chamado.
+   - O usuário do banco tem só `SELECT`, e toda transação é `READ ONLY`. São barreiras independentes: não remova uma por causa da outra. O servidor confere o usuário ao iniciar.
+   - `stdout` é só do protocolo. Nada de `print`. Os logs vão para `stderr`, sem argumentos, textos, SQL nem endereço do banco.
+   - O texto do cliente fica em `untrusted_customer_text`, cortado em 2.000 caracteres com aviso.
+   - A conferência de citações não vale para o que o modelo do cliente escrever. Não afirme o contrário na documentação.
+
 ---
 
 ## 4. Banco de Dados e Métricas
@@ -127,6 +134,6 @@ Antes de considerar uma tarefa concluída, o desenvolvedor ou agente deve verifi
 
 ## 6. Composition Root e Dependências
 
-- Rotas e eventos de UI **não** instanciam repositórios, parsers ou clientes de SDK. Toda montagem de adapters concretos fica em `src/mesaiq/api/dependencies.py` (providers `Depends`), que entrega casos de uso prontos às rotas.
+- Rotas e eventos de UI **não** instanciam repositórios, parsers ou clientes de SDK. Toda montagem de adapters concretos fica em `src/mesaiq/api/dependencies.py` (providers `Depends`), que entrega casos de uso prontos às rotas, e em `src/mesaiq/mcp/cli.py`, para o servidor MCP.
 - Dependências de framework web (`fastapi.Request` etc.) não podem aparecer em `src/mesaiq/infrastructure/`.
 - CI (`.github/workflows/ci.yml`) executa migrations, `ruff`, `mypy` e `pytest` com PostgreSQL real; deve estar verde antes de merge.

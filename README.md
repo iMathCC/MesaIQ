@@ -4,7 +4,7 @@
 
 API que importa avaliações de restaurantes por CSV e usa um LLM (Google Gemini) para extrair o sentimento, um resumo e os aspectos citados, como comida, entrega e atendimento.
 
-**Em desenvolvimento.** A importação e a análise estão implementadas. A busca semântica também, com a qualidade medida em um conjunto pequeno e fictício. As respostas com fontes também, com a qualidade medida em 40 perguntas fictícias. O servidor MCP ainda não existe.
+**Em desenvolvimento.** A importação e a análise estão implementadas. A busca semântica também, com a qualidade medida em um conjunto pequeno e fictício. As respostas com fontes também, com a qualidade medida em 40 perguntas fictícias. Um servidor MCP só de leitura permite consultar os dados pelo Claude Code e outros clientes.
 
 | Entrega | Situação |
 | --- | --- |
@@ -13,7 +13,7 @@ API que importa avaliações de restaurantes por CSV e usa um LLM (Google Gemini
 | Análise com LLM | Implementada; qualidade medida em 50 avaliações fictícias ([resultados](#qualidade-da-análise)) |
 | Busca semântica | Implementada; qualidade medida em 20 perguntas fictícias ([resultados](#qualidade-da-busca)) |
 | Respostas com fontes | Implementada; qualidade medida em 40 perguntas fictícias ([resultados](#qualidade-das-respostas)) |
-| Servidor MCP só de leitura | Planejada |
+| Servidor MCP só de leitura | Implementado ([como usar](docs/MCP.md)) |
 | Chatbot com histórico, painel e interface Gradio | Fora da v1 |
 
 O detalhamento está no [roadmap](docs/ROADMAP.md).
@@ -231,6 +231,14 @@ Trecho de uma resposta real do Gemini, com avaliações fictícias. É da primei
 
 A resposta traz também `reviews`, com o texto original e a origem de cada avaliação citada, `metrics`, com os números calculados em SQL, e `warnings`, se faltarem análises ou vetores. Quando as avaliações não tratam do assunto, `status` é `no_data`. Cada pergunta é independente e leva no máximo 30 segundos. Se a resposta não passar na conferência, a API devolve 502.
 
+### Consultar pelo Claude Code (MCP)
+
+O comando `mesaiq-mcp` é um servidor [MCP](https://modelcontextprotocol.io/) por stdio, com quatro consultas a um restaurante. Não chama o Gemini. Só aceita um usuário do banco que não possa escrever, e toda transação é `READ ONLY`. O [passo a passo](docs/MCP.md) monta uma demonstração com dados fictícios.
+
+- Os dados consultados vão para o modelo do cliente e para a empresa que o oferece.
+- A conferência de citações da API **não vale** para o que esse modelo escrever.
+- O cliente pode ter outras ferramentas, como o terminal, que o MesaIQ não controla.
+
 ## Testes
 
 ```bash
@@ -320,7 +328,7 @@ O projeto é desenvolvido com assistência de agentes de IA desde o início. Par
 
 ## Documentação
 
-[Roadmap](docs/ROADMAP.md) · [Requisitos](docs/PRD.md) · [Arquitetura](docs/ARCHITECTURE.md) · Decisões: [monólito modular](docs/adr/ADR-0001-modular-monolith.md), [Gradio](docs/adr/ADR-0002-gradio-presentation.md), [PostgreSQL e pgvector](docs/adr/ADR-0003-postgresql-pgvector.md), [provedores de IA](docs/adr/ADR-0004-ai-provider-abstraction.md), [embeddings locais](docs/adr/ADR-0005-local-embeddings-fastembed.md)
+[Roadmap](docs/ROADMAP.md) · [Requisitos](docs/PRD.md) · [Arquitetura](docs/ARCHITECTURE.md) · [Servidor MCP](docs/MCP.md) · Decisões: [monólito modular](docs/adr/ADR-0001-modular-monolith.md), [Gradio](docs/adr/ADR-0002-gradio-presentation.md), [PostgreSQL e pgvector](docs/adr/ADR-0003-postgresql-pgvector.md), [provedores de IA](docs/adr/ADR-0004-ai-provider-abstraction.md), [embeddings locais](docs/adr/ADR-0005-local-embeddings-fastembed.md), [servidor MCP](docs/adr/ADR-0006-read-only-mcp-server.md)
 
 ## Licença
 

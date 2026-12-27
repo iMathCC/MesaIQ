@@ -22,9 +22,9 @@ Este documento descreve o produto desejado, não só o que já existe. Os PRs s�
 | RF-05 Embeddings | Implementado; busca medida em 20 perguntas fictícias ([relatório](../evals/search/REPORT.md)) |
 | RF-06 Assistente com ferramentas | Implementado, uma pergunta por vez; [qualidade medida em 40 perguntas fictícias](../evals/answers/REPORT.md); histórico de conversa fora da v1 |
 | RF-07 Conferência das citações | Implementado |
-| RF-08 Servidor MCP só de leitura | Planejado para o PR 4 |
+| RF-08 Servidor MCP só de leitura | Implementado, por stdio ([como usar](MCP.md)) |
 
-A interface Gradio está fora da v1. Hoje o MesaIQ é usado só pela API REST.
+A interface Gradio está fora da v1. Hoje o MesaIQ é usado pela API REST e, só para leitura, por clientes MCP.
 
 ### 1.2 Produto
 
