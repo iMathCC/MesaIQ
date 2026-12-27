@@ -4,7 +4,7 @@
 
 API que importa avaliações de restaurantes por CSV e usa um LLM (Google Gemini) para extrair o sentimento, um resumo e os aspectos citados, como comida, entrega e atendimento.
 
-**Em desenvolvimento.** A importação e a análise estão implementadas. A busca semântica também, com a qualidade medida em um conjunto pequeno e fictício. Respostas com fontes e servidor MCP ainda não existem.
+**Em desenvolvimento.** A importação e a análise estão implementadas. A busca semântica também, com a qualidade medida em um conjunto pequeno e fictício. As respostas com fontes estão implementadas, mas a qualidade delas ainda não foi medida. O servidor MCP ainda não existe.
 
 | Entrega | Situação |
 | --- | --- |
@@ -12,7 +12,7 @@ API que importa avaliações de restaurantes por CSV e usa um LLM (Google Gemini
 | Importação de avaliações por CSV | Pronta |
 | Análise com LLM | Implementada; qualidade medida em 50 avaliações fictícias ([resultados](#qualidade-da-análise)) |
 | Busca semântica | Implementada; qualidade medida em 20 perguntas fictícias ([resultados](#qualidade-da-busca)) |
-| Respostas com fontes | Planejada |
+| Respostas com fontes | Implementada; avaliação não executada |
 | Servidor MCP só de leitura | Planejada |
 | Chatbot com histórico, painel e interface Gradio | Fora da v1 |
 
@@ -26,6 +26,7 @@ O detalhamento está no [roadmap](docs/ROADMAP.md).
 - **Evidência inventada não é gravada.** O servidor confere se cada trecho citado pelo modelo existe na avaliação, ignorando só maiúsculas, espaços e a forma Unicode. Se algum não existir, a análise inteira é marcada como falha. [`evidence_verifier.py`](src/mesaiq/application/services/evidence_verifier.py)
 - **Importação que pode ser repetida.** Linhas inválidas são rejeitadas sem derrubar o arquivo, e avaliações já importadas são ignoradas. Cada importação registra quantas linhas entraram, foram ignoradas e foram rejeitadas. [`import_reviews.py`](src/mesaiq/application/use_cases/import_reviews.py)
 - **A busca não mistura restaurantes.** O filtro por restaurante acontece no SQL, antes de ordenar e limitar. [`embedding_repository.py`](src/mesaiq/infrastructure/database/repositories/embedding_repository.py)
+- **Resposta sem fonte não sai.** O modelo escolhe entre quatro consultas de leitura e escreve a resposta. O servidor confere se cada fonte foi recuperada naquela pergunta e se os números estão nela. Se algo falhar, a resposta inteira é recusada. [`citation_verifier.py`](src/mesaiq/application/services/citation_verifier.py)
 
 ## Arquitetura
 
@@ -201,6 +202,35 @@ curl -X POST http://127.0.0.1:8000/api/v1/restaurants/$RESTAURANT_ID/reviews/sea
 
 A resposta traz as avaliações mais próximas em `items`, com o texto original e a `similarity`, e em `pending` quantas ficaram de fora por não terem vetor. A busca sempre devolve as mais próximas, mesmo que nenhuma responda à pergunta.
 
+### Perguntar e receber fontes
+
+Precisa da chave do Gemini e usa duas chamadas por pergunta. Gere antes as análises, para os números de sentimento, e os vetores, para a busca.
+
+> A pergunta e as avaliações recuperadas são enviadas ao Google. No nível gratuito, ele pode usar esse conteúdo para melhorar produtos, com leitura por pessoas. **Não envie dados reais de clientes.**
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/restaurants/$RESTAURANT_ID/answers \
+  -H "Content-Type: application/json" -d '{"question": "Qual é a nota média e do que os clientes reclamam na fila?"}'
+```
+
+Trecho de uma resposta real do Gemini, com avaliações fictícias:
+
+```json
+{
+  "status": "answered",
+  "claims": [
+    { "text": "A nota média é 3.0.", "review_ids": [], "metric_ids": ["q1.average_rating"] },
+    {
+      "text": "Houve reclamação de quarenta minutos de espera na fila em pé, no sol e sem sombra.",
+      "review_ids": ["8d1c09f0-aa6e-4d4b-a83f-1cf9f35673a5"],
+      "metric_ids": []
+    }
+  ]
+}
+```
+
+A resposta traz também `reviews`, com o texto original e a origem de cada avaliação citada, `metrics`, com os números calculados em SQL, e `warnings`, se faltarem análises ou vetores. Quando as avaliações não tratam do assunto, `status` é `no_data`. Cada pergunta é independente e leva no máximo 30 segundos. Se a resposta não passar na conferência, a API devolve 502.
+
 ## Testes
 
 ```bash
@@ -263,6 +293,8 @@ Comparação com a busca textual do PostgreSQL em português, em 200 avaliaçõe
 - Não há rotas para listar, editar ou apagar restaurantes.
 - A conferência das evidências garante só que o trecho existe na avaliação, não que ele sustenta o sentimento ou a categoria escolhidos pelo modelo.
 - A análise e a geração de vetores rodam dentro da requisição; não há processamento em segundo plano.
+- A conferência das respostas garante que a fonte existe e que os números estão nela, não que ela sustenta a afirmação. Uma avaliação maliciosa ainda pode distorcer o texto. Os [detalhes](docs/ARCHITECTURE.md#27-respostas-com-fontes) dizem o que não é coberto.
+- A qualidade das respostas com fontes não foi medida.
 - A busca compara a pergunta com todos os vetores do restaurante. A similaridade ordena os resultados, mas não indica se eles respondem à pergunta.
 
 ## Uso de IA no desenvolvimento

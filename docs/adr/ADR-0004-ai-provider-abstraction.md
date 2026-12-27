@@ -1,7 +1,7 @@
 # ADR-0004: Integração de Provedores de IA Desacoplada e Agnóstica
 
 **Data:** 2026-11-08  
-**Status:** Aceito, implementado em parte: LLM e embeddings estão em uso, estes com a biblioteca do [ADR-0005](ADR-0005-local-embeddings-fastembed.md); ferramentas e verificação de citações ainda não existem (em 27/12/2026)  
+**Status:** Aceito e implementado, com diferenças: os embeddings usam a biblioteca do [ADR-0005](ADR-0005-local-embeddings-fastembed.md), e as respostas com ferramentas têm uma porta própria, `AnswerProvider`, com uma só rodada de consultas (em 27/12/2026)  
 **Decisor:** Desenvolvedor do Projeto (Estudante de Ciência da Computação)  
 
 ---

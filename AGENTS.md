@@ -10,7 +10,7 @@ As regras abaixo valem para todo o projeto, inclusive para o que ainda não foi 
 |---|---|
 | Importação de CSV, análise com o Gemini, API REST e avaliação da análise | Existe |
 | Embeddings locais e busca semântica | Existe |
-| Respostas com fontes, uma pergunta por vez, com ferramentas e `CitationVerifierService` | Planejado (PR 3) |
+| Respostas com fontes, uma pergunta por vez, com ferramentas e `CitationVerifierService` | Existe; avaliação não executada |
 | Servidor MCP só de leitura | Planejado (PR 4) |
 | Chatbot com histórico, painel de métricas e interface Gradio (`src/mesaiq/presentation/`) | Fora da v1 |
 
@@ -68,7 +68,7 @@ O estado atual fica em `docs/ROADMAP.md`. Atualize esta tabela quando ele mudar.
 ## 3. Diretrizes de IA e LLM
 
 1. **Abstração de Provedores**:
-   - A camada de aplicação deve interagir com serviços de IA via interfaces abstratas (`LLMProvider`, `EmbeddingProvider`).
+   - A camada de aplicação deve interagir com serviços de IA via interfaces abstratas (`LLMProvider`, `AnswerProvider`, `EmbeddingProvider`).
    - O uso do Google Gen AI SDK (`google-genai` / Gemini) deve ficar contido em `src/mesaiq/infrastructure/ai/gemini_adapter.py`.
    - O uso de `fastembed` e `huggingface_hub` deve ficar contido em `src/mesaiq/infrastructure/ai/local_embedding_adapter.py`.
 2. **Structured Outputs e Versionamento**:
@@ -83,10 +83,13 @@ O estado atual fica em `docs/ROADMAP.md`. Atualize esta tabela quando ele mudar.
      - Documentos/avaliações no banco: `passage: <texto da avaliação>`
      - Consultas do usuário para busca: `query: <texto da consulta>`
    - O cálculo de embeddings é local e executado em uma thread separada para não bloquear o event loop.
-4. **Tool Calling Seguro e Citações Factuais** (planejado para o PR 3; as regras já valem):
+4. **Tool Calling Seguro e Citações Factuais**:
    - O assistente utiliza chamadas de ferramentas (*tool calling*).
    - As ferramentas permitidas são restritas: `get_review_metrics`, `get_top_issues`, `search_reviews`, `get_review_details`.
    - Cada ferramenta é uma função estritamente tipada com parâmetros validados.
+   - Há uma só rodada, com até 3 consultas. A chamada que escreve a resposta não tem nenhuma ferramenta disponível.
+   - Uma citação, um número ou uma consulta inválida recusa a resposta inteira. Nunca se devolve uma resposta parcial.
+   - Os logs das respostas têm só ferramentas, duração, tokens, status e código do erro.
    - O `restaurant_id` é injetado pela aplicação e não confiado ao modelo.
    - O assistente utiliza o identificador canônico interno `review_id` para referenciar evidências estruturadas nas ferramentas.
    - A aplicação verifica no servidor (`CitationVerifierService`) se o `review_id` citado consta nos dados recuperados pela ferramenta antes de exibir a resposta, apresentando ao usuário o `external_id` e o `source_system` com o texto original do banco.

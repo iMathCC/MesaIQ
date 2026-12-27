@@ -11,6 +11,7 @@
 | Rotas de cadastro e leitura | Concluída |
 | CI com PostgreSQL real | Concluída |
 | Busca semântica com modelo local, dentro de um restaurante | Concluída |
+| Respostas com fontes conferidas, uma pergunta por vez | Concluída; avaliação não executada |
 | Medição da busca em 20 perguntas fictícias ([relatório](../evals/search/REPORT.md)) | Concluída |
 | Medição da qualidade da análise em 50 avaliações fictícias ([relatório](../evals/REPORT.md)) | Concluída |
 
@@ -30,7 +31,7 @@ Como cada parte funciona está em [Implementado hoje](ARCHITECTURE.md#2-implemen
 | --- | --- | --- |
 | 1 | Documentação de acordo com o código | Concluído |
 | 2 | Busca semântica | Concluído |
-| 3 | Respostas com fontes | Planejado |
+| 3 | Respostas com fontes | Implementado; avaliação não executada |
 | 4 | Servidor MCP só de leitura | Planejado |
 | 5 | Fechamento e release | Planejado |
 
@@ -45,9 +46,11 @@ Como cada parte funciona está em [Implementado hoje](ARCHITECTURE.md#2-implemen
 
 ### PR 3: respostas com fontes
 
-- Responder uma pergunta por vez, sem histórico, usando só ferramentas de leitura já definidas, sem SQL gerado pelo modelo.
-- Conferir no servidor se cada avaliação citada foi mesmo recuperada naquela pergunta.
-- Mostrar o texto original do banco como fonte.
+- [x] Responder uma pergunta por vez, sem histórico, usando só ferramentas de leitura já definidas, sem SQL gerado pelo modelo.
+- [x] Conferir no servidor se cada avaliação citada foi mesmo recuperada naquela pergunta, e se os números estão nas fontes.
+- [x] Mostrar o texto original do banco como fonte.
+- [x] Preparar a avaliação: 40 perguntas, coleta, rotulagem e cálculo ([detalhes](../evals/answers/README.md)).
+- [ ] Executar a avaliação com o Gemini, rotular as afirmações e publicar o resultado.
 
 **Pronto quando:** uma citação que não foi recuperada é recusada, e há testes com tentativas de prompt injection.
 
@@ -72,20 +75,21 @@ Conferidas no código em 27/12/2026. As linhas podem mudar com novos commits.
 | Não há rota para listar restaurantes | [`restaurants.py:43`](../src/mesaiq/api/routes/restaurants.py#L43) |
 | A análise roda dentro da requisição, até 100 por vez, sem processo em segundo plano | [`review_analyses.py:38`](../src/mesaiq/api/routes/review_analyses.py#L38) |
 | Se a cota do Gemini acabar, o lote continua e gasta uma tentativa de cada avaliação restante; não há espera nem nova tentativa automática | [`process_pending_reviews.py:88`](../src/mesaiq/application/use_cases/process_pending_reviews.py#L88) |
-| O consumo de tokens não é registrado | [`gemini_adapter.py:93`](../src/mesaiq/infrastructure/ai/gemini_adapter.py#L93) |
+| O consumo de tokens é registrado nas respostas, mas não na análise | [`gemini_adapter.py:221`](../src/mesaiq/infrastructure/ai/gemini_adapter.py#L221) |
+| O servidor não detecta uma afirmação que distorce a fonte citada | [`citation_verifier.py:33`](../src/mesaiq/application/services/citation_verifier.py#L33) |
 | A geração de vetores roda dentro da requisição, até 500 por vez | [`semantic_search.py:90`](../src/mesaiq/api/routes/semantic_search.py#L90) |
 | A busca compara a pergunta com todos os vetores do restaurante, e o desempenho não foi medido em volume | [`embedding_repository.py:92`](../src/mesaiq/infrastructure/database/repositories/embedding_repository.py#L92) |
 | A importação roda dentro da requisição e carrega o arquivo inteiro na memória, até o limite configurado | [`review_imports.py:90`](../src/mesaiq/api/routes/review_imports.py#L90) |
 | Os erros por linha do CSV só aparecem na resposta, até 50, e não ficam gravados | [`import_reviews.py:324`](../src/mesaiq/application/use_cases/import_reviews.py#L324), [`models.py:85`](../src/mesaiq/infrastructure/database/models.py#L85) |
 | O tamanho do pool de conexões não é configurável | [`session.py:15`](../src/mesaiq/infrastructure/database/session.py#L15) |
-| Os logs são texto simples, sem identificador da requisição | [`main.py:35`](../src/mesaiq/main.py#L35) |
+| Os logs são texto simples, sem identificador da requisição | [`main.py:36`](../src/mesaiq/main.py#L36) |
 | O endereço do banco de teste está fixo na configuração dos testes | [`conftest.py:10`](../tests/conftest.py#L10) |
 | Não há `Dockerfile` da aplicação; o Compose sobe só o PostgreSQL | [`docker-compose.yml:1`](../docker-compose.yml#L1) |
 | A qualidade não foi medida com avaliações reais nem em volume | [`REPORT.md`](../evals/REPORT.md) |
 
 ## 4. Fora da v1
 
-Chatbot com histórico, painel de métricas e interface Gradio não serão feitos na v1. As decisões já tomadas ficam registradas na [arquitetura](ARCHITECTURE.md#33-fora-da-v1).
+Chatbot com histórico, painel de métricas e interface Gradio não serão feitos na v1. As decisões já tomadas ficam registradas na [arquitetura](ARCHITECTURE.md#32-fora-da-v1).
 
 ## 5. Nomes antigos
 
