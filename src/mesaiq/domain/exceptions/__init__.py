@@ -28,6 +28,18 @@ class FieldTooLongError(DomainException):
 class InvalidCharacterError(DomainException):
     """Raised when a text field contains a character that cannot be stored."""
 
+    def __init__(self, field: str) -> None:
+        super().__init__(f"{field} contains an invalid character")
+        self.field = field
+
+
+class DateOutOfRangeError(DomainException):
+    """Raised when a date falls outside the supported range once converted to UTC."""
+
+    def __init__(self, field: str) -> None:
+        super().__init__(f"{field} is outside the supported date range in UTC")
+        self.field = field
+
 
 class InvalidImportJobStateError(DomainException):
     """Raised when an invalid state transition or operation is performed on an ImportJob."""
