@@ -1,10 +1,17 @@
 """Repository ports (contracts) for MesaIQ data access."""
 
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Protocol
 from uuid import UUID
 
 from mesaiq.application.dtos.analysis import AnalysisConfig, AnalysisResult, ReservedAnalysis
+from mesaiq.application.dtos.embeddings import (
+    EmbeddingModel,
+    PendingReview,
+    ReviewVector,
+    SearchHit,
+)
 from mesaiq.application.dtos.reviews import ReviewWithAnalysis
 from mesaiq.domain.entities.import_job import ImportJob
 from mesaiq.domain.entities.restaurant import Restaurant
@@ -163,4 +170,36 @@ class AnalysisRepository(Protocol):
         config: AnalysisConfig,
     ) -> ReviewAnalysis | None:
         """Return the analysis (with aspects) matching the active configuration."""
+        ...
+
+
+class EmbeddingRepository(Protocol):
+    """Port for review vectors. A review has at most one, of one model and revision."""
+
+    async def list_pending(
+        self, *, restaurant_id: UUID, model: EmbeddingModel, limit: int
+    ) -> list[PendingReview]:
+        """List reviews of the restaurant without a vector of ``model``, in a fixed order."""
+        ...
+
+    async def count_pending(self, *, restaurant_id: UUID, model: EmbeddingModel) -> int:
+        """Count the reviews of the restaurant without a vector of ``model``."""
+        ...
+
+    async def save_many(self, *, vectors: Sequence[ReviewVector], model: EmbeddingModel) -> int:
+        """Store the vectors, replacing those of another model or revision.
+
+        A vector that already exists for ``model`` is kept, so concurrent runs over the
+        same reviews neither fail nor duplicate. Returns how many were written.
+        """
+        ...
+
+    async def search(
+        self, *, restaurant_id: UUID, model: EmbeddingModel, vector: list[float], limit: int
+    ) -> list[SearchHit]:
+        """Return the reviews of the restaurant closest to ``vector``, closest first.
+
+        The restaurant and the model must be filtered in the query, before ordering and
+        limiting: reviews of another restaurant can never appear or take a place.
+        """
         ...

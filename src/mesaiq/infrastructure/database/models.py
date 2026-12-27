@@ -8,6 +8,7 @@ domain entities.
 import uuid
 from datetime import datetime
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     CheckConstraint,
     DateTime,
@@ -23,6 +24,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
+from mesaiq.application.dtos.embeddings import EMBEDDING_DIMENSIONS
 from mesaiq.infrastructure.database.base import Base
 
 
@@ -237,3 +239,21 @@ class ReviewAspect(Base):
     category: Mapped[str] = mapped_column(String(30), nullable=False)
     sentiment: Mapped[str] = mapped_column(String(20), nullable=False)
     evidence: Mapped[str] = mapped_column(Text, nullable=False)
+
+
+class ReviewEmbedding(Base):
+    """The vector of a review, with the model and revision that produced it."""
+
+    __tablename__ = "review_embeddings"
+
+    review_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("reviews.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    embedding: Mapped[list[float]] = mapped_column(Vector(EMBEDDING_DIMENSIONS), nullable=False)
+    model_name: Mapped[str] = mapped_column(String(100), nullable=False)
+    model_revision: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )

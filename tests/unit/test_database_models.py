@@ -22,6 +22,7 @@ def test_initial_tables_are_registered() -> None:
         "import_jobs",
         "review_analyses",
         "review_aspects",
+        "review_embeddings",
     }
 
 

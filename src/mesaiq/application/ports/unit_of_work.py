@@ -5,6 +5,7 @@ from typing import Protocol
 
 from mesaiq.application.ports.repositories import (
     AnalysisRepository,
+    EmbeddingRepository,
     ImportJobRepository,
     RestaurantRepository,
     ReviewRepository,
@@ -18,6 +19,7 @@ class UnitOfWork(Protocol):
     reviews: ReviewRepository
     import_jobs: ImportJobRepository
     analyses: AnalysisRepository
+    embeddings: EmbeddingRepository
 
     async def __aenter__(self) -> "UnitOfWork": ...
 
