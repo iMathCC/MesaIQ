@@ -1,10 +1,14 @@
 """Unit tests for GeminiLLMAdapter using a fake SDK client (no network)."""
 
+import json
 from types import SimpleNamespace
 from typing import Any
 
+import httpx
 import pytest
+from google import genai
 from google.genai import errors as genai_errors
+from google.genai import types
 from pydantic import SecretStr
 
 from mesaiq.application.ports.llm_provider import LLMInvalidResponseError, LLMProviderError
@@ -142,3 +146,89 @@ async def test_versions_of_the_configured_model_are_accepted(
     models = FakeModels(text=VALID, model_version=answered)
     result = await _adapter(models, configured).analyze_review("ok")
     assert result.overall_sentiment == Sentiment.NEGATIVE
+
+
+def _sdk_adapter(status_code: int, payload: dict[str, Any], sent: list[bytes]) -> GeminiLLMAdapter:
+    """Adapter over the real SDK; only the HTTP transport is fake."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(request.content)
+        return httpx.Response(status_code, json=payload)
+
+    client = genai.Client(
+        api_key="SECRET-KEY",
+        http_options=types.HttpOptions(
+            httpx_async_client=httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        ),
+    )
+    return GeminiLLMAdapter(
+        api_key=SecretStr("SECRET-KEY"),
+        model_name="gemini-3.5-flash-lite",
+        request_timeout_seconds=5,
+        client=client,
+    )
+
+
+async def test_sdk_request_body_uses_json_schema() -> None:
+    sent: list[bytes] = []
+    payload = {
+        "candidates": [{"content": {"role": "model", "parts": [{"text": VALID}]}}],
+        "modelVersion": "gemini-3.5-flash-lite",
+    }
+    result = await _sdk_adapter(200, payload, sent).analyze_review("demorou muito")
+
+    assert result.overall_sentiment == Sentiment.NEGATIVE
+    assert len(sent) == 1
+    body = json.loads(sent[0])
+    generation_config = body["generationConfig"]
+    assert generation_config["responseMimeType"] == "application/json"
+    assert "responseSchema" not in generation_config
+    assert "additional_properties" not in sent[0].decode()
+    schema = generation_config["responseJsonSchema"]
+    assert schema["additionalProperties"] is False
+    assert set(schema["properties"]) == {"overall_sentiment", "summary", "aspects"}
+
+
+async def test_sdk_error_reports_status_and_reason_without_leaking() -> None:
+    payload = {
+        "error": {
+            "code": 400,
+            "message": "API key SECRET-KEY not valid for: comida fria",
+            "status": "INVALID_ARGUMENT",
+            "details": [
+                {"@type": "type.googleapis.com/google.rpc.Help", "links": []},
+                {
+                    "@type": "type.googleapis.com/google.rpc.ErrorInfo",
+                    "reason": "API_KEY_INVALID",
+                    "domain": "googleapis.com",
+                    "metadata": {"service": "SECRET-KEY"},
+                },
+            ],
+        }
+    }
+    with pytest.raises(LLMProviderError) as info:
+        await _sdk_adapter(400, payload, []).analyze_review("comida fria")
+    assert str(info.value) == "Gemini API error (HTTP 400, INVALID_ARGUMENT, API_KEY_INVALID)"
+
+
+@pytest.mark.parametrize(
+    ("payload", "expected"),
+    [
+        (
+            {"error": {"status": "RESOURCE_EXHAUSTED", "message": "SECRET"}},
+            "Gemini API error (HTTP 400, RESOURCE_EXHAUSTED)",
+        ),
+        (
+            {"error": {"status": "bad: SECRET", "details": [{"reason": "review text"}]}},
+            "Gemini API error (HTTP 400)",
+        ),
+        ({"error": {"status": 3, "details": "SECRET"}}, "Gemini API error (HTTP 400)"),
+        ({"error": "SECRET", "status": "SECRET text"}, "Gemini API error (HTTP 400)"),
+        ("SECRET", "Gemini API error (HTTP 400)"),
+    ],
+)
+async def test_error_codes_are_reported_only_when_well_formed(payload: Any, expected: str) -> None:
+    error = genai_errors.APIError(400, payload)
+    with pytest.raises(LLMProviderError) as info:
+        await _adapter(FakeModels(error=error)).analyze_review("ok")
+    assert str(info.value) == expected

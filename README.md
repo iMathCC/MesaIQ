@@ -10,7 +10,7 @@ API que importa avaliações de restaurantes por CSV e usa um LLM (Google Gemini
 | --- | --- |
 | Base do backend, banco e migrations | Pronta |
 | Importação de avaliações por CSV | Pronta |
-| Análise com LLM | Implementada e testada com um cliente falso; falta validar com o Gemini real |
+| Análise com LLM | Implementada; validada com o Gemini real em 5 avaliações fictícias, ainda sem medir a qualidade em volume |
 | Embeddings e busca semântica (RAG) | Planejada |
 | Chatbot com ferramentas e citação das avaliações | Planejada |
 | Interface e painel de métricas | Planejada |
