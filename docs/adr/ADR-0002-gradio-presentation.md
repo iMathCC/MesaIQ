@@ -1,7 +1,7 @@
 # ADR-0002: Adoção do Gradio Blocks como Camada de Apresentação
 
 **Data:** 2026-11-08  
-**Status:** Aceito  
+**Status:** Aceito, ainda não implementado (em 27/12/2026)  
 **Decisor:** Desenvolvedor do Projeto (Estudante de Ciência da Computação)  
 
 ---
