@@ -82,7 +82,7 @@ flowchart LR
   - [x] Criar suíte de testes com mocks do provedor de LLM para testar tratamento de erros e respostas parciais.
   - [x] Expor gatilho administrativo `POST /api/v1/restaurants/{restaurant_id}/analyses/process?limit=N` (503 sem `MESAIQ_GEMINI_API_KEY`).
 
-**Decisões de implementação:** uma falha não é retentada na mesma execução (evita tempestade de retries em quota/429); `error_summary` guarda só mensagens controladas pelo adapter ou o nome da classe da exceção; o texto da avaliação vai em parte separada do `system_instruction`; `temperature=0`.
+**Decisões de implementação:** uma falha não é retentada na mesma execução (evita tempestade de retries em quota/429); `error_summary` guarda só mensagens controladas pelo adapter ou o nome da classe da exceção; o texto da avaliação vai em parte separada do `system_instruction`; `temperature` não é enviado, porque o Google descontinuou os parâmetros de amostragem no Gemini 3.5; se o Gemini informar que outro modelo respondeu, a tentativa vira `FAILED` em vez de ser gravada com o `model_name` configurado (versões do mesmo modelo são aceitas).
 
 **Pendências conhecidas:** (1) validar fim a fim com chave real e medir latência/tokens; (2) verificar no servidor que `evidence` é trecho literal da avaliação (hoje só limitado em tamanho); (3) worker contínuo (hoje o gatilho é síncrono, limite 100).
 - **Critério de Conclusão:** Avaliações com status `COMPLETED` respeitam 100% o schema estruturado para a configuração ativa, falhas de timeout são recuperadas como `FAILED` e locks de banco não são retidos durante chamadas externas de IA.

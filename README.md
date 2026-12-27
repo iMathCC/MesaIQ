@@ -141,7 +141,6 @@ O CI roda tudo isso, inclusive a integração com o PostgreSQL. Nenhum teste cha
 - Com a chave configurada e um restaurante inexistente, a rota de análise responde `200` com totais zerados, em vez de `404`.
 - O modelo é instruído a citar trechos literais como evidência, mas o servidor ainda não confere se o trecho existe na avaliação.
 - A análise roda dentro da requisição, uma avaliação por vez; não há processamento em segundo plano.
-- O modelo padrão, `gemini-2.5-flash`, foi descontinuado pelo Google e precisa ser trocado.
 
 ## Uso de IA no desenvolvimento
 

@@ -114,7 +114,7 @@ erDiagram
         uuid id PK
         uuid review_id FK
         string provider_name "ex.: gemini"
-        string model_name "ex.: gemini-2.5-flash"
+        string model_name "ex.: gemini-3.5-flash-lite"
         string prompt_version "ex.: v1.0"
         string status "PENDING | PROCESSING | COMPLETED | FAILED"
         string overall_sentiment "positive | neutral | negative"
