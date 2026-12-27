@@ -35,7 +35,7 @@ Como cada parte funciona está em [Implementado hoje](ARCHITECTURE.md#2-implemen
 | 2 | Busca semântica | Concluído |
 | 3 | Respostas com fontes | Concluído |
 | 4 | Servidor MCP só de leitura | Concluído |
-| 5 | Fechamento e release | Pronto para conferência; tag e release depois do merge |
+| 5 | Fechamento e release | Concluído |
 
 ### PR 2: busca semântica
 
@@ -71,7 +71,7 @@ Como cada parte funciona está em [Implementado hoje](ARCHITECTURE.md#2-implemen
 - [x] Criar a rota que lista os restaurantes.
 - [x] Aceitar por escrito as pendências da próxima seção.
 - [x] Revisar a documentação e testar o README em um clone novo.
-- [ ] Criar a tag e publicar a release `v1.0.0`.
+- [x] Criar a tag e publicar a release `v1.0.0`.
 
 ## 3. Pendências aceitas na v1
 

@@ -1,6 +1,6 @@
 # Mudanças
 
-## 1.0.0
+## 1.0.0 — 27/12/2026
 
 Primeira versão. É um projeto de portfólio, para uso local e com dados fictícios.
 
