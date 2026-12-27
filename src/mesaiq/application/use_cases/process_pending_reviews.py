@@ -12,6 +12,7 @@ from mesaiq.application.dtos.analysis import (
 )
 from mesaiq.application.ports.llm_provider import LLMProvider, LLMProviderError
 from mesaiq.application.ports.unit_of_work import UnitOfWork
+from mesaiq.application.services.evidence_verifier import verify_evidence
 from mesaiq.application.use_cases.import_reviews import RestaurantNotFoundError
 from mesaiq.application.use_cases.recover_stale_analyses import RecoverStaleAnalysesUseCase
 
@@ -113,9 +114,10 @@ class ProcessPendingReviewsUseCase:
         return reservation
 
     async def _analyze_and_persist(self, reservation: ReservedAnalysis) -> str:
-        """Call the LLM outside any transaction, then persist with fencing."""
+        """Call the LLM and verify its evidence outside any transaction, then persist."""
         try:
             result = await self._llm.analyze_review(reservation.content)
+            verify_evidence(result, reservation.content)
         except Exception as exc:
             logger.warning(
                 "Analysis failed for review %s (attempt %s): %s",

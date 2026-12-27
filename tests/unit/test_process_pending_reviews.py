@@ -142,6 +142,55 @@ async def test_unexpected_error_is_reduced_to_class_name() -> None:
     assert "secret" not in (failed.error_summary or "")
 
 
+def _with_evidence(*evidence: str) -> AnalysisResult:
+    return AnalysisResult(
+        overall_sentiment=Sentiment.POSITIVE,
+        summary="Gostou.",
+        aspects=[
+            AspectResult(
+                category=AspectCategory.FOOD_QUALITY, sentiment=Sentiment.POSITIVE, evidence=text
+            )
+            for text in evidence
+        ],
+    )
+
+
+async def test_invented_evidence_fails_the_whole_analysis(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    invented = "sobremesa inesquecível"
+    outcomes: list[AnalysisResult | Exception] = [_with_evidence("comida", invented, "ótima")]
+    use_case, repo, _, rid = _build(outcomes, n_reviews=1)
+    result = await use_case.execute(restaurant_id=rid, limit=1)  # type: ignore[arg-type]
+
+    assert (result.completed, result.failed) == (0, 1)
+    analysis = next(iter(repo.analyses.values()))
+    assert analysis.status == AnalysisStatus.FAILED
+    assert analysis.error_summary == "1 of 3 evidence excerpts not found in the review"
+    assert (analysis.overall_sentiment, analysis.summary, analysis.aspects) == (None, None, [])
+    assert "Analysis failed" in caplog.text
+    assert invented not in caplog.text
+
+
+async def test_invented_evidence_follows_the_attempt_limit() -> None:
+    outcomes: list[AnalysisResult | Exception] = [_with_evidence("inventada")] * 5
+    use_case, repo, llm, rid = _build(outcomes, n_reviews=1, max_attempts=2)
+    for _ in range(4):
+        await use_case.execute(restaurant_id=rid, limit=5)  # type: ignore[arg-type]
+
+    assert next(iter(repo.analyses.values())).attempt_count == 2
+    assert len(llm.calls) == 2
+
+
+async def test_valid_analysis_after_invented_evidence_is_completed() -> None:
+    use_case, repo, _, rid = _build([_with_evidence("inventada"), GOOD], n_reviews=1)
+    await use_case.execute(restaurant_id=rid, limit=1)  # type: ignore[arg-type]
+    await use_case.execute(restaurant_id=rid, limit=1)  # type: ignore[arg-type]
+
+    analysis = next(iter(repo.analyses.values()))
+    assert (analysis.status, analysis.error_summary) == (AnalysisStatus.COMPLETED, None)
+
+
 async def test_failed_review_is_not_retried_within_the_same_run() -> None:
     use_case, _repo, llm, rid = _build([LLMProviderError("429")] * 3, n_reviews=1, max_attempts=3)
     result = await use_case.execute(restaurant_id=rid, limit=10)  # type: ignore[arg-type]

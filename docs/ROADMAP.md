@@ -81,11 +81,12 @@ flowchart LR
   - [x] Implementar lógica de reprocessamento para análises em estado `FAILED` preservando as avaliações originais intactas.
   - [x] Criar suíte de testes com mocks do provedor de LLM para testar tratamento de erros e respostas parciais.
   - [x] Expor gatilho administrativo `POST /api/v1/restaurants/{restaurant_id}/analyses/process?limit=N` (503 sem `MESAIQ_GEMINI_API_KEY`; 404 se o restaurante não existir).
+  - [x] Conferir no servidor, com qualquer provedor, se cada `evidence` existe no texto da avaliação (ignora só maiúsculas, espaços e forma Unicode NFC); se alguma não existir, a análise inteira vira `FAILED`. Isso não verifica se o trecho sustenta a classificação.
   - [x] Expor rotas de cadastro e leitura: `POST /restaurants`, `GET /restaurants/{id}`, `GET /restaurants/{id}/reviews` (paginada, com a análise da configuração ativa) e `GET /restaurants/{id}/reviews/imports/{job_id}`.
 
 **Decisões de implementação:** uma falha não é retentada na mesma execução (evita tempestade de retries em quota/429); `error_summary` guarda só mensagens controladas pelo adapter ou o nome da classe da exceção; o texto da avaliação vai em parte separada do `system_instruction`; `temperature` não é enviado, porque o Google descontinuou os parâmetros de amostragem no Gemini 3.5; se o Gemini informar que outro modelo respondeu, a tentativa vira `FAILED` em vez de ser gravada com o `model_name` configurado (versões do mesmo modelo são aceitas).
 
-**Pendências conhecidas:** (1) medir qualidade, latência e tokens em volume (a validação fim a fim com chave real cobriu só 5 avaliações fictícias); (2) verificar no servidor que `evidence` é trecho literal da avaliação (hoje só limitado em tamanho); (3) worker contínuo (hoje o gatilho é síncrono, limite 100).
+**Pendências conhecidas:** (1) medir qualidade, latência e tokens em volume (a validação fim a fim com chave real cobriu só 5 avaliações fictícias); (2) worker contínuo (hoje o gatilho é síncrono, limite 100).
 - **Critério de Conclusão:** Avaliações com status `COMPLETED` respeitam 100% o schema estruturado para a configuração ativa, falhas de timeout são recuperadas como `FAILED` e locks de banco não são retidos durante chamadas externas de IA.
 
 ---

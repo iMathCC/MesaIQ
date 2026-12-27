@@ -12,6 +12,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from mesaiq.application.dtos.analysis import AnalysisConfig, AnalysisResult, AspectResult
+from mesaiq.application.use_cases.process_pending_reviews import ProcessPendingReviewsUseCase
 from mesaiq.config import Settings
 from mesaiq.domain.entities.import_job import ImportJob as ImportJobEntity
 from mesaiq.domain.entities.review import Review as ReviewEntity
@@ -636,3 +637,37 @@ async def test_concurrent_reservations_never_share_a_review(
     assert b is not None
     assert a.review_id != b.review_id
     assert third is None
+
+
+async def test_analysis_with_invented_evidence_is_stored_as_failed_without_aspects(
+    async_tracked_restaurants: tuple[async_sessionmaker[AsyncSession], list[UUID]],
+) -> None:
+    session_factory, tracked_ids = async_tracked_restaurants
+    rest_id, reviews = await _seed_reviews(session_factory, tracked_ids, 2)
+    invented = ANALYSIS_RESULT.model_copy(deep=True)
+    invented.aspects[1].evidence = "sobremesa inventada"
+    answers = [invented, ANALYSIS_RESULT]
+
+    class ScriptedLLM:
+        async def analyze_review(self, content: str) -> AnalysisResult:
+            return answers.pop(0)
+
+    use_case = ProcessPendingReviewsUseCase(
+        uow_factory=lambda: SqlAlchemyUnitOfWork(session_factory),
+        llm=ScriptedLLM(),
+        config=ANALYSIS_CONFIG,
+        max_attempts=3,
+        processing_timeout_seconds=300,
+    )
+    result = await use_case.execute(restaurant_id=rest_id, limit=2)
+    assert (result.completed, result.failed) == (1, 1)
+
+    async with SqlAlchemyUnitOfWork(session_factory) as uow:
+        failed = await uow.analyses.get_current(review_id=reviews[0].id, config=ANALYSIS_CONFIG)
+        valid = await uow.analyses.get_current(review_id=reviews[1].id, config=ANALYSIS_CONFIG)
+    assert failed is not None and valid is not None
+    assert failed.status == AnalysisStatus.FAILED
+    assert failed.error_summary == "1 of 2 evidence excerpts not found in the review"
+    assert (failed.overall_sentiment, failed.summary, failed.aspects) == (None, None, [])
+    assert valid.status == AnalysisStatus.COMPLETED
+    assert len(valid.aspects) == 2
