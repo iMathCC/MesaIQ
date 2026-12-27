@@ -1,6 +1,6 @@
 """Store the fictional reviews, their fixed analyses and vectors in the test database."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
@@ -30,12 +30,18 @@ async def store_dataset(
     embeddings: EmbeddingProvider,
     config: AnalysisConfig,
     created: dict[str, UUID],
+    fixed_ids: Mapping[str, UUID] | None = None,
 ) -> None:
-    """Fill ``created`` with each restaurant as soon as it exists, so it can be deleted."""
+    """Fill ``created`` with each restaurant as soon as it exists, so it can be deleted.
+
+    ``fixed_ids`` chooses the identifiers of the restaurants; otherwise they are random.
+    """
     reviews = load_reviews()
     by_id: dict[str, Review] = {}
     for name in dict.fromkeys(review.restaurant for review in reviews):
-        restaurant = Restaurant(name=f"Avaliação das respostas: {name}")
+        restaurant = Restaurant(
+            name=f"Avaliação das respostas: {name}", id=fixed_ids[name] if fixed_ids else uuid4()
+        )
         mine = {
             r.id: Review(
                 restaurant_id=restaurant.id,
