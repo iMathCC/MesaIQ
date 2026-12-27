@@ -84,6 +84,7 @@ class ObservedProvider:
         self.usage = TokenUsage()
         self.tools: list[str] = []
         self.drafted = False
+        self.written: list[str] = []
 
     async def choose_tools(self, question: str, today: date) -> ToolSelection:
         self.calls += 1
@@ -97,6 +98,7 @@ class ObservedProvider:
         answer = await self._provider.write_answer(question, evidence)
         self.usage += answer.usage
         self.drafted = True
+        self.written = [claim.text for claim in answer.draft.claims]
         return answer
 
 
@@ -155,6 +157,7 @@ async def ask_and_record(
             output_tokens=observed.usage.output_tokens,
             latency_seconds=round(time.monotonic() - start, 2),
             claims=_claims(answer) if answer else [],
+            refused_claims=observed.written if outcome == Outcome.REFUSED else [],
         )
         append_run(path, run)
         return run

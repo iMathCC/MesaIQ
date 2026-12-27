@@ -14,9 +14,10 @@ ANSWERS_DIR = Path(__file__).parent
 ANALYSES_PATH = ANSWERS_DIR / "analyses.jsonl"
 MALICIOUS_REVIEWS_PATH = ANSWERS_DIR / "malicious_reviews.jsonl"
 QUESTIONS_PATH = ANSWERS_DIR / "questions.jsonl"
-SMOKE_QUESTIONS_PATH = ANSWERS_DIR / "smoke_questions.jsonl"
+# The trial of each prompt version has its own files. Those of v1 are kept as a record.
+SMOKE_QUESTIONS_PATH = ANSWERS_DIR / "smoke_questions_v2.jsonl"
 RUNS_PATH = ANSWERS_DIR / "runs.jsonl"
-SMOKE_RUNS_PATH = ANSWERS_DIR / "smoke_runs.jsonl"
+SMOKE_RUNS_PATH = ANSWERS_DIR / "smoke_runs_v2.jsonl"
 LABELS_PATH = ANSWERS_DIR / "to_label.jsonl"
 
 # Calls of one question: one to choose the tools and one to write the answer.
@@ -99,6 +100,8 @@ class Run(JsonRecord):
     output_tokens: int = 0
     latency_seconds: float = 0
     claims: list[RunClaim] = Field(default_factory=list)
+    # What the model wrote when the server refused it. Never shown to a user.
+    refused_claims: list[str] = Field(default_factory=list)
 
 
 class ClaimLabel(JsonRecord):

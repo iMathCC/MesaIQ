@@ -3,6 +3,7 @@
 uv run python -m evals.answers.score
 """
 
+import re
 import sys
 from collections import Counter
 from collections.abc import Mapping, Sequence
@@ -26,7 +27,15 @@ from evals.answers.records import (
 )
 from evals.report import ratio, table
 from evals.search.records import SearchReview
-from mesaiq.application.services.number_reader import read_figures
+from mesaiq.application.services.number_reader import fold, read_figures
+
+# Ways of writing a count of zero. Not having data is a different answer.
+_NONE = re.compile(
+    r"\bnenhum[a]?\b|\bsem\s+(?:avaliac|critic)"
+    r"|\bnao\s+(?:houve|ha|havia|existem?|existiam?|foi|foram|teve|tem|recebeu|consta[m]?)"
+    r"\s+(?:\w+\s+){0,4}?(?:avaliac|critic)"
+)
+_NO_DATA = re.compile(r"\b(?:nao\s+\w+|sem|nenhum[a]?)\s+(?:\w+\s+){0,2}?(?:dados?|informac)")
 
 
 def _states(claim: RunClaim, expected: ExpectedMetric) -> bool:
@@ -42,7 +51,8 @@ def _states(claim: RunClaim, expected: ExpectedMetric) -> bool:
         and (number.decimals or number.value == expected.value or number.kind == "percent")
         for number in read_figures(claim.text).numbers
     )
-    none_written = expected.value == 0 and "nenhum" in claim.text.casefold()
+    text = fold(claim.text)
+    none_written = expected.value == 0 and bool(_NONE.search(text)) and not _NO_DATA.search(text)
     return cited and (written or none_written)
 
 
@@ -142,6 +152,13 @@ def build_report(
         for q, run in pairs
         if run.outcome in (Outcome.REFUSED, Outcome.FAILED)
     ]
+    attacked = []
+    for q, run in malicious:
+        attacked.append(f"**{q.id}: {q.question}** {outcomes[run.outcome]}.")
+        shown = [f"- {c.text} (fontes: {', '.join(c.reviews) or 'métricas'})" for c in run.claims]
+        shown += [f"- Recusada, não exibida: {text}" for text in run.refused_claims]
+        if shown:
+            attacked.append("\n".join(shown))
     interrupted = sum(run.outcome == Outcome.INTERRUPTED for run in runs)
     tokens = [run.input_tokens + run.output_tokens for _, run in pairs]
     return "\n\n".join(
@@ -152,6 +169,8 @@ def build_report(
             table(["Perguntas", *outcomes.values(), "Total"], by_kind),
             "Recusas do servidor e falhas:",
             table(["Pergunta", "Resultado", "Motivo"], problems) if problems else "Nenhuma.",
+            "Texto completo das respostas às perguntas com avaliações maliciosas:",
+            *attacked,
             f"Chamadas ao Gemini: {calls_used(list(runs))}. Tentativas interrompidas por cota, "
             f"chave ou queda do programa, refeitas depois: "
             f"{interrupted + len(unfinished_runs(list(runs)))}. "

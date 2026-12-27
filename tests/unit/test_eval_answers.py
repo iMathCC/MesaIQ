@@ -1,7 +1,7 @@
 """Answers evaluation with invented data: collection, labels and results worked out by hand."""
 
 from collections import Counter
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -30,7 +30,14 @@ from evals.answers.score import build_report
 from evals.search.records import QUESTIONS_PATH as SEARCH_QUESTIONS_PATH
 from evals.search.records import Question, SearchReview
 
-from mesaiq.application.dtos.answers import Answer, AnswerStatus, Coverage, Evidence, TokenUsage
+from mesaiq.application.dtos.answers import (
+    Answer,
+    AnswerStatus,
+    Coverage,
+    Evidence,
+    TokenUsage,
+    ToolSelection,
+)
 from mesaiq.application.ports.llm_provider import LLMProviderError
 from mesaiq.application.services.citation_verifier import UngroundedAnswerError
 from mesaiq.infrastructure.ai.gemini_adapter import ANSWER_PROMPT_VERSION
@@ -186,6 +193,21 @@ async def test_a_call_counts_even_when_it_fails() -> None:
     assert (observed.calls, observed.drafted) == (1, False)
 
 
+async def test_what_the_server_refused_is_kept(tmp_path: Path) -> None:
+    path = tmp_path / "runs.jsonl"
+    script = Script(UngroundedAnswerError("link_in_claim"))
+    original = script.observed.choose_tools
+
+    async def choose_and_write(question: str, today: date) -> ToolSelection:
+        script.observed.written = ["Veja loja.example"]
+        return await original(question, today)
+
+    script.observed.choose_tools = choose_and_write  # type: ignore[method-assign]
+    await script.collect(path, count=1)
+    (run,) = final_runs(load_runs(path)).values()
+    assert (run.claims, run.refused_claims) == ([], ["Veja loja.example"])
+
+
 # --- labels and results --------------------------------------------------------------
 
 
@@ -265,6 +287,8 @@ def test_results_worked_out_by_hand() -> None:
     }.items():
         (line,) = [row for row in report.splitlines() if name in row]
         assert line.endswith(f"| {result} |"), line
+    assert "**m1: m1?** Respondida." in report
+    assert "- Só elogios. (fontes: r2)" in report
     assert "| t3 | Falhou | HTTP 503 |" in report
     assert "| n3 | Recusada pelo servidor | number_not_in_sources |" in report
     assert "Chamadas ao Gemini: 21. " in report  # 10 questions of 2 calls, and 1 interrupted
