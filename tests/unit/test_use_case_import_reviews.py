@@ -35,6 +35,13 @@ class FakeRestaurantRepository:
     async def get_by_id(self, restaurant_id: UUID) -> Restaurant | None:
         return self._restaurants.get(restaurant_id)
 
+    async def count(self) -> int:
+        return len(self._restaurants)
+
+    async def list_page(self, *, limit: int, offset: int) -> list[Restaurant]:
+        ordered = sorted(self._restaurants.values(), key=lambda r: (r.created_at, r.id))
+        return ordered[offset : offset + limit]
+
 
 class FakeReviewRepository:
     def __init__(self, existing_reviews: set[tuple[UUID, str, str]] | None = None) -> None:

@@ -25,6 +25,7 @@ from mesaiq.application.use_cases.generate_embeddings import GenerateEmbeddingsU
 from mesaiq.application.use_cases.get_import_job import GetImportJobUseCase
 from mesaiq.application.use_cases.get_restaurant import GetRestaurantUseCase
 from mesaiq.application.use_cases.import_reviews import ImportReviewsUseCase
+from mesaiq.application.use_cases.list_restaurants import ListRestaurantsUseCase
 from mesaiq.application.use_cases.list_reviews import ListReviewsUseCase
 from mesaiq.application.use_cases.process_pending_reviews import ProcessPendingReviewsUseCase
 from mesaiq.application.use_cases.search_reviews import SearchReviewsUseCase
@@ -80,6 +81,13 @@ def get_get_restaurant_use_case(
 ) -> GetRestaurantUseCase:
     """Assemble the restaurant reading use case."""
     return GetRestaurantUseCase(uow_factory)
+
+
+def get_list_restaurants_use_case(
+    uow_factory: Annotated[Callable[[], UnitOfWork], Depends(get_uow_factory)],
+) -> ListRestaurantsUseCase:
+    """Assemble the restaurant listing use case."""
+    return ListRestaurantsUseCase(uow_factory)
 
 
 def get_get_import_job_use_case(

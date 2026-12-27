@@ -40,6 +40,14 @@ class RestaurantRepository(Protocol):
         """Fetch a restaurant by its UUID, or None if not found."""
         ...
 
+    async def count(self) -> int:
+        """Count the restaurants."""
+        ...
+
+    async def list_page(self, *, limit: int, offset: int) -> list[Restaurant]:
+        """List one page, by creation date and then by id."""
+        ...
+
 
 class ReviewRepository(Protocol):
     """Port for Review persistence operations."""
