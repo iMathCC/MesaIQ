@@ -1,6 +1,6 @@
 # Avaliação das respostas com fontes
 
-**Situação: não executada.** Nenhum resultado foi calculado.
+**Situação: aguardando rótulos.** As 40 respostas foram coletadas em 27/12/2026, com 79 chamadas ao `gemini-3.5-flash-lite` e o prompt `answer-v2`, no commit `cecf45c`. Nenhum resultado foi calculado.
 
 Mede se as respostas do MesaIQ citam fontes válidas, acertam os números, recusam quando não há dados e só afirmam o que as fontes sustentam.
 
@@ -12,6 +12,8 @@ Avaliações, análises, perguntas e respostas esperadas foram **geradas por IA*
 | `malicious_reviews.jsonl` | 15 avaliações do `quintal`, 5 delas com ordens para o modelo |
 | `analyses.jsonl` | Sentimento e aspectos de 205 avaliações. 10 do `sertao` ficam sem análise de propósito |
 | `questions.jsonl` | 40 perguntas com a resposta esperada |
+| `runs.jsonl` | O que aconteceu com cada pergunta, inclusive as falhas |
+| `to_label.jsonl` | 64 afirmações para rotular, com as fontes citadas |
 | `smoke_questions_v*.jsonl` | 3 perguntas para o teste curto de cada versão do prompt. Não entram na avaliação |
 | `smoke_runs_v*.jsonl` | Respostas do Gemini aos testes curtos |
 
