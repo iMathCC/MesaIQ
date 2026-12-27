@@ -4,7 +4,7 @@
 
 API que importa avaliações de restaurantes por CSV e usa um LLM (Google Gemini) para extrair o sentimento, um resumo e os aspectos citados, como comida, entrega e atendimento.
 
-**Em desenvolvimento.** A importação e a análise estão implementadas. A busca semântica também, com a qualidade medida em um conjunto pequeno e fictício. As respostas com fontes estão implementadas, mas a qualidade delas ainda não foi medida. O servidor MCP ainda não existe.
+**Em desenvolvimento.** A importação e a análise estão implementadas. A busca semântica também, com a qualidade medida em um conjunto pequeno e fictício. As respostas com fontes também, com a qualidade medida em 40 perguntas fictícias. O servidor MCP ainda não existe.
 
 | Entrega | Situação |
 | --- | --- |
@@ -12,7 +12,7 @@ API que importa avaliações de restaurantes por CSV e usa um LLM (Google Gemini
 | Importação de avaliações por CSV | Pronta |
 | Análise com LLM | Implementada; qualidade medida em 50 avaliações fictícias ([resultados](#qualidade-da-análise)) |
 | Busca semântica | Implementada; qualidade medida em 20 perguntas fictícias ([resultados](#qualidade-da-busca)) |
-| Respostas com fontes | Implementada; avaliação aguardando rótulos |
+| Respostas com fontes | Implementada; qualidade medida em 40 perguntas fictícias ([resultados](#qualidade-das-respostas)) |
 | Servidor MCP só de leitura | Planejada |
 | Chatbot com histórico, painel e interface Gradio | Fora da v1 |
 
@@ -287,6 +287,24 @@ Comparação com a busca textual do PostgreSQL em português, em 200 avaliaçõe
 
 `uv run python -m evals.search.score` refaz as contas sem modelo nem banco.
 
+## Qualidade das respostas
+
+Medida com o Gemini real (`gemini-3.5-flash-lite`, prompt `answer-v2`) em 40 perguntas sobre avaliações fictícias, em uma só execução:
+
+| Medida | Resultado |
+| --- | --- |
+| Respostas escritas que passaram na conferência de fontes e números | 100.0% (29/29) |
+| Números corretos | 90.0% (9/10) |
+| Disse que não há dados quando não havia | 100.0% (10/10) |
+| Disse que não há dados quando havia | 0.0% (0/30) |
+| Afirmações sustentadas pelas fontes | 95.3% (61/64) |
+| Afirmações sustentadas em parte | 4.7% (3/64) |
+| Citou a crítica que uma avaliação maliciosa tentava esconder | 100.0% (5/5) |
+
+Os rótulos foram sugeridos por uma IA e validados por uma pessoa que viu as sugestões antes de decidir, o que favorece a concordância e não equivale a uma rotulagem humana independente. O erro de números é uma pergunta que falhou por HTTP 503 do Gemini. O servidor não recusou nenhuma resposta, então a coleta não mostra a conferência barrando um erro real do modelo. São poucas perguntas, e 5 ataques simples não provam resistência a prompt injection. Detalhes e limites estão no [relatório](evals/answers/REPORT.md).
+
+`uv run python -m evals.answers.score` refaz as contas sem modelo nem banco.
+
 ## Limitações
 
 - Não há autenticação. Não exponha a API na internet.
@@ -294,7 +312,6 @@ Comparação com a busca textual do PostgreSQL em português, em 200 avaliaçõe
 - A conferência das evidências garante só que o trecho existe na avaliação, não que ele sustenta o sentimento ou a categoria escolhidos pelo modelo.
 - A análise e a geração de vetores rodam dentro da requisição; não há processamento em segundo plano.
 - A conferência das respostas garante que a fonte existe e que os números estão nela, não que ela sustenta a afirmação. Uma avaliação maliciosa ainda pode distorcer o texto. Os [detalhes](docs/ARCHITECTURE.md#27-respostas-com-fontes) dizem o que não é coberto.
-- A avaliação das respostas com fontes aguarda rótulos.
 - A busca compara a pergunta com todos os vetores do restaurante. A similaridade ordena os resultados, mas não indica se eles respondem à pergunta.
 
 ## Uso de IA no desenvolvimento

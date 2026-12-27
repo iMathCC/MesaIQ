@@ -264,7 +264,7 @@ A pasta `evals/` mede a análise com avaliações rotuladas, usando o adaptador 
 
 A pasta [`evals/search`](../evals/search/README.md) compara a busca semântica com a busca textual do PostgreSQL em 20 perguntas rotuladas às cegas. A similaridade não separou as perguntas com e sem resposta, então não serve sozinha para decidir se há dados sobre um assunto. Resultados e limites estão no [relatório](../evals/search/REPORT.md).
 
-A pasta [`evals/answers`](../evals/answers/README.md) avalia as respostas com fontes em 40 perguntas. As respostas já foram coletadas; o resultado aguarda rótulos.
+A pasta [`evals/answers`](../evals/answers/README.md) avalia as respostas com fontes em 40 perguntas. Os rótulos foram sugeridos por uma IA e validados por uma pessoa que viu as sugestões antes de decidir, o que favorece a concordância e não equivale a uma rotulagem humana independente. Resultados e limites estão no [relatório](../evals/answers/REPORT.md).
 
 ## 3. Planejado
 

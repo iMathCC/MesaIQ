@@ -20,7 +20,7 @@ Este documento descreve o produto desejado, não só o que já existe. Os PRs s�
 | RF-03 Rastreio e recuperação de falhas | Implementado |
 | RF-04 Métricas em SQL | Implementado nas respostas; evolução temporal só por período escolhido; painel fora da v1 |
 | RF-05 Embeddings | Implementado; busca medida em 20 perguntas fictícias ([relatório](../evals/search/REPORT.md)) |
-| RF-06 Assistente com ferramentas | Implementado, uma pergunta por vez; avaliação aguardando rótulos; histórico de conversa fora da v1 |
+| RF-06 Assistente com ferramentas | Implementado, uma pergunta por vez; [qualidade medida em 40 perguntas fictícias](../evals/answers/REPORT.md); histórico de conversa fora da v1 |
 | RF-07 Conferência das citações | Implementado |
 | RF-08 Servidor MCP só de leitura | Planejado para o PR 4 |
 
