@@ -187,6 +187,8 @@ O modelo é o `intfloat/multilingual-e5-small`, executado localmente com `fastem
 
 **Busca.** A consulta filtra restaurante, modelo e revisão antes de ordenar e limitar, então uma avaliação de outro restaurante não aparece nem ocupa lugar. Vetores de modelos ou revisões diferentes nunca são comparados. A comparação é exata, com todos os vetores do restaurante; um índice HNSW só entra se uma medição mostrar ganho sem perda relevante de recall@5.
 
+**Memória.** A API passa de cerca de 86 MB para 890 MB na primeira pergunta, com pico medido de 1.003 MB. Cada processo carrega a sua cópia do modelo.
+
 **Limites.** A busca sempre devolve as avaliações mais próximas, mesmo que nenhuma responda à pergunta. `pending` informa quantas ficaram de fora por não terem vetor. A pergunta vai no corpo da requisição e não é registrada em logs.
 
 ### 2.7 Segurança
@@ -205,7 +207,7 @@ A API **não tem autenticação**: quem a acessa pode ler e importar dados de qu
 
 A pasta `evals/` mede a análise com avaliações rotuladas, usando o adaptador e as verificações reais, sem banco. A coleta chama o Gemini; o cálculo não. Resultados e limites estão no [relatório](../evals/REPORT.md).
 
-A avaliação da busca está em [`evals/search`](../evals/search/README.md), aguardando rótulos.
+A pasta [`evals/search`](../evals/search/README.md) compara a busca semântica com a busca textual do PostgreSQL em 20 perguntas rotuladas às cegas. A similaridade não separou as perguntas com e sem resposta, então não serve sozinha para decidir se há dados sobre um assunto. Resultados e limites estão no [relatório](../evals/search/REPORT.md).
 
 ## 3. Planejado
 

@@ -4,14 +4,14 @@
 
 API que importa avaliações de restaurantes por CSV e usa um LLM (Google Gemini) para extrair o sentimento, um resumo e os aspectos citados, como comida, entrega e atendimento.
 
-**Em desenvolvimento.** A importação e a análise estão implementadas. A busca semântica funciona, mas a qualidade dela ainda não foi medida. Respostas com fontes e servidor MCP ainda não existem.
+**Em desenvolvimento.** A importação e a análise estão implementadas. A busca semântica também, com a qualidade medida em um conjunto pequeno e fictício. Respostas com fontes e servidor MCP ainda não existem.
 
 | Entrega | Situação |
 | --- | --- |
 | Base do backend, banco e migrations | Pronta |
 | Importação de avaliações por CSV | Pronta |
 | Análise com LLM | Implementada; qualidade medida em 50 avaliações fictícias ([resultados](#qualidade-da-análise)) |
-| Busca semântica | Implementada; avaliação aguardando rótulos |
+| Busca semântica | Implementada; qualidade medida em 20 perguntas fictícias ([resultados](#qualidade-da-busca)) |
 | Respostas com fontes | Planejada |
 | Servidor MCP só de leitura | Planejada |
 | Chatbot com histórico, painel e interface Gradio | Fora da v1 |
@@ -183,7 +183,7 @@ A lista vem da avaliação mais recente para a mais antiga, com até 100 por pá
 
 ### Buscar por significado
 
-A busca usa um modelo que roda na sua máquina. O primeiro uso baixa cerca de 490 MB do Hugging Face, e o processo passa a ocupar perto de 1 GB de memória.
+A busca usa um modelo que roda na sua máquina. O primeiro uso baixa cerca de 490 MB do Hugging Face, e a memória da API sobe de cerca de 86 MB para 890 MB na primeira pergunta. O pico medido foi de 1.003 MB, com textos longos. Cada processo da API carrega a sua cópia do modelo.
 
 Primeiro gere os vetores das avaliações. Repita até `pending` ser zero:
 
@@ -242,7 +242,20 @@ A diferença entre o total e as que tiveram resposta são os HTTP 503. No total,
 
 ## Qualidade da busca
 
-Aguardando rótulos. Os dados, as perguntas e o cálculo estão prontos em [`evals/search`](evals/search/README.md), mas ainda não há resultado.
+Comparação com a busca textual do PostgreSQL em português, em 200 avaliações e 20 perguntas fictícias, 10 de cada tipo, rotuladas às cegas por uma só pessoa:
+
+| Perguntas | Busca | Acerto@5 | MRR@5 | Recall@5 |
+| --- | --- | --- | --- | --- |
+| Todas | semântica | 100.0% (20/20) | 0.90 | 0.96 (20 perguntas) |
+| Todas | por palavras | 55.0% (11/20) | 0.51 | 0.39 (20 perguntas) |
+| Mesmas palavras | semântica | 100.0% (10/10) | 1.00 | 0.91 (10 perguntas) |
+| Mesmas palavras | por palavras | 100.0% (10/10) | 1.00 | 0.75 (10 perguntas) |
+| Outras palavras | semântica | 100.0% (10/10) | 0.80 | 1.00 (10 perguntas) |
+| Outras palavras | por palavras | 10.0% (1/10) | 0.02 | 0.03 (10 perguntas) |
+
+"Outras palavras" são perguntas escritas sem os termos principais das avaliações, o que por construção desfavorece a busca por palavras. O recall é relativo aos itens rotulados, não a toda a base. São poucas perguntas e os textos foram gerados por IA, então o resultado não garante o mesmo com avaliações reais. A busca semântica também devolve 5 avaliações quando nenhuma responde à pergunta. Detalhes e limites estão no [relatório](evals/search/REPORT.md).
+
+`uv run python -m evals.search.score` refaz as contas sem modelo nem banco.
 
 ## Limitações
 
