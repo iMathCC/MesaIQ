@@ -9,6 +9,7 @@ from mesaiq.application.ports.repositories import (
     ImportJobRepository,
     RestaurantRepository,
     ReviewRepository,
+    StatisticsRepository,
 )
 
 
@@ -20,6 +21,7 @@ class UnitOfWork(Protocol):
     import_jobs: ImportJobRepository
     analyses: AnalysisRepository
     embeddings: EmbeddingRepository
+    statistics: StatisticsRepository
 
     async def __aenter__(self) -> "UnitOfWork": ...
 

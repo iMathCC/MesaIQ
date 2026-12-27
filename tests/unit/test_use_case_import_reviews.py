@@ -19,6 +19,7 @@ from mesaiq.domain.entities.review import Review
 from mesaiq.domain.enums import ImportJobStatus
 from mesaiq.domain.exceptions import ImportJobNotFoundError
 from mesaiq.infrastructure.parsers.csv_review_parser import CsvReviewParserImpl
+from tests.answer_fakes import EmptyStatisticsRepository
 from tests.embedding_fakes import EmptyEmbeddingRepository
 from tests.fakes import FakeAnalysisRepository
 
@@ -58,6 +59,16 @@ class FakeReviewRepository:
 
     async def count_by_restaurant(self, restaurant_id: UUID) -> int:
         return sum(r.restaurant_id == restaurant_id for r in self.saved_reviews)
+
+    async def find(self, *, restaurant_id: UUID, review_id: UUID) -> Review | None:
+        found = (r for r in self.saved_reviews if r.id == review_id)
+        return next((r for r in found if r.restaurant_id == restaurant_id), None)
+
+    async def find_by_external_id(
+        self, *, restaurant_id: UUID, source_system: str, external_id: str
+    ) -> Review | None:
+        key = (restaurant_id, source_system, external_id)
+        return next((r for r in self.saved_reviews if r.logical_key == key), None)
 
     async def list_with_analysis(
         self,
@@ -115,6 +126,7 @@ class FakeUnitOfWork(UnitOfWork):
     ) -> None:
         self.analyses = analyses_repo or FakeAnalysisRepository()
         self.embeddings = EmptyEmbeddingRepository()
+        self.statistics = EmptyStatisticsRepository()
         self.restaurants = restaurants_repo
         self.reviews = reviews_repo
         self.import_jobs = import_jobs_repo
