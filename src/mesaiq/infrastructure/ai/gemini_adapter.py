@@ -15,7 +15,7 @@ from google.genai import errors as genai_errors
 from google.genai import types
 from pydantic import SecretStr, ValidationError
 
-from mesaiq.application.dtos.analysis import AnalysisResult
+from mesaiq.application.dtos.analysis import AnalysisResult, StopReason
 from mesaiq.application.dtos.answers import (
     MAX_CLAIMS,
     MAX_TOOL_CALLS,
@@ -30,6 +30,7 @@ from mesaiq.application.dtos.answers import (
 from mesaiq.application.ports.llm_provider import (
     LLMInvalidResponseError,
     LLMProviderError,
+    LLMRefusedError,
     LLMTimeoutError,
 )
 
@@ -140,6 +141,16 @@ def _describe_api_error(exc: genai_errors.APIError) -> str:
     return f"Gemini API error ({', '.join([f'HTTP {exc.code}', *codes])})"
 
 
+def _refusal_reason(exc: genai_errors.APIError, description: str) -> StopReason | None:
+    """Tell a refusal that any other call would also get from a failure of this one."""
+    if exc.code in (402, 429):  # no prepaid credit, or a limit per minute or per day
+        return StopReason.QUOTA_EXCEEDED
+    # Google answers HTTP 400 to a key that does not exist.
+    if exc.code in (401, 403) or "API_KEY_INVALID" in description:
+        return StopReason.INVALID_CREDENTIALS
+    return None
+
+
 class _GeminiModel:
     """One configured model. Turns every failure into an error without sensitive text."""
 
@@ -167,8 +178,11 @@ class _GeminiModel:
                 model=self._model_name, contents=contents, config=config
             )
         except genai_errors.APIError as exc:
+            description = _describe_api_error(exc)
+            if reason := _refusal_reason(exc, description):
+                raise LLMRefusedError(description, reason) from exc
             error = LLMTimeoutError if exc.code in (408, 504) else LLMProviderError
-            raise error(_describe_api_error(exc)) from exc
+            raise error(description) from exc
         except (TimeoutError, httpx.TimeoutException) as exc:
             raise LLMTimeoutError(f"Gemini request failed: {type(exc).__name__}") from exc
         except Exception as exc:

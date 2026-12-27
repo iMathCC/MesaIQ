@@ -4,11 +4,11 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from mesaiq.api.dependencies import get_process_pending_reviews_use_case, get_settings_dep
 from mesaiq.api.errors import NOT_FOUND_RESPONSE
-from mesaiq.application.dtos.analysis import ProcessPendingResult
+from mesaiq.application.dtos.analysis import ProcessPendingResult, StopReason
 from mesaiq.application.use_cases.process_pending_reviews import ProcessPendingReviewsUseCase
 from mesaiq.config import Settings
 
@@ -23,6 +23,11 @@ class ProcessAnalysesResponse(BaseModel):
     completed: int
     failed: int
     discarded: int
+    released: int = Field(description="Reviews given back without spending an attempt")
+    stop_reason: StopReason | None = Field(
+        description="Why the run stopped early: the provider refused for quota or for the key. "
+        "The other reviews were not touched. Null when the run was not interrupted"
+    )
 
     @classmethod
     def from_result(cls, result: ProcessPendingResult) -> "ProcessAnalysesResponse":
@@ -32,6 +37,8 @@ class ProcessAnalysesResponse(BaseModel):
             completed=result.completed,
             failed=result.failed,
             discarded=result.discarded,
+            released=result.released,
+            stop_reason=result.stop_reason,
         )
 
 

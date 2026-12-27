@@ -169,6 +169,14 @@ class AnalysisRepository(Protocol):
         """Mark FAILED under the same fencing condition as ``complete``."""
         ...
 
+    async def release(self, *, analysis_id: UUID, attempt_id: UUID, error_summary: str) -> bool:
+        """Give the attempt back: PENDING again, with one attempt less.
+
+        Uses the same fencing condition as ``complete``, so it never touches the
+        reservation of another attempt.
+        """
+        ...
+
     async def fail_stale_processing(
         self,
         *,

@@ -76,6 +76,8 @@ def test_processes_pending_reviews_through_the_use_case(settings: Settings) -> N
         "completed": 1,
         "failed": 0,
         "discarded": 0,
+        "released": 0,
+        "stop_reason": None,
     }
     assert too_big.status_code == 422
 

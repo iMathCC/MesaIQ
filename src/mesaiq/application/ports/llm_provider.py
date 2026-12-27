@@ -2,7 +2,7 @@
 
 from typing import Protocol
 
-from mesaiq.application.dtos.analysis import AnalysisResult
+from mesaiq.application.dtos.analysis import AnalysisResult, StopReason
 from mesaiq.application.dtos.answers import TokenUsage
 
 
@@ -26,6 +26,14 @@ class LLMInvalidResponseError(LLMProviderError):
     """The provider answered, but not with valid structured content."""
 
 
+class LLMRefusedError(LLMProviderError):
+    """The provider refused the caller, not this request: trying another review is useless."""
+
+    def __init__(self, message: str, reason: StopReason) -> None:
+        super().__init__(message)
+        self.reason = reason
+
+
 class LLMProvider(Protocol):
     """Port for LLM-backed review analysis."""
 
@@ -37,6 +45,7 @@ class LLMProvider(Protocol):
 
         Raises:
             LLMProviderError: provider call failed.
+            LLMRefusedError: the quota ended or the key is not accepted.
             LLMInvalidResponseError: response did not match the schema.
         """
         ...
