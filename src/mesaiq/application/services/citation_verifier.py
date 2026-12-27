@@ -1,5 +1,7 @@
 """Verify the answer of the model against what was retrieved for the question."""
 
+import re
+import unicodedata
 from uuid import UUID
 
 from mesaiq.application.dtos.answers import (
@@ -19,7 +21,12 @@ from mesaiq.application.services.number_reader import (
     WrittenNumber,
     read_figures,
 )
+from mesaiq.application.services.period_reader import UnreadablePeriodError, read_period
 from mesaiq.domain.entities.review import Review
+
+# Addresses with or without "http://", and e-mails. Two words joined by a dot are refused
+# as well: an invented domain cannot be told from a missing space.
+_LINK = re.compile(r"://|\bwww\.|\S@\S|[^\W_][.\u3002][^\W\d_]{2,}")
 
 
 class UngroundedAnswerError(LLMInvalidResponseError):
@@ -34,9 +41,10 @@ class CitationVerifierService:
     """Accept or refuse an answer as a whole.
 
     It proves that every source was retrieved for this question and restaurant, and that
-    every number and date in digits or words appears in a cited source. It does not prove
-    that a source supports the meaning of the statement. See ``number_reader`` for the
-    amounts that are not read.
+    every number and date in digits or words appears in a cited source. A period written
+    next to a metric must be the whole period of that metric. It does not prove that a
+    source supports the meaning of the statement. See ``number_reader`` for the amounts
+    that are not read.
     """
 
     def verify(self, draft: DraftAnswer, evidence: Evidence, restaurant_id: UUID) -> list[Claim]:
@@ -73,15 +81,37 @@ class CitationVerifierService:
                 raise UngroundedAnswerError("metric_not_retrieved")
             metrics.append(metric)
 
-        written = read_figures(claim.text)
+        if _has_link(claim.text):
+            raise UngroundedAnswerError("link_in_claim")
+
+        text, usable = claim.text, metrics
+        if metrics:
+            try:
+                period, text = read_period(claim.text)
+            except UnreadablePeriodError as exc:
+                raise UngroundedAnswerError("unreadable_period") from exc
+            if period is not None:
+                # Only metrics of exactly this period may support the numbers.
+                usable = [metric for metric in metrics if period.is_whole(metric.period)]
+                if not usable:
+                    raise UngroundedAnswerError("period_not_of_metric")
+
+        written = read_figures(text)
         sources = [read_figures(review.content) for review in reviews]
         for number in written.numbers:
-            if not _number_is_supported(number, reviews, metrics, sources):
+            if not _number_is_supported(number, reviews, usable, sources):
                 raise UngroundedAnswerError("number_not_in_sources")
         for day in written.dates:
-            if not _date_is_supported(day, reviews, metrics, sources):
+            if not _date_is_supported(day, reviews, sources):
                 raise UngroundedAnswerError("date_not_in_sources")
         return Claim(text=claim.text, reviews=reviews, metrics=metrics)
+
+
+def _has_link(text: str) -> bool:
+    visible = "".join(
+        char for char in unicodedata.normalize("NFKC", text) if unicodedata.category(char) != "Cf"
+    )
+    return _LINK.search(visible) is not None
 
 
 def _number_is_supported(
@@ -119,11 +149,8 @@ def _matches_metric(number: WrittenNumber, metric: Metric) -> bool:
     return abs(number.value - metric.value) <= 0.5 / float(10**number.decimals) + 1e-9
 
 
-def _date_is_supported(
-    written: WrittenDate, reviews: list[Review], metrics: list[Metric], sources: list[Figures]
-) -> bool:
+def _date_is_supported(written: WrittenDate, reviews: list[Review], sources: list[Figures]) -> bool:
     days = [review.reviewed_at.date() for review in reviews]
-    days += [day for m in metrics for day in (m.period.start, m.period.end) if day]
     if any(
         written.day in (None, day.day)
         and written.month in (None, day.month)

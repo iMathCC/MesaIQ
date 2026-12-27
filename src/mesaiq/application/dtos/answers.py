@@ -158,6 +158,15 @@ class Period:
     start: date | None = None
     end: date | None = None
 
+    def __str__(self) -> str:
+        """In Brazilian Portuguese, to be read next to a metric."""
+        start, end = (day and day.strftime("%d/%m/%Y") for day in (self.start, self.end))
+        if start and end:
+            return f"de {start} a {end}"
+        if start:
+            return f"a partir de {start}"
+        return f"até {end}" if end else "todas as datas"
+
 
 class MetricUnit(StrEnum):
     """How the value of a metric must be read."""
@@ -178,6 +187,15 @@ class Metric:
     reviews_counted: int
     period: Period = Period()
     rating: int | None = None
+
+    @property
+    def display_value(self) -> str:
+        """The value as it must be written in Brazilian Portuguese: 1.234, 3,16 or 41,11%."""
+        text = f"{self.value:,.0f}" if self.value == int(self.value) else f"{self.value:,.2f}"
+        if self.unit == MetricUnit.AVERAGE:
+            text = f"{self.value:,.2f}"
+        text = text.replace(",", " ").replace(".", ",").replace(" ", ".")
+        return f"{text}%" if self.unit == MetricUnit.PERCENT else text
 
 
 @dataclass(frozen=True)

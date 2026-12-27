@@ -12,7 +12,14 @@ from google import genai
 from google.genai import types
 from pydantic import SecretStr
 
-from mesaiq.application.dtos.answers import TOOLS, Evidence, Metric, MetricUnit, TokenUsage
+from mesaiq.application.dtos.answers import (
+    TOOLS,
+    Evidence,
+    Metric,
+    MetricUnit,
+    Period,
+    TokenUsage,
+)
 from mesaiq.application.ports.llm_provider import (
     LLMInvalidResponseError,
     LLMProviderError,
@@ -99,6 +106,27 @@ async def test_first_call_only_allows_function_calls() -> None:
         "hoje": "2026-12-27",
         "pergunta": "segredo",
     }
+
+
+@pytest.mark.parametrize(
+    ("value", "unit", "sent"),
+    [
+        (3.16, MetricUnit.AVERAGE, "3,16"),
+        (41.11, MetricUnit.PERCENT, "41,11%"),
+        (40.0, MetricUnit.PERCENT, "40%"),
+        (26.0, MetricUnit.COUNT, "26"),
+        (1234.0, MetricUnit.COUNT, "1.234"),
+    ],
+)
+async def test_values_and_periods_are_sent_in_brazilian_format(
+    value: float, unit: MetricUnit, sent: str
+) -> None:
+    google = FakeGoogle(_body({"text": '{"status": "no_data", "claims": []}'}))
+    period = Period(date(2026, 8, 1), date(2026, 8, 31))
+    metric = Metric("q1.x", "X", value, unit, 9, period)
+    await google.adapter().write_answer("a", Evidence(metrics={metric.id: metric}))
+    (found,) = json.loads(google.requests[0]["contents"][0]["parts"][0]["text"])["metricas"]
+    assert (found["valor"], found["periodo"]) == (sent, "de 01/08/2026 a 31/08/2026")
 
 
 async def test_second_call_has_no_tools_and_keeps_reviews_as_data() -> None:

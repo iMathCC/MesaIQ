@@ -282,6 +282,27 @@ async def test_number_answer(env: Env) -> None:
     assert "análise" in warning
 
 
+async def test_metrics_show_their_period_and_format(env: Env) -> None:
+    october = {"start_date": "2026-10-01", "end_date": "2026-10-31"}
+    draft = answered(
+        claim("A nota média foi 2,67.", metrics=["q1.average_rating"]),
+        claim("São 6 avaliações.", metrics=["q2.reviews"]),
+    )
+    calls = [(METRICS[0], october), METRICS]
+    response = await env.ask(ScriptedProvider(calls, draft))
+    assert response.status_code == 200, response.text
+    average, total = response.json()["metrics"]
+    assert average["period"] == "de 01/10/2026 a 31/10/2026"
+    assert average["display_value"] == "2,67"
+    assert (total["period"], total["display_value"]) == ("todas as datas", "6")
+    assert '"value":6,' in response.text  # never 6.0
+
+    # The same numbers under another period are refused.
+    for text in ("Em outubro, foram 6 avaliações.", "No mês passado, foram 6 avaliações."):
+        wrong = ScriptedProvider(calls, answered(claim(text, metrics=["q2.reviews"])))
+        assert (await env.ask(wrong)).status_code == 502
+
+
 async def test_mixed_answer_of_three_tools(env: Env) -> None:
     calls = [
         ISSUES,

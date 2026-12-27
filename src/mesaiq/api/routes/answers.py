@@ -53,9 +53,11 @@ class CitedMetricResponse(BaseModel):
 
     id: str
     label: str
-    value: float
+    value: int | float
+    display_value: str = Field(description="The value in Brazilian format, as in 3,16 or 41,11%")
     unit: MetricUnit
     reviews_counted: int = Field(description="Reviews that entered the calculation")
+    period: str = Field(description="The period of the calculation, to be shown with the value")
     start_date: date | None
     end_date: date | None
 
@@ -64,9 +66,11 @@ class CitedMetricResponse(BaseModel):
         return cls(
             id=metric.id,
             label=metric.label,
-            value=metric.value,
+            value=int(metric.value) if metric.unit == MetricUnit.COUNT else metric.value,
+            display_value=metric.display_value,
             unit=metric.unit,
             reviews_counted=metric.reviews_counted,
+            period=str(metric.period),
             start_date=metric.period.start,
             end_date=metric.period.end,
         )
