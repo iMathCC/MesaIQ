@@ -67,37 +67,60 @@ class SqlAlchemyAnalysisRepository:
         now: datetime,
         exclude_review_ids: frozenset[UUID] = frozenset(),
     ) -> ReservedAnalysis | None:
-        """Lock one eligible review and set its analysis to PROCESSING."""
-        stmt = (
-            select(
-                ReviewModel.id, ReviewModel.content, AnalysisModel.id, AnalysisModel.attempt_count
-            )
-            .outerjoin(
-                AnalysisModel,
-                (AnalysisModel.review_id == ReviewModel.id)
-                & (AnalysisModel.provider_name == config.provider_name)
-                & (AnalysisModel.model_name == config.model_name)
-                & (AnalysisModel.prompt_version == config.prompt_version),
-            )
-            .where(
-                ReviewModel.restaurant_id == restaurant_id,
-                ReviewModel.id.not_in(exclude_review_ids) if exclude_review_ids else true(),
-                (AnalysisModel.id.is_(None))
-                | (AnalysisModel.status == AnalysisStatus.PENDING.value)
-                | (
-                    (AnalysisModel.status == AnalysisStatus.FAILED.value)
-                    & (AnalysisModel.attempt_count < max_attempts)
-                ),
-            )
-            .order_by(ReviewModel.reviewed_at.asc(), ReviewModel.id.asc())
-            .limit(1)
-            .with_for_update(of=ReviewModel, skip_locked=True)
-        )
-        row = (await self._session.execute(stmt)).first()
-        if row is None:
-            return None
+        """Lock one eligible review and set its analysis to PROCESSING.
 
-        review_id, content, analysis_id, current_attempts = row
+        The review is chosen from a snapshot taken before its row lock, so another
+        transaction may have reserved it in between. Its analysis is therefore read again
+        under the lock, by a new statement that sees what was committed (this relies on
+        READ COMMITTED). Every reservation needs that lock, so the second answer is final.
+        """
+        active_config = (
+            (AnalysisModel.provider_name == config.provider_name)
+            & (AnalysisModel.model_name == config.model_name)
+            & (AnalysisModel.prompt_version == config.prompt_version)
+        )
+        can_be_retried = (AnalysisModel.status == AnalysisStatus.PENDING.value) | (
+            (AnalysisModel.status == AnalysisStatus.FAILED.value)
+            & (AnalysisModel.attempt_count < max_attempts)
+        )
+
+        # Each round reserves, finds nothing, or excludes one more review: it always ends.
+        excluded = set(exclude_review_ids)
+        while True:
+            choice = (
+                select(ReviewModel.id, ReviewModel.content)
+                .outerjoin(
+                    AnalysisModel, (AnalysisModel.review_id == ReviewModel.id) & active_config
+                )
+                .where(
+                    ReviewModel.restaurant_id == restaurant_id,
+                    ReviewModel.id.not_in(excluded) if excluded else true(),
+                    AnalysisModel.id.is_(None) | can_be_retried,
+                )
+                .order_by(ReviewModel.reviewed_at.asc(), ReviewModel.id.asc())
+                .limit(1)
+                .with_for_update(of=ReviewModel, skip_locked=True)
+            )
+            chosen = (await self._session.execute(choice)).first()
+            if chosen is None:
+                return None
+            review_id, content = chosen
+
+            current = (
+                await self._session.execute(
+                    select(AnalysisModel.id, AnalysisModel.attempt_count, can_be_retried).where(
+                        AnalysisModel.review_id == review_id, active_config
+                    )
+                )
+            ).first()
+            if current is None:
+                analysis_id, current_attempts = None, 0
+                break
+            analysis_id, current_attempts, still_eligible = current
+            if still_eligible:
+                break
+            excluded.add(review_id)
+
         if analysis_id is None:
             model = AnalysisModel(
                 review_id=review_id,

@@ -108,6 +108,8 @@ class AnalysisRepository(Protocol):
         """Atomically reserve one eligible review for the active configuration.
 
         Eligible: never analyzed, PENDING, or FAILED with attempt_count < max_attempts.
+        Eligibility must hold once the review is locked: a review reserved by another
+        transaction in the meantime is skipped for the next one.
         Row-locks the review (FOR UPDATE SKIP LOCKED), sets the analysis to PROCESSING
         with the new ``attempt_id`` and increments ``attempt_count``. The caller must
         commit before any external call. ``exclude_review_ids`` skips reviews already

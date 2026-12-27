@@ -197,7 +197,7 @@ erDiagram
    -- 1. Avaliações que nunca foram analisadas para a configuração ativa (ra.id IS NULL)
    -- 2. Análises em status PENDING
    -- 3. Análises em status FAILED com attempt_count < :max_attempts
-   SELECT r.id, r.restaurant_id, r.content, ra.id AS analysis_id, COALESCE(ra.attempt_count, 0) AS current_attempts
+   SELECT r.id, r.content
    FROM reviews r
    LEFT JOIN review_analyses ra
        ON r.id = ra.review_id
@@ -210,13 +210,26 @@ erDiagram
          OR ra.status = 'PENDING'
          OR (ra.status = 'FAILED' AND ra.attempt_count < :max_attempts)
      )
-   ORDER BY r.reviewed_at ASC
+     AND r.id NOT IN (:excluded_review_ids) -- omitido quando a lista está vazia
+   ORDER BY r.reviewed_at ASC, r.id ASC
    LIMIT 1
    FOR UPDATE OF r SKIP LOCKED;
+
+   -- Releitura com o lock da avaliação em mãos, na mesma transação:
+   SELECT ra.id, ra.attempt_count,
+          (ra.status = 'PENDING'
+           OR (ra.status = 'FAILED' AND ra.attempt_count < :max_attempts)) AS still_eligible
+   FROM review_analyses ra
+   WHERE ra.review_id = :review_id
+     AND ra.provider_name = :active_provider
+     AND ra.model_name = :active_model
+     AND ra.prompt_version = :active_prompt_version;
    ```
 
+   **Por que reler depois do lock:** a primeira consulta escolhe a avaliação com um snapshot tirado antes de obter o lock. Se outra transação reservar a mesma avaliação e confirmar nesse intervalo, o lock já estará livre e `SKIP LOCKED` não a pulará. Como só a linha de `reviews` é bloqueada, e ela não mudou, o PostgreSQL também não reavalia o filtro sobre `review_analyses`. Em `READ COMMITTED` (padrão do PostgreSQL, que a aplicação não altera), a segunda consulta usa um snapshot novo e enxerga o que foi confirmado. Toda reserva exige o lock da avaliação, então a resposta da releitura não muda até o commit. Em `REPEATABLE READ` essa garantia não valeria.
+
    **Ciclo Transacional de Reserva e Execução com Esgrima de Concorrência (Fencing via attempt_id)**:
-   1. *Abrir Transação 1*: Executa o `SELECT ... FOR UPDATE OF r SKIP LOCKED LIMIT 1`.
+   1. *Abrir Transação 1*: Executa o `SELECT ... FOR UPDATE OF r SKIP LOCKED LIMIT 1` e relê a análise da avaliação escolhida. Se ela deixou de ser elegível, a avaliação é excluída da busca e a próxima é tentada, na mesma transação. O laço sempre termina: cada volta reserva, não encontra nada ou exclui mais uma avaliação.
    2. *Reservar com Novo attempt_id*: A aplicação gera um novo identificador único de tentativa (`attempt_id = uuid4()`). Insere ou atualiza o registro em `review_analyses` com `status = 'PROCESSING'`, `attempt_id = :attempt_id`, `started_at = NOW()` e `attempt_count = attempt_count + 1`.
    3. *Commit da Transação 1*: Finaliza a transação imediatamente, liberando todos os locks de banco de dados antes da chamada de rede.
    4. *Execução Externa*: Aciona a API externa do Google Gemini via rede (fora de transação e sem reter conexões do pool). Ainda fora de transação, confere se cada `evidence` existe no texto da avaliação; se alguma não existir, a tentativa segue como falha.
@@ -326,6 +339,7 @@ sequenceDiagram
         Note over AppService,DB: Transação 1: Reserva atômica individual com novo attempt_id (UUID)
         AppService->>DB: BEGIN TX 1
         AppService->>DB: SELECT r.id, r.content FROM reviews r LEFT JOIN review_analyses ra ... LIMIT 1 FOR UPDATE OF r SKIP LOCKED
+        AppService->>DB: SELECT ra.id, ra.attempt_count ... (relê com o lock; se não for mais elegível, tenta a próxima)
         AppService->>DB: INSERT/UPDATE review_analyses SET status='PROCESSING', attempt_id=:attempt_id, attempt_count++, started_at=NOW()
         AppService->>DB: COMMIT TX 1 (Libera locks de banco antes da chamada de rede)
 
