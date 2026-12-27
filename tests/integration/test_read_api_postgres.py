@@ -11,7 +11,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
-from sqlalchemy import delete, event
+from sqlalchemy import delete, event, func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from mesaiq.application.dtos.analysis import AnalysisConfig, AnalysisResult, AspectResult
@@ -20,6 +20,7 @@ from mesaiq.domain.entities.restaurant import Restaurant
 from mesaiq.domain.entities.review import Review
 from mesaiq.domain.enums import AspectCategory, Sentiment
 from mesaiq.infrastructure.database.models import Restaurant as RestaurantModel
+from mesaiq.infrastructure.database.models import Review as ReviewModel
 from mesaiq.infrastructure.database.unit_of_work import SqlAlchemyUnitOfWork
 from mesaiq.main import create_app
 from tests.database_guard import validate_test_database_url
@@ -304,3 +305,74 @@ async def test_number_of_queries_does_not_grow_with_the_page(
         assert all(len(item["analysis"]["aspects"]) == 2 for item in body["items"])
         counts.append(len([s for s in statements if s.lstrip().upper().startswith("SELECT")]))
     assert counts[0] == counts[1] <= 5
+
+
+CSV_HEADER = "source_system,external_id,rating,content,reviewed_at\n"
+
+
+@pytest.mark.parametrize(
+    ("bad_row", "field"),
+    [
+        ("goo\x00gle,bad,5,Texto,2026-01-01", "source_system"),
+        ("google,b\x00ad,5,Texto,2026-01-01", "external_id"),
+        ("google,bad,5,Tex\x00to,2026-01-01", "content"),
+        ("google,bad,5,Texto,2026-01-01\x0010:00", "reviewed_at"),
+        ("google,bad,5,Texto,0001-01-01", "reviewed_at"),
+        ("google,bad,5,Texto,0001-01-01T14:00:00+14:00", "reviewed_at"),
+        ("google,bad,5,Texto,9999-12-31T23:59:59.999999", "reviewed_at"),
+        ("google,bad,5,Texto,0001-01-01T00:00:00+14:00", "reviewed_at"),
+        ("google,bad,5,Texto,0001-01-01T00:00:00+00:01", "reviewed_at"),
+        ("google,bad,5,Texto,9999-12-31T23:59:59-12:00", "reviewed_at"),
+        ("google,bad,5,Texto,9999-12-31T23:59:59-00:01", "reviewed_at"),
+    ],
+)
+async def test_row_that_cannot_be_stored_is_rejected_alone(
+    client: TestClient, db: Database, bad_row: str, field: str
+) -> None:
+    restaurant_id = await db.restaurant()
+    csv = (
+        f"{CSV_HEADER}google,first,5,Boa,2026-01-01\n{bad_row}\ngoogle,last,4,Boa,2026-01-02\n"
+    ).encode()
+
+    response = client.post(
+        f"{BASE}/{restaurant_id}/reviews/imports", files={"file": ("r.csv", csv, "text/csv")}
+    )
+    assert response.status_code == 201
+    body = response.json()
+    assert (body["status"], body["rows_total"]) == ("COMPLETED", 3)
+    assert (body["rows_imported"], body["rows_rejected"]) == (2, 1)
+    assert [(e["line"], e["field"]) for e in body["errors"]] == [(3, field)]
+
+    items = client.get(f"{BASE}/{restaurant_id}/reviews").json()["items"]
+    assert [item["external_id"] for item in items] == ["last", "first"]
+
+
+async def test_dates_just_inside_the_limits_are_stored_as_finite(
+    client: TestClient, db: Database
+) -> None:
+    restaurant_id = await db.restaurant()
+    dates = {
+        "min-utc": ("0001-01-01T00:00:00.000001+00:00", "0001-01-01T00:00:00.000001+00:00"),
+        "min-east": ("0001-01-01T14:00:01+14:00", "0001-01-01T00:00:01+00:00"),
+        "min-west": ("0001-01-01T00:00:00-12:00", "0001-01-01T12:00:00+00:00"),
+        "max-utc": ("9999-12-31T23:59:59.999998+00:00", "9999-12-31T23:59:59.999998+00:00"),
+        "max-west": ("9999-12-31T11:59:59-12:00", "9999-12-31T23:59:59+00:00"),
+        "max-east": ("9999-12-31T23:59:59+14:00", "9999-12-31T09:59:59+00:00"),
+    }
+    rows = "".join(f"google,{key},5,Texto,{sent}\n" for key, (sent, _) in dates.items())
+    body = client.post(
+        f"{BASE}/{restaurant_id}/reviews/imports",
+        files={"file": ("r.csv", (CSV_HEADER + rows).encode(), "text/csv")},
+    ).json()
+    assert (body["rows_imported"], body["errors"]) == (len(dates), [])
+
+    items = client.get(f"{BASE}/{restaurant_id}/reviews").json()["items"]
+    stored = {i["external_id"]: datetime.fromisoformat(i["reviewed_at"]) for i in items}
+    assert stored == {key: datetime.fromisoformat(utc) for key, (_, utc) in dates.items()}
+
+    # The driver reads "infinity" back as a normal date, so ask the database itself.
+    async with db.factory() as session:
+        stmt = select(func.bool_and(func.isfinite(ReviewModel.reviewed_at))).where(
+            ReviewModel.restaurant_id == restaurant_id
+        )
+        assert (await session.execute(stmt)).scalar_one() is True
