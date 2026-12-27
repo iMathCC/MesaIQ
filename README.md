@@ -63,14 +63,28 @@ uv run uvicorn mesaiq.main:create_app --factory --reload
 - Documentação interativa: <http://127.0.0.1:8000/docs>
 - Verificação da API e do banco: <http://127.0.0.1:8000/api/v1/health/ready>
 
-### Importar avaliações
-
-Ainda não há endpoint para cadastrar restaurantes, então crie um direto no banco:
+### Cadastrar um restaurante
 
 ```bash
-docker compose exec postgres psql -U mesaiq -d mesaiq -c \
-  "INSERT INTO restaurants (id, name) VALUES ('11111111-1111-4111-8111-111111111111', 'Restaurante Exemplo')"
+curl -X POST http://127.0.0.1:8000/api/v1/restaurants \
+  -H "Content-Type: application/json" -d '{"name": "Restaurante Exemplo"}'
 ```
+
+```json
+{
+  "id": "5151589d-5700-43d3-b79e-624947dc0235",
+  "name": "Restaurante Exemplo",
+  "created_at": "2026-12-27T14:18:48.514603Z"
+}
+```
+
+Guarde o `id` da sua resposta, que os próximos comandos usam:
+
+```bash
+RESTAURANT_ID=5151589d-5700-43d3-b79e-624947dc0235
+```
+
+### Importar avaliações
 
 Salve este conteúdo como `reviews.csv`. A terceira linha de dados é repetida e a quarta tem nota inválida, de propósito:
 
@@ -84,12 +98,12 @@ google,review-003,nove,"Nota inválida de propósito.",2026-10-14T12:00:00
 
 ```bash
 curl -X POST -F "file=@reviews.csv" \
-  http://127.0.0.1:8000/api/v1/restaurants/11111111-1111-4111-8111-111111111111/reviews/imports
+  http://127.0.0.1:8000/api/v1/restaurants/$RESTAURANT_ID/reviews/imports
 ```
 
 ```json
 {
-  "import_job_id": "1fae70e6-49d8-4f38-9d86-6f378aec6188",
+  "import_job_id": "81d9dd6c-8caf-4389-8fb3-406622d2d9b6",
   "status": "COMPLETED",
   "rows_total": 4,
   "rows_imported": 2,
@@ -102,16 +116,66 @@ curl -X POST -F "file=@reviews.csv" \
 }
 ```
 
+O registro da importação pode ser consultado depois, sem a lista de erros por linha:
+
+```bash
+curl http://127.0.0.1:8000/api/v1/restaurants/$RESTAURANT_ID/reviews/imports/81d9dd6c-8caf-4389-8fb3-406622d2d9b6
+```
+
 ### Analisar com o Gemini
 
 Defina `MESAIQ_GEMINI_API_KEY` e `MESAIQ_ANALYSIS_MODEL_NAME` no `.env` e reinicie a API. O texto das avaliações é enviado ao Google; sem a chave, a rota responde `503`.
 
 ```bash
 curl -X POST \
-  "http://127.0.0.1:8000/api/v1/restaurants/11111111-1111-4111-8111-111111111111/analyses/process?limit=2"
+  "http://127.0.0.1:8000/api/v1/restaurants/$RESTAURANT_ID/analyses/process?limit=2"
 ```
 
-A resposta traz só os totais do processamento. As análises ficam nas tabelas `review_analyses` e `review_aspects`.
+A resposta traz só os totais do processamento. As análises aparecem na listagem de avaliações.
+
+### Listar avaliações e análises
+
+```bash
+curl "http://127.0.0.1:8000/api/v1/restaurants/$RESTAURANT_ID/reviews?limit=1&offset=1"
+```
+
+A lista vem da avaliação mais recente para a mais antiga, com até 100 por página (20 por padrão). Este é um resultado real, de um restaurante com 5 avaliações fictícias já analisadas:
+
+```json
+{
+  "items": [
+    {
+      "id": "551e05b7-351b-4698-b5ec-15b59914531d",
+      "source_system": "ifood",
+      "external_id": "review-005",
+      "rating": 1,
+      "content": "Parabéns pela pontualidade: só duas horas de atraso! O hambúrguer gelado foi um toque especial, e a caixa amassada deu todo o charme.",
+      "reviewed_at": "2026-10-16T21:30:00Z",
+      "imported_at": "2026-12-27T14:06:38.781473Z",
+      "analysis": {
+        "status": "COMPLETED",
+        "provider_name": "gemini",
+        "model_name": "gemini-3.5-flash-lite",
+        "prompt_version": "v1",
+        "overall_sentiment": "negative",
+        "summary": "O cliente ironizou a pontualidade devido a um atraso de duas horas. Além disso, reclamou que o hambúrguer chegou gelado e a embalagem amassada.",
+        "aspects": [
+          { "category": "delivery", "sentiment": "negative", "evidence": "Parabéns pela pontualidade: só duas horas de atraso!" },
+          { "category": "food_quality", "sentiment": "negative", "evidence": "O hambúrguer gelado foi um toque especial" },
+          { "category": "packaging", "sentiment": "negative", "evidence": "a caixa amassada deu todo o charme" }
+        ],
+        "error_summary": null,
+        "finished_at": "2026-12-27T14:09:19.679256Z"
+      }
+    }
+  ],
+  "total": 5,
+  "limit": 1,
+  "offset": 1
+}
+```
+
+`analysis` é a análise da configuração ativa (provedor, modelo e versão do prompt), ou `null` se ela ainda não existir.
 
 ## Testes
 
@@ -137,8 +201,7 @@ O CI roda tudo isso, inclusive a integração com o PostgreSQL. Nenhum teste cha
 ## Limitações
 
 - Não há autenticação. Não exponha a API na internet.
-- Não há rotas para cadastrar restaurantes nem para consultar avaliações, importações ou análises.
-- Com a chave configurada e um restaurante inexistente, a rota de análise responde `200` com totais zerados, em vez de `404`.
+- Não há rotas para listar, editar ou apagar restaurantes.
 - O modelo é instruído a citar trechos literais como evidência, mas o servidor ainda não confere se o trecho existe na avaliação.
 - A análise roda dentro da requisição, uma avaliação por vez; não há processamento em segundo plano.
 

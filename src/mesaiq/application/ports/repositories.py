@@ -5,6 +5,7 @@ from typing import Protocol
 from uuid import UUID
 
 from mesaiq.application.dtos.analysis import AnalysisConfig, AnalysisResult, ReservedAnalysis
+from mesaiq.application.dtos.reviews import ReviewWithAnalysis
 from mesaiq.domain.entities.import_job import ImportJob
 from mesaiq.domain.entities.restaurant import Restaurant
 from mesaiq.domain.entities.review import Review
@@ -13,6 +14,10 @@ from mesaiq.domain.entities.review_analysis import ReviewAnalysis
 
 class RestaurantRepository(Protocol):
     """Port for Restaurant persistence operations."""
+
+    async def create(self, restaurant: Restaurant) -> Restaurant:
+        """Persist a new restaurant."""
+        ...
 
     async def get_by_id(self, restaurant_id: UUID) -> Restaurant | None:
         """Fetch a restaurant by its UUID, or None if not found."""
@@ -30,6 +35,25 @@ class ReviewRepository(Protocol):
 
         Returns:
             tuple[int, int]: (inserted_count, skipped_count)
+        """
+        ...
+
+    async def count_by_restaurant(self, restaurant_id: UUID) -> int:
+        """Count the reviews of a restaurant."""
+        ...
+
+    async def list_with_analysis(
+        self,
+        *,
+        restaurant_id: UUID,
+        config: AnalysisConfig,
+        limit: int,
+        offset: int,
+    ) -> list[ReviewWithAnalysis]:
+        """List one page of reviews, newest first, ties broken by id.
+
+        Each review carries only its analysis for ``config``, or None. The number of
+        queries must not depend on the page size.
         """
         ...
 

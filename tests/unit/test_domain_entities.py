@@ -13,6 +13,7 @@ from mesaiq.domain.exceptions import (
     EmptyFieldError,
     FieldTooLongError,
     InconsistentCountersError,
+    InvalidCharacterError,
     InvalidImportJobStateError,
     InvalidRatingError,
 )
@@ -36,6 +37,16 @@ class TestRestaurantEntity:
 
         with pytest.raises(EmptyFieldError, match="cannot be empty"):
             Restaurant(name="   ")
+
+    def test_restaurant_name_length_limit(self) -> None:
+        assert len(Restaurant(name="é" * 255).name) == 255
+        with pytest.raises(FieldTooLongError, match="at most 255"):
+            Restaurant(name="a" * 256)
+
+    @pytest.mark.parametrize("char", ["\x00", "\ud800"])
+    def test_restaurant_name_rejects_characters_that_cannot_be_stored(self, char: str) -> None:
+        with pytest.raises(InvalidCharacterError):
+            Restaurant(name=f"Cantina{char}")
 
 
 class TestReviewEntity:

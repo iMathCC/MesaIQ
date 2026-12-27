@@ -1,5 +1,6 @@
 """SQLAlchemy implementation of AnalysisRepository (reservation + attempt fencing)."""
 
+from collections.abc import Sequence
 from datetime import datetime
 from uuid import UUID
 
@@ -15,6 +16,35 @@ from mesaiq.infrastructure.database.models import ReviewAnalysis as AnalysisMode
 from mesaiq.infrastructure.database.models import ReviewAspect as AspectModel
 
 _PROCESSING = AnalysisStatus.PROCESSING.value
+
+
+def to_analysis_entity(model: AnalysisModel, aspects: Sequence[AspectModel]) -> AnalysisEntity:
+    """Map an analysis row and its aspect rows to the domain entity."""
+    return AnalysisEntity(
+        id=model.id,
+        review_id=model.review_id,
+        provider_name=model.provider_name,
+        model_name=model.model_name,
+        prompt_version=model.prompt_version,
+        status=AnalysisStatus(model.status),
+        overall_sentiment=Sentiment(model.overall_sentiment) if model.overall_sentiment else None,
+        summary=model.summary,
+        aspects=[
+            AspectEntity(
+                id=a.id,
+                category=AspectCategory(a.category),
+                sentiment=Sentiment(a.sentiment),
+                evidence=a.evidence,
+            )
+            for a in aspects
+        ],
+        attempt_count=model.attempt_count,
+        attempt_id=model.attempt_id,
+        error_summary=model.error_summary,
+        started_at=model.started_at,
+        finished_at=model.finished_at,
+        created_at=model.created_at,
+    )
 
 
 class SqlAlchemyAnalysisRepository:
@@ -222,30 +252,4 @@ class SqlAlchemyAnalysisRepository:
             .scalars()
             .all()
         )
-        return AnalysisEntity(
-            id=model.id,
-            review_id=model.review_id,
-            provider_name=model.provider_name,
-            model_name=model.model_name,
-            prompt_version=model.prompt_version,
-            status=AnalysisStatus(model.status),
-            overall_sentiment=Sentiment(model.overall_sentiment)
-            if model.overall_sentiment
-            else None,
-            summary=model.summary,
-            aspects=[
-                AspectEntity(
-                    id=a.id,
-                    category=AspectCategory(a.category),
-                    sentiment=Sentiment(a.sentiment),
-                    evidence=a.evidence,
-                )
-                for a in aspect_rows
-            ],
-            attempt_count=model.attempt_count,
-            attempt_id=model.attempt_id,
-            error_summary=model.error_summary,
-            started_at=model.started_at,
-            finished_at=model.finished_at,
-            created_at=model.created_at,
-        )
+        return to_analysis_entity(model, aspect_rows)

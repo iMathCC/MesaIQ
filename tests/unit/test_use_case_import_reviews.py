@@ -6,6 +6,8 @@ from uuid import UUID, uuid4
 
 import pytest
 
+from mesaiq.application.dtos.analysis import AnalysisConfig
+from mesaiq.application.dtos.reviews import ReviewWithAnalysis
 from mesaiq.application.ports.unit_of_work import UnitOfWork
 from mesaiq.application.use_cases.import_reviews import (
     ImportReviewsUseCase,
@@ -23,6 +25,10 @@ from tests.fakes import FakeAnalysisRepository
 class FakeRestaurantRepository:
     def __init__(self, restaurants: dict[UUID, Restaurant]) -> None:
         self._restaurants = restaurants
+
+    async def create(self, restaurant: Restaurant) -> Restaurant:
+        self._restaurants[restaurant.id] = restaurant
+        return restaurant
 
     async def get_by_id(self, restaurant_id: UUID) -> Restaurant | None:
         return self._restaurants.get(restaurant_id)
@@ -48,6 +54,21 @@ class FakeReviewRepository:
                 self.saved_reviews.append(rev)
                 inserted += 1
         return inserted, skipped
+
+    async def count_by_restaurant(self, restaurant_id: UUID) -> int:
+        return sum(r.restaurant_id == restaurant_id for r in self.saved_reviews)
+
+    async def list_with_analysis(
+        self,
+        *,
+        restaurant_id: UUID,
+        config: AnalysisConfig,
+        limit: int,
+        offset: int,
+    ) -> list[ReviewWithAnalysis]:
+        found = [r for r in self.saved_reviews if r.restaurant_id == restaurant_id]
+        found.sort(key=lambda r: (r.reviewed_at, r.id), reverse=True)
+        return [ReviewWithAnalysis(r, None) for r in found[offset : offset + limit]]
 
 
 class FakeImportJobRepository:
@@ -392,5 +413,5 @@ class TestImportReviewsUseCase:
         assert len(self.jobs_repo.jobs) == 1
         persisted_job = next(iter(self.jobs_repo.jobs.values()))
         assert persisted_job.status == ImportJobStatus.FAILED
-        assert "Simulated DB connection drop on commit!" in (persisted_job.error_summary or "")
+        assert persisted_job.error_summary == "Database error during persistence: RuntimeError"
         assert persisted_job.rows_total == 0
