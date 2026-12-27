@@ -9,11 +9,17 @@ from collections.abc import AsyncIterator, Callable
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request, status
+from pydantic import SecretStr
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from mesaiq.application.dtos.analysis import AnalysisConfig
+from mesaiq.application.ports.answer_provider import AnswerProvider
 from mesaiq.application.ports.embedding_provider import EmbeddingProvider
 from mesaiq.application.ports.unit_of_work import UnitOfWork
+from mesaiq.application.use_cases.answer_question import (
+    ANSWER_TIMEOUT_SECONDS,
+    AnswerQuestionUseCase,
+)
 from mesaiq.application.use_cases.create_restaurant import CreateRestaurantUseCase
 from mesaiq.application.use_cases.generate_embeddings import GenerateEmbeddingsUseCase
 from mesaiq.application.use_cases.get_import_job import GetImportJobUseCase
@@ -23,7 +29,11 @@ from mesaiq.application.use_cases.list_reviews import ListReviewsUseCase
 from mesaiq.application.use_cases.process_pending_reviews import ProcessPendingReviewsUseCase
 from mesaiq.application.use_cases.search_reviews import SearchReviewsUseCase
 from mesaiq.config import Settings
-from mesaiq.infrastructure.ai.gemini_adapter import PROVIDER_NAME, GeminiLLMAdapter
+from mesaiq.infrastructure.ai.gemini_adapter import (
+    PROVIDER_NAME,
+    GeminiAnswerAdapter,
+    GeminiLLMAdapter,
+)
 from mesaiq.infrastructure.database.unit_of_work import SqlAlchemyUnitOfWork
 from mesaiq.infrastructure.parsers.csv_review_parser import CsvReviewParserImpl
 
@@ -98,19 +108,24 @@ def get_list_reviews_use_case(
     return ListReviewsUseCase(uow_factory, config)
 
 
+def _gemini_api_key(settings: Settings) -> SecretStr:
+    """Return the configured key; 503 when the provider is not configured."""
+    if settings.analysis_provider_name != PROVIDER_NAME or settings.gemini_api_key is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="LLM provider is not configured.",
+        )
+    return settings.gemini_api_key
+
+
 def get_process_pending_reviews_use_case(
     settings: Annotated[Settings, Depends(get_settings_dep)],
     config: Annotated[AnalysisConfig, Depends(get_analysis_config)],
     uow_factory: Annotated[Callable[[], UnitOfWork], Depends(get_uow_factory)],
 ) -> ProcessPendingReviewsUseCase:
     """Assemble the LLM analysis use case; 503 when the provider is not configured."""
-    if settings.analysis_provider_name != PROVIDER_NAME or settings.gemini_api_key is None:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="LLM provider is not configured.",
-        )
     llm = GeminiLLMAdapter(
-        api_key=settings.gemini_api_key,
+        api_key=_gemini_api_key(settings),
         model_name=settings.analysis_model_name,
         request_timeout_seconds=settings.llm_request_timeout_seconds,
     )
@@ -143,3 +158,24 @@ def get_search_reviews_use_case(
 ) -> SearchReviewsUseCase:
     """Assemble the semantic search use case."""
     return SearchReviewsUseCase(uow_factory, provider)
+
+
+def get_answer_provider(
+    settings: Annotated[Settings, Depends(get_settings_dep)],
+) -> AnswerProvider:
+    """Provide the model that answers questions; 503 when it is not configured."""
+    return GeminiAnswerAdapter(
+        api_key=_gemini_api_key(settings),
+        model_name=settings.analysis_model_name,
+        request_timeout_seconds=ANSWER_TIMEOUT_SECONDS,
+    )
+
+
+def get_answer_question_use_case(
+    uow_factory: Annotated[Callable[[], UnitOfWork], Depends(get_uow_factory)],
+    provider: Annotated[AnswerProvider, Depends(get_answer_provider)],
+    embeddings: Annotated[EmbeddingProvider, Depends(get_embedding_provider)],
+    config: Annotated[AnalysisConfig, Depends(get_analysis_config)],
+) -> AnswerQuestionUseCase:
+    """Assemble the use case that answers questions with sources."""
+    return AnswerQuestionUseCase(uow_factory, provider, embeddings, config)

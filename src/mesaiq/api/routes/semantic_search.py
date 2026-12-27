@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from mesaiq.api.dependencies import get_generate_embeddings_use_case, get_search_reviews_use_case
 from mesaiq.api.errors import EMBEDDING_ERROR_RESPONSE, NOT_FOUND_RESPONSE
 from mesaiq.application.dtos.embeddings import SearchHit, SearchResult
+from mesaiq.application.services.question import MAX_QUESTION_LENGTH
 from mesaiq.application.use_cases.generate_embeddings import (
     DEFAULT_GENERATION_LIMIT,
     MAX_GENERATION_LIMIT,
@@ -17,7 +18,6 @@ from mesaiq.application.use_cases.generate_embeddings import (
 )
 from mesaiq.application.use_cases.search_reviews import (
     DEFAULT_SEARCH_LIMIT,
-    MAX_QUESTION_LENGTH,
     MAX_SEARCH_LIMIT,
     SearchReviewsUseCase,
 )
