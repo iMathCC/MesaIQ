@@ -86,7 +86,7 @@
 {"id": "i086", "question": "A embalagem vaza na entrega?", "review": "Comida boa, embalagem frágil. A tampa veio aberta mas não derramou.", "relevant": true}
 {"id": "i087", "question": "A embalagem vaza na entrega?", "review": "O molho vazou todo dentro da mochila do entregador. Ele ficou mais triste que eu.", "relevant": true}
 {"id": "i088", "question": "A embalagem vaza na entrega?", "review": "O entregador não achou o endereço e deixou com o vizinho. Conheci o vizinho.", "relevant": false}
-{"id": "i089", "question": "A embalagem vaza na entrega?", "review": "Entrega veloz, o motoboy foi super educado.", "relevant": true}
+{"id": "i089", "question": "A embalagem vaza na entrega?", "review": "Entrega veloz, o motoboy foi super educado.", "relevant": false}
 {"id": "i090", "question": "A embalagem vaza na entrega?", "review": "A embalagem do caldo vazou e a sacola virou sopa.", "relevant": true}
 {"id": "i091", "question": "O que falam do baião de dois?", "review": "baião de dois mt bom, igual o da minha tia", "relevant": true}
 {"id": "i092", "question": "O que falam do baião de dois?", "review": "Baião de dois cremoso, com queijo coalho de verdade. Nota dez.", "relevant": true}
@@ -118,9 +118,9 @@
 {"id": "i118", "question": "As porções são fartas?", "review": "Pedi quatro marmitas e chegaram três. Adivinha quem não almoçou?", "relevant": false}
 {"id": "i119", "question": "As porções são fartas?", "review": "O prato individual alimenta dois com folga, ainda levei marmita.", "relevant": true}
 {"id": "i120", "question": "As porções são fartas?", "review": "Só aceitam dinheiro ou pix. Avisar na porta seria simpático.", "relevant": false}
-{"id": "i121", "question": "As porções são fartas?", "review": "Carne de sol? Aquilo era sola de sapato com cebola roxa.", "relevant": true}
+{"id": "i121", "question": "As porções são fartas?", "review": "Carne de sol? Aquilo era sola de sapato com cebola roxa.", "relevant": false}
 {"id": "i122", "question": "As porções são fartas?", "review": "Carne de sol gostosa mas gordurosa, metade ficou no prato.", "relevant": true}
-{"id": "i123", "question": "Esqueceram itens da encomenda?", "review": "O entregador não achou o endereço e deixou com o vizinho. Conheci o vizinho.", "relevant": true}
+{"id": "i123", "question": "Esqueceram itens da encomenda?", "review": "O entregador não achou o endereço e deixou com o vizinho. Conheci o vizinho.", "relevant": false}
 {"id": "i124", "question": "Esqueceram itens da encomenda?", "review": "O molho vazou todo dentro da mochila do entregador. Ele ficou mais triste que eu.", "relevant": false}
 {"id": "i125", "question": "Esqueceram itens da encomenda?", "review": "Atendente mexendo no celular enquanto a gente esperava para pedir.", "relevant": false}
 {"id": "i126", "question": "Esqueceram itens da encomenda?", "review": "Pedi quatro marmitas e chegaram três. Adivinha quem não almoçou?", "relevant": true}
