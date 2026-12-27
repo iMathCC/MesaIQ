@@ -9,6 +9,7 @@ from uuid import UUID, uuid4
 
 import httpx
 import pytest
+from evals.search.pool import text_search
 from pydantic import SecretStr
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
@@ -242,6 +243,22 @@ async def test_restaurant_without_vectors(env: Env) -> None:
     provider = FakeEmbeddingProvider()
     assert await env.search(await env.restaurant(), provider) == ([], 0)
     assert await env.search(await env.restaurant("a", "b"), provider) == ([], 2)
+
+
+async def test_text_search_of_the_evaluation(env: Env) -> None:
+    """Terms combined with OR, by Portuguese stem, most relevant first, one restaurant."""
+    mine = await env.restaurant("Pizzas frias", "ambiente bonito", "a pizza estava boa")
+    await env.restaurant("pizza fria pizza fria")
+
+    async def found(question: str, limit: int = 5) -> list[str]:
+        async with env.factory() as session:
+            return [item for item, _ in await text_search(session, mine, question, limit)]
+
+    assert await found("A pizza chega fria?") == ["r0", "r2"]
+    assert await found("A pizza chega fria?", limit=1) == ["r0"]
+    assert await found("estacionamento") == []
+    assert await found("de o a") == []
+    assert await found("pizza' | ! & (") == ["r0", "r2"]
 
 
 async def test_deleting_a_review_deletes_its_vector(env: Env) -> None:
