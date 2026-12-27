@@ -13,10 +13,12 @@ from mesaiq.api.routes.restaurants import router as restaurants_router
 from mesaiq.api.routes.review_analyses import router as review_analyses_router
 from mesaiq.api.routes.review_imports import router as review_imports_router
 from mesaiq.api.routes.reviews import router as reviews_router
+from mesaiq.api.routes.semantic_search import router as semantic_search_router
 from mesaiq.application.use_cases.recover_stale_import_jobs import (
     RecoverStaleImportJobsUseCase,
 )
 from mesaiq.config import Settings, get_settings
+from mesaiq.infrastructure.ai.local_embedding_adapter import LocalEmbeddingAdapter
 from mesaiq.infrastructure.database.session import create_engine, create_session_factory
 from mesaiq.infrastructure.database.unit_of_work import SqlAlchemyUnitOfWork
 
@@ -66,10 +68,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.settings = app_settings
         app.state.db_engine = engine
         app.state.session_factory = create_session_factory(engine)
+        # Creating the adapter is cheap: the model is only loaded on the first use.
+        app.state.embedding_provider = embedding_provider = LocalEmbeddingAdapter()
         await _recover_stale_imports(app_settings, app.state.session_factory)
         try:
             yield
         finally:
+            embedding_provider.close()
             await engine.dispose()
 
     app = FastAPI(
@@ -83,6 +88,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(reviews_router, prefix="/api/v1")
     app.include_router(review_imports_router, prefix="/api/v1")
     app.include_router(review_analyses_router, prefix="/api/v1")
+    app.include_router(semantic_search_router, prefix="/api/v1")
     register_error_handlers(app)
     return app
 

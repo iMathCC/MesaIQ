@@ -2,6 +2,20 @@
 
 Este arquivo define os princípios, regras de conduta técnica, convenções de desenvolvimento e padrões arquiteturais que **o desenvolvedor e qualquer agente de IA** devem seguir rigorosamente ao trabalhar no repositório **MesaIQ**.
 
+## Situação do código
+
+As regras abaixo valem para todo o projeto, inclusive para o que ainda não foi escrito. Não suponha que algo existe só porque há uma regra sobre ele.
+
+| Parte | Situação |
+|---|---|
+| Importação de CSV, análise com o Gemini, API REST e avaliação da análise | Existe |
+| Embeddings locais e busca semântica | Existe |
+| Respostas com fontes, uma pergunta por vez, com ferramentas e `CitationVerifierService` | Planejado (PR 3) |
+| Servidor MCP só de leitura | Planejado (PR 4) |
+| Chatbot com histórico, painel de métricas e interface Gradio (`src/mesaiq/presentation/`) | Fora da v1 |
+
+O estado atual fica em `docs/ROADMAP.md`. Atualize esta tabela quando ele mudar.
+
 ---
 
 ## 1. Princípios Gerais e Filosofia
@@ -40,13 +54,13 @@ Este arquivo define os princípios, regras de conduta técnica, convenções de 
 
 ### 2.3 Infrastructure (`src/mesaiq/infrastructure/`)
 - Implementa os contratos definidos na camada de aplicação (adapters).
-- Contém repositórios SQLAlchemy 2, migrations Alembic, integração com PostgreSQL/pgvector, clientes da API Google Gemini (`google-genai`), modelos de embeddings locais (`sentence-transformers` / `transformers`) e leitores de arquivos CSV.
-- Chamadas para modelos de inferência local (embeddings) devem ser despachadas via thread pool para não bloquear o loop de eventos assíncrono.
+- Contém repositórios SQLAlchemy 2, migrations Alembic, integração com PostgreSQL/pgvector, clientes da API Google Gemini (`google-genai`), modelo de embeddings local (`fastembed`) e leitores de arquivos CSV.
+- Chamadas para modelos de inferência local (embeddings) devem ser despachadas para uma thread separada para não bloquear o loop de eventos assíncrono.
 - Todo acesso externo (I/O, rede, disco, banco) reside nesta camada.
 
 ### 2.4 Presentation (`src/mesaiq/api/` para REST e `src/mesaiq/presentation/` para a UI Gradio)
-- Responsável pelos pontos de entrada da aplicação: FastAPI routers (APIs REST) e Gradio Blocks (UI conversacional, upload e visualizações analíticas).
-- A interface Gradio é montada no FastAPI sob a rota `/app` via `gr.mount_gradio_app`.
+- Responsável pelos pontos de entrada da aplicação: FastAPI routers (APIs REST). A UI em Gradio Blocks está fora da v1.
+- Se a interface Gradio for criada, ela será montada no FastAPI sob a rota `/app` via `gr.mount_gradio_app`.
 - **Proibição**: Nenhuma regra de negócio deve ser implementada em rotas de API ou eventos de botões do Gradio. A camada de apresentação deve apenas delegar chamadas para os casos de uso da camada `application`.
 
 ---
@@ -56,23 +70,24 @@ Este arquivo define os princípios, regras de conduta técnica, convenções de 
 1. **Abstração de Provedores**:
    - A camada de aplicação deve interagir com serviços de IA via interfaces abstratas (`LLMProvider`, `EmbeddingProvider`).
    - O uso do Google Gen AI SDK (`google-genai` / Gemini) deve ficar contido em `src/mesaiq/infrastructure/ai/gemini_adapter.py`.
+   - O uso de `fastembed` e `huggingface_hub` deve ficar contido em `src/mesaiq/infrastructure/ai/local_embedding_adapter.py`.
 2. **Structured Outputs e Versionamento**:
    - Sempre utilize esquemas estritos (Pydantic models) para instruir o modelo a gerar respostas estruturadas (análise de sentimentos, aspectos, resumos).
    - Registre o status da análise (`PENDING`, `PROCESSING`, `COMPLETED`, `FAILED`), o identificador único da tentativa atual (`attempt_id` UUID para esgrima/fencing de concorrência) e os metadados de auditoria (`provider_name`, `model_name`, `prompt_version`, `attempt_count`, `error_summary`).
    - A persistência de resultados (`COMPLETED` ou `FAILED`) deve obrigatoriamente validar `attempt_id` e `status = 'PROCESSING'` via UPDATE condicional para rejeitar atualizações de tentativas obsoletas que perderam a reserva por timeout.
    - Permita múltiplas análises por avaliação com base na chave única `(review_id, provider_name, model_name, prompt_version)`. A análise vigente é determinada pela configuração ativa do sistema e não por ordenação temporal de modelos arbitrários.
 3. **Embeddings Locais e Governança**:
-   - O modelo de embeddings ativo no MVP é `intfloat/multilingual-e5-small` (384 dimensões).
+   - O modelo de embeddings ativo no MVP é `intfloat/multilingual-e5-small` (384 dimensões), executado com `fastembed` em uma revisão fixa (ADR-0005).
    - O modelo e sua revisão (`model_revision`) devem ser registrados na entidade `ReviewEmbedding`. Vetores de modelos ou revisões incompatíveis jamais devem ser comparados; trocas de modelo exigem reconstrução integral de embeddings.
    - Garanta a convenção de prefixos:
      - Documentos/avaliações no banco: `passage: <texto da avaliação>`
      - Consultas do usuário para busca: `query: <texto da consulta>`
-   - O cálculo de embeddings é local e executado em thread pool para não bloquear o event loop.
-4. **Tool Calling Seguro e Citações Factuais**:
-   - O assistente conversacional utiliza chamadas de ferramentas (*tool calling*).
+   - O cálculo de embeddings é local e executado em uma thread separada para não bloquear o event loop.
+4. **Tool Calling Seguro e Citações Factuais** (planejado para o PR 3; as regras já valem):
+   - O assistente utiliza chamadas de ferramentas (*tool calling*).
    - As ferramentas permitidas são restritas: `get_review_metrics`, `get_top_issues`, `search_reviews`, `get_review_details`.
    - Cada ferramenta é uma função estritamente tipada com parâmetros validados.
-   - O `restaurant_id` é injetado pelo contexto da sessão e não confiado ao modelo.
+   - O `restaurant_id` é injetado pela aplicação e não confiado ao modelo.
    - O assistente utiliza o identificador canônico interno `review_id` para referenciar evidências estruturadas nas ferramentas.
    - A aplicação verifica no servidor (`CitationVerifierService`) se o `review_id` citado consta nos dados recuperados pela ferramenta antes de exibir a resposta, apresentando ao usuário o `external_id` e o `source_system` com o texto original do banco.
 

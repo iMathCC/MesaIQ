@@ -12,13 +12,16 @@ from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from mesaiq.application.dtos.analysis import AnalysisConfig
+from mesaiq.application.ports.embedding_provider import EmbeddingProvider
 from mesaiq.application.ports.unit_of_work import UnitOfWork
 from mesaiq.application.use_cases.create_restaurant import CreateRestaurantUseCase
+from mesaiq.application.use_cases.generate_embeddings import GenerateEmbeddingsUseCase
 from mesaiq.application.use_cases.get_import_job import GetImportJobUseCase
 from mesaiq.application.use_cases.get_restaurant import GetRestaurantUseCase
 from mesaiq.application.use_cases.import_reviews import ImportReviewsUseCase
 from mesaiq.application.use_cases.list_reviews import ListReviewsUseCase
 from mesaiq.application.use_cases.process_pending_reviews import ProcessPendingReviewsUseCase
+from mesaiq.application.use_cases.search_reviews import SearchReviewsUseCase
 from mesaiq.config import Settings
 from mesaiq.infrastructure.ai.gemini_adapter import PROVIDER_NAME, GeminiLLMAdapter
 from mesaiq.infrastructure.database.unit_of_work import SqlAlchemyUnitOfWork
@@ -118,3 +121,25 @@ def get_process_pending_reviews_use_case(
         max_attempts=settings.analysis_max_attempts,
         processing_timeout_seconds=settings.analysis_processing_timeout_seconds,
     )
+
+
+def get_embedding_provider(request: Request) -> EmbeddingProvider:
+    """Provide the application's single embedding provider, which holds the loaded model."""
+    provider: EmbeddingProvider = request.app.state.embedding_provider
+    return provider
+
+
+def get_generate_embeddings_use_case(
+    uow_factory: Annotated[Callable[[], UnitOfWork], Depends(get_uow_factory)],
+    provider: Annotated[EmbeddingProvider, Depends(get_embedding_provider)],
+) -> GenerateEmbeddingsUseCase:
+    """Assemble the vector generation use case."""
+    return GenerateEmbeddingsUseCase(uow_factory, provider)
+
+
+def get_search_reviews_use_case(
+    uow_factory: Annotated[Callable[[], UnitOfWork], Depends(get_uow_factory)],
+    provider: Annotated[EmbeddingProvider, Depends(get_embedding_provider)],
+) -> SearchReviewsUseCase:
+    """Assemble the semantic search use case."""
+    return SearchReviewsUseCase(uow_factory, provider)

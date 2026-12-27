@@ -17,6 +17,20 @@ from mesaiq.infrastructure.database.repositories.analysis_repository import to_a
 DEFAULT_BATCH_SIZE = 500
 
 
+def to_review_entity(model: ReviewModel) -> ReviewEntity:
+    """Map a review row to the domain entity."""
+    return ReviewEntity(
+        id=model.id,
+        restaurant_id=model.restaurant_id,
+        source_system=model.source_system,
+        external_id=model.external_id,
+        rating=model.rating,
+        content=model.content,
+        reviewed_at=model.reviewed_at,
+        imported_at=model.imported_at,
+    )
+
+
 class SqlAlchemyReviewRepository:
     """Repository adapter for Review persistence using SQLAlchemy async and PostgreSQL."""
 
@@ -121,16 +135,7 @@ class SqlAlchemyReviewRepository:
 
         return [
             ReviewWithAnalysis(
-                review=ReviewEntity(
-                    id=review.id,
-                    restaurant_id=review.restaurant_id,
-                    source_system=review.source_system,
-                    external_id=review.external_id,
-                    rating=review.rating,
-                    content=review.content,
-                    reviewed_at=review.reviewed_at,
-                    imported_at=review.imported_at,
-                ),
+                review=to_review_entity(review),
                 analysis=to_analysis_entity(analysis, aspects[analysis.id])
                 if analysis is not None
                 else None,

@@ -19,6 +19,7 @@ from mesaiq.domain.entities.review import Review
 from mesaiq.domain.enums import ImportJobStatus
 from mesaiq.domain.exceptions import ImportJobNotFoundError
 from mesaiq.infrastructure.parsers.csv_review_parser import CsvReviewParserImpl
+from tests.embedding_fakes import EmptyEmbeddingRepository
 from tests.fakes import FakeAnalysisRepository
 
 
@@ -113,6 +114,7 @@ class FakeUnitOfWork(UnitOfWork):
         analyses_repo: FakeAnalysisRepository | None = None,
     ) -> None:
         self.analyses = analyses_repo or FakeAnalysisRepository()
+        self.embeddings = EmptyEmbeddingRepository()
         self.restaurants = restaurants_repo
         self.reviews = reviews_repo
         self.import_jobs = import_jobs_repo

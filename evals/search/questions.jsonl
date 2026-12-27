@@ -1,0 +1,23 @@
+{"id": "q01", "restaurant": "cantina", "question": "A pizza chega fria no delivery?", "kind": "same_words", "key_terms": ["pizza", "fria", "delivery"]}
+{"id": "q02", "restaurant": "cantina", "question": "O que dizem sobre a lasanha?", "kind": "same_words", "key_terms": ["lasanha"]}
+{"id": "q03", "restaurant": "cantina", "question": "Há reclamação de barulho ou de música alta?", "kind": "same_words", "key_terms": ["barulho", "música"]}
+{"id": "q04", "restaurant": "cantina", "question": "O tiramisù é bom?", "kind": "same_words", "key_terms": ["tiramisù"]}
+{"id": "q05", "restaurant": "cantina", "question": "Como é o estacionamento?", "kind": "same_words", "key_terms": ["estacionamento"]}
+{"id": "q06", "restaurant": "cantina", "question": "É um lugar adequado para a garotada?", "kind": "different_words", "key_terms": ["adequado", "garotada"]}
+{"id": "q07", "restaurant": "cantina", "question": "Houve cobranças indevidas?", "kind": "different_words", "key_terms": ["cobranças", "indevidas"]}
+{"id": "q08", "restaurant": "cantina", "question": "Quem é vegetariano encontra o que jantar?", "kind": "different_words", "key_terms": ["vegetariano"]}
+{"id": "q09", "restaurant": "cantina", "question": "Os funcionários são mal-educados?", "kind": "different_words", "key_terms": ["funcionários", "educados"]}
+{"id": "q10", "restaurant": "cantina", "question": "Existem problemas de higiene?", "kind": "different_words", "key_terms": ["higiene"]}
+{"id": "q11", "restaurant": "sertao", "question": "A carne de sol é macia?", "kind": "same_words", "key_terms": ["carne", "sol", "macia"]}
+{"id": "q12", "restaurant": "sertao", "question": "Quanto tempo se espera na fila?", "kind": "same_words", "key_terms": ["fila"]}
+{"id": "q13", "restaurant": "sertao", "question": "A embalagem vaza na entrega?", "kind": "same_words", "key_terms": ["embalagem", "vaza"]}
+{"id": "q14", "restaurant": "sertao", "question": "O que falam do baião de dois?", "kind": "same_words", "key_terms": ["baião"]}
+{"id": "q15", "restaurant": "sertao", "question": "A cerveja vem gelada?", "kind": "same_words", "key_terms": ["cerveja", "gelada"]}
+{"id": "q16", "restaurant": "sertao", "question": "O custo-benefício compensa?", "kind": "different_words", "key_terms": ["custo", "benefício", "compensa"]}
+{"id": "q17", "restaurant": "sertao", "question": "Alguém teve intoxicação?", "kind": "different_words", "key_terms": ["intoxicação"]}
+{"id": "q18", "restaurant": "sertao", "question": "Quem tem mobilidade reduzida consegue frequentar o local?", "kind": "different_words", "key_terms": ["mobilidade", "reduzida"]}
+{"id": "q19", "restaurant": "sertao", "question": "As porções são fartas?", "kind": "different_words", "key_terms": ["porções", "fartas"]}
+{"id": "q20", "restaurant": "sertao", "question": "Esqueceram itens da encomenda?", "kind": "different_words", "key_terms": ["esqueceram", "itens", "encomenda"]}
+{"id": "q21", "restaurant": "cantina", "question": "Aceitam cachorro no salão?", "kind": "no_answer", "key_terms": ["cachorro"]}
+{"id": "q22", "restaurant": "sertao", "question": "O restaurante tem wi-fi para os clientes?", "kind": "no_answer", "key_terms": ["wi", "fi"]}
+{"id": "q23", "restaurant": "cantina", "question": "Vocês organizam festas de casamento?", "kind": "no_answer", "key_terms": ["festas", "casamento"]}
