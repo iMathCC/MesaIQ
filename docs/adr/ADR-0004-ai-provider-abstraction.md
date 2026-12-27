@@ -1,7 +1,7 @@
 # ADR-0004: Integração de Provedores de IA Desacoplada e Agnóstica
 
 **Data:** 2026-11-08  
-**Status:** Aceito  
+**Status:** Aceito, implementado em parte: o LLM está em uso; embeddings, ferramentas e verificação de citações ainda não existem (em 27/12/2026)  
 **Decisor:** Desenvolvedor do Projeto (Estudante de Ciência da Computação)  
 
 ---
