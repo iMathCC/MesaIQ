@@ -35,7 +35,9 @@ class FakeModels:
         self.kwargs = kwargs
         if self.error:
             raise self.error
-        return SimpleNamespace(text=self.text, model_version=self.model_version)
+        return SimpleNamespace(
+            text=self.text, model_version=self.model_version, usage_metadata=None
+        )
 
 
 def _adapter(models: FakeModels, model_name: str = "m1") -> GeminiLLMAdapter:

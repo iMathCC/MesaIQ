@@ -3,14 +3,27 @@
 from typing import Protocol
 
 from mesaiq.application.dtos.analysis import AnalysisResult
+from mesaiq.application.dtos.answers import TokenUsage
 
 
 class LLMProviderError(Exception):
-    """The provider call failed (network, quota, timeout, server error)."""
+    """The provider call failed (network, quota, timeout, server error).
+
+    The message must never carry text of the request or of the provider. ``usage`` has the
+    tokens already spent, when known.
+    """
+
+    def __init__(self, message: str, *, usage: TokenUsage | None = None) -> None:
+        super().__init__(message)
+        self.usage = usage or TokenUsage()
+
+
+class LLMTimeoutError(LLMProviderError):
+    """The provider did not answer in time."""
 
 
 class LLMInvalidResponseError(LLMProviderError):
-    """The provider answered, but not with a valid structured analysis."""
+    """The provider answered, but not with valid structured content."""
 
 
 class LLMProvider(Protocol):
