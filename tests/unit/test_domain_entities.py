@@ -10,6 +10,7 @@ from mesaiq.domain.entities.restaurant import Restaurant
 from mesaiq.domain.entities.review import Review
 from mesaiq.domain.enums import ImportJobStatus
 from mesaiq.domain.exceptions import (
+    DateOutOfRangeError,
     EmptyFieldError,
     FieldTooLongError,
     InconsistentCountersError,
@@ -50,6 +51,43 @@ class TestRestaurantEntity:
 
 
 class TestReviewEntity:
+    @pytest.mark.parametrize("char", ["\x00", "\ud800"])
+    @pytest.mark.parametrize("field", ["source_system", "external_id", "content"])
+    def test_text_that_cannot_be_stored_raises(self, field: str, char: str) -> None:
+        texts = {"source_system": "google", "external_id": "r1", "content": "Boa"}
+        texts[field] += char
+        with pytest.raises(InvalidCharacterError) as info:
+            Review(
+                restaurant_id=uuid4(),
+                source_system=texts["source_system"],
+                external_id=texts["external_id"],
+                rating=5,
+                content=texts["content"],
+                reviewed_at=datetime.now(UTC),
+            )
+        assert info.value.field == field
+
+    @pytest.mark.parametrize(
+        "text",
+        [
+            "0001-01-01T00:00:00+00:01",
+            "9999-12-31T23:59:59-00:01",
+            "0001-01-01T00:00:00",
+            "9999-12-31T23:59:59.999999",
+        ],
+    )
+    def test_date_out_of_range_in_utc_raises(self, text: str) -> None:
+        with pytest.raises(DateOutOfRangeError) as info:
+            Review(
+                restaurant_id=uuid4(),
+                source_system="google",
+                external_id="r1",
+                rating=5,
+                content="Boa",
+                reviewed_at=datetime.fromisoformat(text),
+            )
+        assert info.value.field == "reviewed_at"
+
     def test_valid_review_creation(self) -> None:
         rest_id = uuid4()
         now = datetime.now(UTC)

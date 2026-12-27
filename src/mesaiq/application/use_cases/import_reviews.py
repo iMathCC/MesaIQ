@@ -17,9 +17,11 @@ from mesaiq.domain.entities.import_job import ImportJob
 from mesaiq.domain.entities.review import Review
 from mesaiq.domain.enums import ImportJobStatus
 from mesaiq.domain.exceptions import (
+    DateOutOfRangeError,
     DomainException,
     EmptyFieldError,
     FieldTooLongError,
+    InvalidCharacterError,
     InvalidRatingError,
 )
 
@@ -45,6 +47,9 @@ def parse_iso_datetime(value: str) -> datetime:
     clean_val = value.strip()
     if not clean_val:
         raise ValueError("reviewed_at is empty")
+    # fromisoformat accepts any character between the date and the time.
+    if "\x00" in clean_val:
+        raise ValueError("reviewed_at contains a null character")
 
     dt = datetime.fromisoformat(clean_val)
     if dt.tzinfo is None:
@@ -218,7 +223,7 @@ class ImportReviewsUseCase:
                     )
                 )
                 continue
-            except FieldTooLongError as exc:
+            except (FieldTooLongError, InvalidCharacterError, DateOutOfRangeError) as exc:
                 rejected_errors.append(
                     RowErrorDetail(
                         line=line_num,

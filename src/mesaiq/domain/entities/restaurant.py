@@ -4,7 +4,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
-from mesaiq.domain.exceptions import EmptyFieldError, FieldTooLongError, InvalidCharacterError
+from mesaiq.domain.exceptions import EmptyFieldError, FieldTooLongError
+from mesaiq.domain.validation import ensure_storable_text
 
 MAX_RESTAURANT_NAME_LENGTH = 255
 
@@ -22,6 +23,4 @@ class Restaurant:
             raise EmptyFieldError("Restaurant name cannot be empty")
         if len(self.name) > MAX_RESTAURANT_NAME_LENGTH:
             raise FieldTooLongError("name", MAX_RESTAURANT_NAME_LENGTH, len(self.name))
-        # Neither the null character nor lone surrogates can be stored as UTF-8 text.
-        if any(char == "\x00" or "\ud800" <= char <= "\udfff" for char in self.name):
-            raise InvalidCharacterError("Restaurant name contains an invalid character")
+        ensure_storable_text("name", self.name)
