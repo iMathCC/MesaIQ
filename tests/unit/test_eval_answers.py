@@ -11,7 +11,9 @@ from evals.answers.dataset import load_reviews
 from evals.answers.label import build_labels
 from evals.answers.records import (
     ANALYSES_PATH,
+    LABELS_PATH,
     QUESTIONS_PATH,
+    RUNS_PATH,
     SMOKE_QUESTIONS_PATH,
     AnswerQuestion,
     CitedMetric,
@@ -340,3 +342,14 @@ def test_frozen_questions() -> None:
     analyzed = [analysis.review_id for analysis in FixedAnalysis.load(ANALYSES_PATH)]
     assert len(analyzed) == len(set(analyzed)) == 205
     assert set(reviews) - set(analyzed) == {f"b{i:03}" for i in range(91, 101)}
+
+
+def test_published_report_has_the_computed_results() -> None:
+    result = build_report(
+        AnswerQuestion.load(QUESTIONS_PATH),
+        {review.id: review for review in load_reviews()},
+        load_runs(RUNS_PATH),
+        ClaimLabel.load(LABELS_PATH),
+    )
+    report = QUESTIONS_PATH.with_name("REPORT.md").read_text(encoding="utf-8")
+    assert result in report
