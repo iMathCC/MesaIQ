@@ -75,7 +75,7 @@ Como cada parte funciona está em [Implementado hoje](ARCHITECTURE.md#2-implemen
 
 ## 3. Pendências aceitas na v1
 
-Todas foram **aceitas na v1**: são limites conhecidos, não correções prometidas. As linhas foram conferidas em 27/12/2026 e podem mudar com novos commits.
+Todas foram **aceitas na v1**: são limites conhecidos, não correções prometidas. As linhas foram conferidas em 28/12/2026 e podem mudar com novos commits.
 
 | Pendência aceita na v1 | Onde | Motivo | O que faria mudar de ideia |
 | --- | --- | --- | --- |
@@ -87,7 +87,7 @@ Todas foram **aceitas na v1**: são limites conhecidos, não correções prometi
 | A geração de vetores roda dentro da requisição, até 500 por vez | [`semantic_search.py:90`](../src/mesaiq/api/routes/semantic_search.py#L90) | O modelo é local, e cada lote de 16 é salvo e pode ser retomado | A criação de um processo em segundo plano |
 | A busca compara a pergunta com todos os vetores do restaurante, e o desempenho não foi medido em volume | [`embedding_repository.py:92`](../src/mesaiq/infrastructure/database/repositories/embedding_repository.py#L92) | A comparação exata não perde resultados e atende às centenas de avaliações da demonstração | Uma medição que mostre lentidão com milhares de avaliações |
 | A importação roda dentro da requisição e carrega o arquivo inteiro na memória, até o limite configurado | [`review_imports.py:90`](../src/mesaiq/api/routes/review_imports.py#L90) | O limite de tamanho protege a memória no uso local | Arquivos acima do limite ou várias importações ao mesmo tempo |
-| Os erros por linha do CSV só aparecem na resposta, até 50, e não ficam gravados | [`import_reviews.py:324`](../src/mesaiq/application/use_cases/import_reviews.py#L324), [`models.py:85`](../src/mesaiq/infrastructure/database/models.py#L85) | Quem importa vê os erros na hora, e os totais ficam gravados | Precisar consultar os erros depois; exige uma migration |
+| Os erros por linha do CSV só aparecem na resposta, até 50, e não ficam gravados | [`import_reviews.py:212`](../src/mesaiq/application/use_cases/import_reviews.py#L212), [`models.py:85`](../src/mesaiq/infrastructure/database/models.py#L85) | Quem importa vê os erros na hora, e os totais ficam gravados | Precisar consultar os erros depois; exige uma migration |
 | O tamanho do pool de conexões não é configurável | [`session.py:15`](../src/mesaiq/infrastructure/database/session.py#L15) | O padrão do SQLAlchemy basta para uma pessoa | Uso simultâneo que esgote as conexões |
 | Os logs são texto simples, sem identificador da requisição | [`main.py:37`](../src/mesaiq/main.py#L37) | Com uma pessoa e um processo, a ordem dos logs basta | Rodar em um servidor ou com várias pessoas ao mesmo tempo |
 | O endereço do banco de teste está fixo na configuração dos testes | [`conftest.py:10`](../tests/conftest.py#L10) | É um endereço local com senha pública de exemplo, e os testes de integração usam `MESAIQ_TEST_DATABASE_URL` | Testes que precisem conectar a outro endereço por essa constante |
