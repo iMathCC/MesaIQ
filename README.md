@@ -1,5 +1,7 @@
 # MesaIQ
 
+**Português** · [English](README.en.md)
+
 [![CI](https://github.com/iMathCC/MesaIQ/actions/workflows/ci.yml/badge.svg)](https://github.com/iMathCC/MesaIQ/actions/workflows/ci.yml)
 
 O MesaIQ importa avaliações de restaurantes por CSV e usa um LLM (Google Gemini) para extrair o sentimento, um resumo e os aspectos citados. Depois responde perguntas sobre elas, com os números calculados em SQL e as avaliações originais como fonte. As consultas também podem ser feitas por um cliente MCP, como o Claude Code.
