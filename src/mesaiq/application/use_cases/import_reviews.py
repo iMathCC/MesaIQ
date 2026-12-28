@@ -9,6 +9,7 @@ from uuid import UUID
 
 from mesaiq.application.dtos.import_reviews import (
     ImportReviewsResult,
+    RawReviewRow,
     RowErrorDetail,
 )
 from mesaiq.application.ports.csv_parser import CsvReviewParser
@@ -19,7 +20,6 @@ from mesaiq.domain.enums import ImportJobStatus
 from mesaiq.domain.exceptions import (
     DateOutOfRangeError,
     DomainException,
-    EmptyFieldError,
     FieldTooLongError,
     InvalidCharacterError,
     InvalidRatingError,
@@ -55,6 +55,52 @@ def parse_iso_datetime(value: str) -> datetime:
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=UTC)
     return dt
+
+
+def parse_review(row: RawReviewRow, restaurant_id: UUID) -> Review | RowErrorDetail:
+    """Build the review of one CSV row, or describe the first problem found in it."""
+
+    def rejected(field: str | None, reason: str) -> RowErrorDetail:
+        return RowErrorDetail(line=row.line_number, field=field, reason=reason)
+
+    source_system = row.data.get("source_system", "").strip()
+    external_id = row.data.get("external_id", "").strip()
+    raw_rating = row.data.get("rating", "").strip()
+    content = row.data.get("content", "").strip()
+    raw_reviewed_at = row.data.get("reviewed_at", "").strip()
+
+    if not source_system:
+        return rejected("source_system", "source_system cannot be empty")
+    if not external_id:
+        return rejected("external_id", "external_id cannot be empty")
+    if not content:
+        return rejected("content", "content cannot be empty")
+
+    try:
+        rating = int(raw_rating)
+    except ValueError:
+        return rejected("rating", f"rating must be an integer, got {raw_rating!r}")
+
+    try:
+        reviewed_at = parse_iso_datetime(raw_reviewed_at)
+    except ValueError as exc:
+        return rejected("reviewed_at", f"reviewed_at must be valid ISO 8601 date: {exc}")
+
+    try:
+        return Review(
+            restaurant_id=restaurant_id,
+            source_system=source_system,
+            external_id=external_id,
+            rating=rating,
+            content=content,
+            reviewed_at=reviewed_at,
+        )
+    except InvalidRatingError as exc:
+        return rejected("rating", str(exc))
+    except (FieldTooLongError, InvalidCharacterError, DateOutOfRangeError) as exc:
+        return rejected(exc.field, str(exc))
+    except DomainException as exc:
+        return rejected(None, str(exc))
 
 
 class ImportReviewsUseCase:
@@ -137,122 +183,13 @@ class ImportReviewsUseCase:
         rejected_errors: list[RowErrorDetail] = []
 
         for raw_row in raw_rows:
-            data = raw_row.data
-            line_num = raw_row.line_number
-
-            # Parse fields
-            source_system = data.get("source_system", "").strip()
-            external_id = data.get("external_id", "").strip()
-            raw_rating = data.get("rating", "").strip()
-            content_text = data.get("content", "").strip()
-            raw_reviewed_at = data.get("reviewed_at", "").strip()
-
-            # Field presence
-            if not source_system:
-                rejected_errors.append(
-                    RowErrorDetail(
-                        line=line_num,
-                        field="source_system",
-                        reason="source_system cannot be empty",
-                    )
-                )
-                continue
-
-            if not external_id:
-                rejected_errors.append(
-                    RowErrorDetail(
-                        line=line_num,
-                        field="external_id",
-                        reason="external_id cannot be empty",
-                    )
-                )
-                continue
-
-            if not content_text:
-                rejected_errors.append(
-                    RowErrorDetail(
-                        line=line_num,
-                        field="content",
-                        reason="content cannot be empty",
-                    )
-                )
-                continue
-
-            # Rating parsing
-            try:
-                rating = int(raw_rating)
-            except (ValueError, TypeError):
-                rejected_errors.append(
-                    RowErrorDetail(
-                        line=line_num,
-                        field="rating",
-                        reason=f"rating must be an integer, got {raw_rating!r}",
-                    )
-                )
-                continue
-
-            # Date parsing
-            try:
-                reviewed_at = parse_iso_datetime(raw_reviewed_at)
-            except ValueError as exc:
-                rejected_errors.append(
-                    RowErrorDetail(
-                        line=line_num,
-                        field="reviewed_at",
-                        reason=f"reviewed_at must be valid ISO 8601 date: {exc}",
-                    )
-                )
-                continue
-
-            # Domain entity validation
-            try:
-                review = Review(
-                    restaurant_id=restaurant_id,
-                    source_system=source_system,
-                    external_id=external_id,
-                    rating=rating,
-                    content=content_text,
-                    reviewed_at=reviewed_at,
-                )
-            except InvalidRatingError as exc:
-                rejected_errors.append(
-                    RowErrorDetail(
-                        line=line_num,
-                        field="rating",
-                        reason=str(exc),
-                    )
-                )
-                continue
-            except (FieldTooLongError, InvalidCharacterError, DateOutOfRangeError) as exc:
-                rejected_errors.append(
-                    RowErrorDetail(
-                        line=line_num,
-                        field=exc.field,
-                        reason=str(exc),
-                    )
-                )
-                continue
-            except EmptyFieldError as exc:
-                rejected_errors.append(
-                    RowErrorDetail(
-                        line=line_num,
-                        field=None,
-                        reason=str(exc),
-                    )
-                )
-                continue
-            except DomainException as exc:
-                rejected_errors.append(
-                    RowErrorDetail(
-                        line=line_num,
-                        field=None,
-                        reason=str(exc),
-                    )
-                )
+            review = parse_review(raw_row, restaurant_id)
+            if isinstance(review, RowErrorDetail):
+                rejected_errors.append(review)
                 continue
 
             # Intra-file deduplication ONLY after valid Review construction
-            key = (source_system, external_id)
+            key = (review.source_system, review.external_id)
             if key in seen_keys_in_file:
                 file_skipped_count += 1
                 continue
@@ -261,16 +198,33 @@ class ImportReviewsUseCase:
             valid_reviews.append(review)
 
         # Step 5 & 6: Persist valid reviews and finalize job
-        total_rejected = len(rejected_errors)
+        job = await self._save_and_finish(
+            job, valid_reviews, file_skipped=file_skipped_count, rejected=len(rejected_errors)
+        )
 
+        return ImportReviewsResult(
+            import_job_id=job.id,
+            status=job.status,
+            rows_total=job.rows_total,
+            rows_imported=job.rows_imported,
+            rows_skipped=job.rows_skipped,
+            rows_rejected=job.rows_rejected,
+            errors=rejected_errors[: self._max_error_details],
+            error_summary=job.error_summary,
+        )
+
+    async def _save_and_finish(
+        self, job: ImportJob, reviews: list[Review], *, file_skipped: int, rejected: int
+    ) -> ImportJob:
+        """Save the reviews and complete the job in one transaction, or mark it as failed."""
         try:
             async with self._uow_factory() as uow:
                 inserted_count, db_skipped_count = await uow.reviews.insert_many_if_not_exists(
-                    valid_reviews
+                    reviews
                 )
 
-                total_skipped = file_skipped_count + db_skipped_count
-                total_rows = inserted_count + total_skipped + total_rejected
+                total_skipped = file_skipped + db_skipped_count
+                total_rows = inserted_count + total_skipped + rejected
 
                 # Use independent clone to execute complete() so original `job`
                 # remains in PROCESSING until the commit succeeds.
@@ -279,7 +233,7 @@ class ImportReviewsUseCase:
                     rows_total=total_rows,
                     rows_imported=inserted_count,
                     rows_skipped=total_skipped,
-                    rows_rejected=total_rejected,
+                    rows_rejected=rejected,
                 )
 
                 await uow.import_jobs.update(completed_job)
@@ -314,13 +268,4 @@ class ImportReviewsUseCase:
 
             raise RuntimeError("Unexpected failure during review persistence") from exc
 
-        return ImportReviewsResult(
-            import_job_id=job.id,
-            status=job.status,
-            rows_total=job.rows_total,
-            rows_imported=job.rows_imported,
-            rows_skipped=job.rows_skipped,
-            rows_rejected=job.rows_rejected,
-            errors=rejected_errors[: self._max_error_details],
-            error_summary=job.error_summary,
-        )
+        return job
