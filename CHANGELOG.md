@@ -1,5 +1,10 @@
 # Mudanças
 
+## Não lançado
+
+- Importação de CSV: a validação de cada linha e a gravação saíram do método principal. O comportamento é o mesmo, e novos testes conferem as mensagens, a ordem das checagens e as falhas.
+- Dependabot: atualizações semanais das bibliotecas e das GitHub Actions, com as pequenas agrupadas.
+
 ## 1.0.0 — 27/12/2026
 
 Primeira versão. É um projeto de portfólio, para uso local e com dados fictícios.
