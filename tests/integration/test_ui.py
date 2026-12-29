@@ -10,22 +10,32 @@ from uuid import UUID
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 
 from mesaiq.api.dependencies import build_answer_question_use_case
 from mesaiq.api.routes.answers import NO_DATA_MESSAGE
 from mesaiq.application.dtos.analysis import AnalysisConfig, StopReason
+from mesaiq.application.dtos.priorities import MonthCount, PriorityReport
 from mesaiq.application.dtos.restaurants import RestaurantPage
 from mesaiq.application.ports.llm_provider import LLMRefusedError
 from mesaiq.application.use_cases.answer_question import AnswerQuestionUseCase
+from mesaiq.application.use_cases.get_priorities import MAX_EVIDENCE_LIMIT
+from mesaiq.application.use_cases.import_reviews import RestaurantNotFoundError
 from mesaiq.application.use_cases.list_restaurants import ListRestaurantsUseCase
 from mesaiq.config import Settings
 from mesaiq.domain.entities.restaurant import Restaurant
+from mesaiq.domain.month import Month
 from mesaiq.main import create_app
 from mesaiq.presentation.formatting import (
     NO_KEY_MESSAGE,
     NO_RESTAURANT_CHOSEN_MESSAGE,
     RESTAURANTS_UNAVAILABLE_MESSAGE,
     UNEXPECTED_MESSAGE,
+)
+from mesaiq.presentation.report import (
+    INVALID_MONTH_MESSAGE,
+    MEASURED_CONFIG,
+    REPORT_UNAVAILABLE_MESSAGE,
 )
 from tests.answer_fakes import ScriptedProvider
 from tests.embedding_fakes import FakeEmbeddingProvider
@@ -66,15 +76,44 @@ def _use_case(provider: Any) -> AnswerQuestionUseCase:
     return AnswerQuestionUseCase(_uow, provider, FakeEmbeddingProvider(), config)
 
 
+class Reports:
+    """Both use cases of the report. August is the month chosen by default."""
+
+    def __init__(self, error: Exception | None = None) -> None:
+        self.error = error
+        self.asked: list[tuple[UUID, Month | None, int]] = []
+
+    async def execute(self, *, restaurant_id: UUID, **options: Any) -> Any:
+        if self.error:
+            raise self.error
+        if not options:
+            return [MonthCount(Month(2026, 9), 1), MonthCount(Month(2026, 8), 31, 31)]
+        month = options["month"]
+        self.asked.append((restaurant_id, month, options["evidence_limit"]))
+        return PriorityReport(MonthCount(month or Month(2026, 8), 31, 31))
+
+
 @pytest.fixture
 def open_page() -> Iterator[Callable[..., TestClient]]:
     """Serve the page with the given use cases."""
     app_module = pytest.importorskip("mesaiq.presentation.app", exc_type=ModuleNotFoundError)
     clients: list[TestClient] = []
 
-    def start(get_answer: Callable[[], Any], get_list: Callable[[], Any] | None = None) -> Any:
+    def start(
+        get_answer: Callable[[], Any],
+        get_list: Callable[[], Any] | None = None,
+        reports: Reports | None = None,
+    ) -> Any:
+        found = reports or Reports()
         app = FastAPI()
-        app_module.mount_ui(app, get_list or (lambda: ListRestaurantsUseCase(_uow)), get_answer)
+        app_module.mount_ui(
+            app,
+            get_list or (lambda: ListRestaurantsUseCase(_uow)),
+            get_answer,
+            lambda: found,
+            lambda: found,
+            MEASURED_CONFIG,
+        )
         client = TestClient(app)
         client.__enter__()
         clients.append(client)
@@ -86,12 +125,14 @@ def open_page() -> Iterator[Callable[..., TestClient]]:
 
 
 def _events(client: TestClient) -> dict[str, int]:
-    """Index of the two events that run on the server, read from the page itself."""
+    """Index of the events that run on the server, read from the page itself."""
     html = client.get("/app/").text
     config, _ = json.JSONDecoder().raw_decode(html.split("window.gradio_config = ")[1])
     found = [event for event in config["dependencies"] if event["backend_fn"]]
-    assert len(found) == 2
-    return {"load" if not event["inputs"] else "ask": event["id"] for event in found}
+    # The report is asked for when the page opens and by each of the two lists.
+    assert len(found) == 5
+    names = {(0, 3): "load", (2, 1): "report", (2, 4): "ask"}
+    return {names[len(e["inputs"]), len(e["outputs"])]: e["id"] for e in found}
 
 
 def _run(client: TestClient, event: str, data: list[Any]) -> list[list[Any]]:
@@ -187,7 +228,7 @@ def test_lists_the_restaurants_and_chooses_the_first(open_page: Callable[..., Te
         async def execute(self, *, limit: int, offset: int) -> RestaurantPage:
             return RestaurantPage(everyone[offset : offset + limit], 3, limit, offset)
 
-    dropdown, answer = _run(open_page(lambda: None, ThreeRestaurants), "load", [])[-1]
+    dropdown, answer, _ = _run(open_page(lambda: None, ThreeRestaurants), "load", [])[-1]
     assert dropdown["choices"] == [[item.name, str(item.id)] for item in everyone]
     assert dropdown["value"] == str(RESTAURANT.id)
     assert "A resposta aparece aqui." in answer
@@ -211,6 +252,85 @@ def test_unavailable_database(open_page: Callable[..., TestClient]) -> None:
     assert "segredo" not in received
 
 
+def test_the_report_needs_no_key_and_says_what_was_asked(
+    open_page: Callable[..., TestClient],
+) -> None:
+    reports = Reports()
+    client = open_page(lambda: None, reports=reports)
+    ((first,),) = _run(client, "report", [str(RESTAURANT.id), None])
+    assert (first["restaurant"], first["month"]) == (str(RESTAURANT.id), None)
+    assert first["months"] == {
+        "choices": [
+            ["setembro de 2026 (1 avaliação)", "2026-09"],
+            ["agosto de 2026 (31 avaliações)", "2026-08"],
+        ],
+        "value": "2026-08",  # the choice of the use case, not the first of the list
+    }
+    assert "O que resolver primeiro em agosto de 2026" in first["html"]
+    ((second,),) = _run(client, "report", [str(RESTAURANT.id), "2026-09"])
+    assert (second["month"], second["months"]["value"]) == ("2026-09", "2026-09")
+    assert reports.asked == [
+        (RESTAURANT.id, None, MAX_EVIDENCE_LIMIT),
+        (RESTAURANT.id, Month(2026, 9), MAX_EVIDENCE_LIMIT),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("data", "expected"),
+    [
+        (["segredo", None], REPORT_UNAVAILABLE_MESSAGE),
+        ([["x"], {"segredo": 1}], REPORT_UNAVAILABLE_MESSAGE),
+        ([str(RESTAURANT.id), "2026-13"], INVALID_MONTH_MESSAGE),
+        ([str(RESTAURANT.id), "<b>segredo</b>"], INVALID_MONTH_MESSAGE),
+        ([str(RESTAURANT.id), ["segredo"]], REPORT_UNAVAILABLE_MESSAGE),
+    ],
+)
+def test_a_tampered_report_request_gets_a_simple_message(
+    open_page: Callable[..., TestClient],
+    caplog: pytest.LogCaptureFixture,
+    data: list[Any],
+    expected: str,
+) -> None:
+    reports = Reports()
+    ((screen,),) = _run(open_page(lambda: None, reports=reports), "report", data)
+    assert expected in screen["html"]
+    assert "segredo" not in screen["html"]
+    assert "segredo" not in caplog.text
+    assert reports.asked == []
+
+
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        (RestaurantNotFoundError(RESTAURANT.id), "Este restaurante não existe mais"),
+        (OSError("segredo"), REPORT_UNAVAILABLE_MESSAGE),
+    ],
+)
+def test_the_report_of_a_deleted_restaurant_or_without_database(
+    open_page: Callable[..., TestClient],
+    caplog: pytest.LogCaptureFixture,
+    error: Exception,
+    expected: str,
+) -> None:
+    client = open_page(lambda: None, reports=Reports(error))
+    ((screen,),) = _run(client, "report", [str(RESTAURANT.id), "2026-08"])
+    assert expected in screen["html"]
+    assert screen["months"] is None
+    assert "segredo" not in str(screen) + caplog.text
+
+
+def test_no_report_without_a_restaurant(open_page: Callable[..., TestClient]) -> None:
+    assert _run(open_page(lambda: None), "report", [None, None]) == [[None]]
+
+
+def test_the_restaurant_is_locked_while_a_question_is_answered(
+    open_page: Callable[..., TestClient],
+) -> None:
+    first, *_, last = _run(open_page(lambda: None), "ask", ASK)
+    assert first[3]["interactive"] is False
+    assert last[3]["interactive"] is True
+
+
 def test_routes_the_page_does_not_use_are_closed(open_page: Callable[..., TestClient]) -> None:
     client = open_page(lambda: None)
     for method, path in CLOSED:
@@ -225,6 +345,7 @@ def test_privacy_options(open_page: Callable[..., TestClient]) -> None:
     assert config["analytics_enabled"] is False
     assert config["footer_links"] == []
     assert "são enviadas ao Google" in html
+    assert "sem enviar nada ao Google" in html
     assert "fonts.googleapis.com" not in html
 
 
@@ -243,6 +364,19 @@ def test_the_interface_can_be_enabled(settings: Settings) -> None:
         assert client.get("/api/v1/health").status_code == 200
         # The real assembly: no key in the settings of the tests, so no answers.
         assert build_answer_question_use_case(app) is None
+
+
+def test_the_real_assembly_without_a_database(
+    settings: Settings, caplog: pytest.LogCaptureFixture
+) -> None:
+    pytest.importorskip("gradio")
+    offline = SecretStr("postgresql+asyncpg://user:segredo@127.0.0.1:1/x")
+    app = create_app(settings.model_copy(update={"ui_enabled": True, "database_url": offline}))
+    with TestClient(app) as client:
+        caplog.clear()
+        ((screen,),) = _run(client, "report", [str(RESTAURANT.id), None])
+    assert REPORT_UNAVAILABLE_MESSAGE in screen["html"]
+    assert "segredo" not in str(screen) + caplog.text
 
 
 def test_without_gradio_only_the_api_is_served(
