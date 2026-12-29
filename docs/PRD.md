@@ -24,9 +24,9 @@ Este documento descreve o produto desejado, não só o que já existe. Os PRs s�
 | RF-07 Conferência das citações | Implementado |
 | Checagem do sentido das respostas | Implementada na 1.1.0; [medida em 40 pares fictícios](../evals/support/REPORT.md) |
 | RF-08 Servidor MCP só de leitura | Implementado, por stdio ([como usar](MCP.md)) |
-| RF-09 Relatório "o que resolver primeiro" | Em andamento, para a 1.2.0: cálculo e API prontos; falta a tela |
+| RF-09 Relatório "o que resolver primeiro" | Em andamento, para a 1.2.0: cálculo, API e tela prontos; falta o teste com pessoas |
 
-Hoje o MesaIQ é usado pela API REST, por clientes MCP, só para leitura, e por uma interface web opcional, desde a 1.1.0, com uma pergunta por vez.
+Hoje o MesaIQ é usado pela API REST, por clientes MCP, só para leitura, e por uma interface web opcional, desde a 1.1.0, com uma pergunta por vez. Na próxima versão, a interface também mostra o relatório do RF-09.
 
 ### 1.2 Produto
 

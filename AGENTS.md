@@ -12,10 +12,9 @@ As regras abaixo valem para todo o projeto, inclusive para o que ainda não foi 
 | Embeddings locais e busca semântica | Existe |
 | Respostas com fontes, uma pergunta por vez, com ferramentas e `CitationVerifierService` | Existe |
 | Servidor MCP só de leitura, por stdio (`src/mesaiq/mcp/`) | Existe |
-| Interface Gradio de uma pergunta por vez, opcional e desligada por padrão (`src/mesaiq/presentation/`) | Existe |
+| Interface Gradio com duas abas, relatório e uma pergunta por vez, opcional e desligada por padrão (`src/mesaiq/presentation/`) | Existe |
 | Checagem do sentido das respostas (`SupportCheckerService`), ligada por padrão e opcional | Existe e foi [medida](evals/support/REPORT.md) |
-| Relatório "o que resolver primeiro": cálculo e API, sem chamar o Gemini | Existe, ainda não lançado |
-| Tela do relatório "o que resolver primeiro" | Não existe; é a entrega 2 da 1.2.0 |
+| Relatório "o que resolver primeiro": cálculo, API e tela, sem chamar o Gemini | Existe, ainda não lançado |
 | Chatbot com histórico e painel de métricas | Fora da v1 |
 
 A versão atual é a 1.1.0. O estado fica em `docs/ROADMAP.md`. Atualize esta tabela quando ele mudar.
@@ -64,7 +63,7 @@ A versão atual é a 1.1.0. O estado fica em `docs/ROADMAP.md`. Atualize esta ta
 
 ### 2.4 Presentation (`src/mesaiq/api/` para REST, `src/mesaiq/mcp/` para MCP e `src/mesaiq/presentation/` para a UI Gradio)
 - Responsável pelos pontos de entrada da aplicação: FastAPI routers (APIs REST). A UI em Gradio Blocks é opcional: extra `ui` e `MESAIQ_UI_ENABLED`.
-- A interface Gradio é montada no FastAPI em `/app`, via `gr.mount_gradio_app`. O texto das avaliações e o do modelo passam por `escape`, em `formatting.py`, antes de ir para a tela. As rotas do Gradio começam fechadas; só abre o que estiver em `route_filter.py`.
+- A interface Gradio é montada no FastAPI em `/app`, via `gr.mount_gradio_app`. O texto das avaliações e o do modelo passam por `escape`, em `formatting.py`, antes de ir para a tela. O relatório só aparece se ainda for do restaurante e do mês escolhidos: não o ligue direto à tela. As rotas do Gradio começam fechadas; só abre o que estiver em `route_filter.py`.
 - **Proibição**: Nenhuma regra de negócio deve ser implementada em rotas de API ou eventos de botões do Gradio. A camada de apresentação deve apenas delegar chamadas para os casos de uso da camada `application`.
 
 ---

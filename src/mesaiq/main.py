@@ -11,7 +11,10 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from mesaiq.api.dependencies import (
     build_answer_question_use_case,
+    build_get_priorities_use_case,
+    build_list_report_months_use_case,
     build_list_restaurants_use_case,
+    get_analysis_config,
 )
 from mesaiq.api.errors import register_error_handlers
 from mesaiq.api.health import router as health_router
@@ -65,7 +68,7 @@ async def _recover_stale_imports(
         logger.warning("Could not recover stale import jobs at startup", exc_info=True)
 
 
-def _mount_ui(app: FastAPI) -> None:
+def _mount_ui(app: FastAPI, settings: Settings) -> None:
     """Mount the optional interface. Without Gradio, only the API is served."""
     try:
         from mesaiq.presentation.app import mount_ui
@@ -80,6 +83,9 @@ def _mount_ui(app: FastAPI) -> None:
         app,
         partial(build_list_restaurants_use_case, app),
         partial(build_answer_question_use_case, app),
+        partial(build_get_priorities_use_case, app),
+        partial(build_list_report_months_use_case, app),
+        get_analysis_config(settings),
     )
 
 
@@ -119,7 +125,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(answers_router, prefix="/api/v1")
     register_error_handlers(app)
     if app_settings.ui_enabled:
-        _mount_ui(app)
+        _mount_ui(app, app_settings)
     return app
 
 

@@ -233,6 +233,22 @@ def build_list_restaurants_use_case(app: FastAPI) -> ListRestaurantsUseCase:
     return ListRestaurantsUseCase(lambda: SqlAlchemyUnitOfWork(app.state.session_factory))
 
 
+def build_get_priorities_use_case(app: FastAPI) -> GetPrioritiesUseCase:
+    """Assemble the monthly report use case for the interface. It needs no key."""
+    return GetPrioritiesUseCase(
+        lambda: SqlAlchemyUnitOfWork(app.state.session_factory),
+        get_analysis_config(app.state.settings),
+    )
+
+
+def build_list_report_months_use_case(app: FastAPI) -> ListReportMonthsUseCase:
+    """Assemble the use case that lists the months of the report for the interface."""
+    return ListReportMonthsUseCase(
+        lambda: SqlAlchemyUnitOfWork(app.state.session_factory),
+        get_analysis_config(app.state.settings),
+    )
+
+
 def build_answer_question_use_case(app: FastAPI) -> AnswerQuestionUseCase | None:
     """Assemble the answering use case for the interface; None when there is no key."""
     settings: Settings = app.state.settings
