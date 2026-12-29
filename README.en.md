@@ -87,7 +87,7 @@ To go further, in Portuguese: [use it from Claude Code](docs/MCP.md) and [all AP
 ## Limitations
 
 - There is no authentication. Do not expose the API to the internet.
-- The server checks that a source exists and contains the numbers, not that it supports the statement. A malicious review can still distort the text.
+- The server checks that a source exists and contains the numbers, not that it supports the statement. A malicious review can still distort the text. An optional check of the meaning exists, but it is off because it [has not been measured yet](evals/support/README.md).
 - With MCP, the data goes to the client's model and to the company behind it, and the citation checks **do not apply** to what that model writes.
 - Import, analysis and embedding generation run inside the request.
 - Search always returns the closest reviews, even when none of them answers the question.

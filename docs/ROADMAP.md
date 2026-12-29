@@ -77,6 +77,14 @@ Como cada parte funciona está em [Implementado hoje](ARCHITECTURE.md#2-implemen
 
 - [x] Interface web opcional, com uma pergunta por vez ([decisão](adr/ADR-0002-gradio-presentation.md)). Ainda não lançada.
 
+### 1.1: conferir o sentido das afirmações
+
+- [x] Criar a checagem, desligada por padrão ([como funciona](ARCHITECTURE.md#27-respostas-com-fontes)).
+- [x] Criar os pares de afirmações e escrever o [critério de aprovação](../evals/support/README.md) antes de qualquer chamada ao Gemini.
+- [ ] Rotular os 80 itens de teste sem ver o rótulo esperado.
+- [ ] Ajustar o prompt com os itens de ajuste e coletar o teste final uma vez.
+- [ ] Publicar o resultado, passe ou não, e decidir se a opção pode ser ligada.
+
 ## 3. Pendências aceitas na v1
 
 Todas foram **aceitas na v1**: são limites conhecidos, não correções prometidas. As linhas foram conferidas em 28/12/2026 e podem mudar com novos commits.
@@ -86,8 +94,8 @@ Todas foram **aceitas na v1**: são limites conhecidos, não correções prometi
 | Não há autenticação: qualquer cliente lê e importa dados de qualquer restaurante. **O projeto é só para uso local** | [`review_imports.py:48`](../src/mesaiq/api/routes/review_imports.py#L48), [`reviews.py:118`](../src/mesaiq/api/routes/reviews.py#L118) | A v1 é uma demonstração em uma máquina, com dados fictícios | Expor a API em uma rede, ter mais de um usuário ou usar dados reais |
 | A análise roda dentro da requisição, até 100 avaliações por vez, sem processo em segundo plano | [`review_analyses.py:52`](../src/mesaiq/api/routes/review_analyses.py#L52) | Os lotes são pequenos, e o que já foi analisado fica salvo se a requisição cair | Lotes que passem do tempo limite do cliente ou precisem rodar sozinhos |
 | Quando a cota do Gemini volta, o processamento não é retomado sozinho | [`process_pending_reviews.py`](../src/mesaiq/application/use_cases/process_pending_reviews.py) | O lote para sem gastar tentativas, e basta repetir o comando | A criação de um processo em segundo plano |
-| O consumo de tokens é registrado nas respostas, mas não na análise | [`gemini_adapter.py:243`](../src/mesaiq/infrastructure/ai/gemini_adapter.py#L243) | O painel do Google já mostra o consumo, e o volume é pequeno | Usar o nível pago ou precisar do custo por restaurante |
-| O servidor não detecta uma afirmação que distorce a fonte citada | [`citation_verifier.py:64`](../src/mesaiq/application/services/citation_verifier.py#L64) | Conferir o sentido exigiria outro modelo, que também erra; a fonte original aparece junto para quem lê conferir | Uma medição que mostre distorções frequentes ou o uso em decisões sem leitura humana |
+| O consumo de tokens é registrado nas respostas, mas não na análise | [`gemini_adapter.py:292`](../src/mesaiq/infrastructure/ai/gemini_adapter.py#L292) | O painel do Google já mostra o consumo, e o volume é pequeno | Usar o nível pago ou precisar do custo por restaurante |
+| O servidor não detecta uma afirmação que distorce a fonte citada | [`citation_verifier.py:64`](../src/mesaiq/application/services/citation_verifier.py#L64) | Conferir o sentido exige outro modelo, que também erra; a fonte original aparece junto para quem lê conferir | Em andamento na 1.1: a checagem existe, mas está desligada e ainda não foi medida |
 | A geração de vetores roda dentro da requisição, até 500 por vez | [`semantic_search.py:90`](../src/mesaiq/api/routes/semantic_search.py#L90) | O modelo é local, e cada lote de 16 é salvo e pode ser retomado | A criação de um processo em segundo plano |
 | A busca compara a pergunta com todos os vetores do restaurante, e o desempenho não foi medido em volume | [`embedding_repository.py:92`](../src/mesaiq/infrastructure/database/repositories/embedding_repository.py#L92) | A comparação exata não perde resultados e atende às centenas de avaliações da demonstração | Uma medição que mostre lentidão com milhares de avaliações |
 | A importação roda dentro da requisição e carrega o arquivo inteiro na memória, até o limite configurado | [`review_imports.py:90`](../src/mesaiq/api/routes/review_imports.py#L90) | O limite de tamanho protege a memória no uso local | Arquivos acima do limite ou várias importações ao mesmo tempo |

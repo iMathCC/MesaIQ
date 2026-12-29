@@ -166,7 +166,7 @@ uv run python -m evals.answers.score
 - Não há autenticação: o projeto é só para uso local. Não exponha a API na internet.
 - Não há rotas para editar ou apagar restaurantes.
 - A conferência das evidências garante só que o trecho existe na avaliação, não que ele sustenta o sentimento ou a categoria escolhidos pelo modelo.
-- A conferência das respostas garante que a fonte existe e que os números estão nela, não que ela sustenta a afirmação. Uma avaliação maliciosa ainda pode distorcer o texto. Os [detalhes](docs/ARCHITECTURE.md#27-respostas-com-fontes) dizem o que não é coberto.
+- A conferência das respostas garante que a fonte existe e que os números estão nela, não que ela sustenta a afirmação. Uma avaliação maliciosa ainda pode distorcer o texto. Há uma checagem opcional do sentido, desligada porque [ainda não foi medida](evals/support/README.md). Os [detalhes](docs/ARCHITECTURE.md#27-respostas-com-fontes) dizem o que não é coberto.
 - No MCP, os dados vão para o modelo do cliente e para a empresa que o oferece, e a conferência de citações **não vale** para o que ele escrever. O cliente pode ter outras ferramentas, como o terminal, que o MesaIQ não controla.
 - A importação, a análise e a geração de vetores rodam dentro da requisição; não há processamento em segundo plano.
 - A busca compara a pergunta com todos os vetores do restaurante e sempre devolve as mais próximas, mesmo que nenhuma responda à pergunta.

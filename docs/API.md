@@ -212,4 +212,4 @@ Trecho de uma resposta real do Gemini, com avaliações fictícias. É da primei
 }
 ```
 
-A resposta traz também `reviews`, com o texto original e a origem de cada avaliação citada, `metrics`, com os números calculados em SQL, e `warnings`, se faltarem análises ou vetores. Quando as avaliações não tratam do assunto, `status` é `no_data`. Cada pergunta é independente e leva no máximo 30 segundos. Se a resposta não passar na conferência, a API devolve 502.
+A resposta traz também `reviews`, com o texto original e a origem de cada avaliação citada, `metrics`, com os números calculados em SQL, e `warnings`, se faltarem análises ou vetores. Com a [checagem do sentido](ARCHITECTURE.md#27-respostas-com-fontes) ligada, `warnings` também diz quantas afirmações foram retiradas ou que o sentido não foi conferido. Quando as avaliações não tratam do assunto, `status` é `no_data`. Cada pergunta é independente e leva no máximo 30 segundos. Se a resposta não passar na conferência, a API devolve 502.

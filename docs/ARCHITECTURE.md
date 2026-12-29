@@ -225,17 +225,28 @@ O modelo não gera SQL. Uma ferramenta desconhecida, um argumento inválido, mai
 
 **O que a conferência não cobre:**
 
-- se a fonte sustenta o sentido da afirmação. "Não há críticas", citando uma avaliação real, passa;
+- se a fonte sustenta o sentido da afirmação. "Não há críticas", citando uma avaliação real, passa. A checagem opcional abaixo tenta cobrir isso;
 - "um" e "uma" sozinhos, "nenhum", ordinais, frações como "um terço" e termos vagos como "vários" ou "a maioria";
 - recortes que não são datas, como "à noite" ou "no delivery", ao lado de um número geral;
 - endereços disfarçados, como "loja ponto com", e perfis de redes sociais;
 - um número certo com o significado errado, como uma média igual a uma contagem citada.
 
+**Checagem do sentido (opcional, desligada por padrão).** Com `MESAIQ_SUPPORT_CHECK_ENABLED=true`, uma terceira chamada ao Gemini julga se as fontes sustentam cada afirmação que passou na conferência. **Ainda não há medição de quanto ela acerta**; o critério para ligá-la está em [`evals/support`](../evals/support/README.md).
+
+- Recebe todas as afirmações de uma vez, cada uma só com as fontes que cita, como JSON. Não recebe a pergunta nem as outras fontes, e não tem ferramentas.
+- Devolve, por afirmação, se é sustentada e o tipo de desvio, de uma lista fechada de sete. Nenhum texto livre é aceito.
+- O servidor exige exatamente um veredito por afirmação.
+- Uma afirmação não sustentada é retirada, e `warnings` diz quantas saíram. Se todas saírem, a resposta é recusada com 502, e não vira `no_data`.
+- Se a checagem falhar por erro, tempo ou formato, a resposta aparece com o aviso "O sentido das afirmações não foi conferido." Não há nova tentativa, e o limite de 30 segundos continua valendo para tudo.
+- O modelo é o mesmo das respostas, a menos que `MESAIQ_SUPPORT_CHECK_MODEL_NAME` diga outro. O prompt é o `support-v1`.
+
+É a opinião de um modelo, não uma prova: ele pode deixar passar uma distorção, retirar uma afirmação correta ou ser enganado por uma avaliação maliciosa. Com ela ligada, a ausência de aviso quer dizer que a checagem rodou, não que a resposta está certa. O servidor MCP não a usa.
+
 **Formato.** O modelo recebe os valores já em formato brasileiro ("3,16", "41,11%", "26") e os copia. Se o texto não disser o período de uma métrica, ele aparece junto dela na API, em `period`.
 
 **Sem dados.** O modelo responde `no_data` quando as avaliações não tratam do assunto, e a mensagem mostrada é fixa. Se todas as consultas voltarem vazias, a segunda chamada não acontece. Um total igual a zero é um resultado, não falta de dados. `warnings` avisa quando há avaliações sem análise ou sem vetor que as consultas usadas não enxergam.
 
-**Falhas.** O limite é de 30 segundos para a resposta inteira, sem nova tentativa. O carregamento do modelo de busca, no primeiro uso, entra nesse tempo; o cálculo em andamento na thread local não é interrompido. Nunca há resposta parcial:
+**Falhas.** O limite é de 30 segundos para a resposta inteira, sem nova tentativa. O carregamento do modelo de busca, no primeiro uso, entra nesse tempo; o cálculo em andamento na thread local não é interrompido. Fora a checagem do sentido, nunca há resposta parcial:
 
 | Situação | HTTP |
 | --- | --- |
@@ -254,12 +265,12 @@ Nenhuma destas medidas torna o sistema imune a prompt injection; elas se somam:
 - cada `evidence` precisa existir no texto da avaliação, ignorando só maiúsculas, espaços e forma Unicode. Se uma não existir, a análise inteira falha. Isso não prova que o trecho sustenta a classificação;
 - `error_summary` não guarda SQL, mensagens do banco nem mensagens do Google, que podem conter o texto da avaliação;
 - a pergunta e as avaliações vão ao Gemini como JSON, separadas das instruções, e nenhuma ferramenta existe depois que ele lê as avaliações;
-- o log de cada resposta tem só ferramentas, duração, tokens, status e código do erro;
+- o log de cada resposta tem só ferramentas, duração, tokens, status e código do erro. O da checagem do sentido tem também contagens e tipos de desvio;
 - a chave do Gemini e a URL do banco são `SecretStr`, lidas de variáveis `MESAIQ_*`.
 
 Uma avaliação maliciosa ainda pode distorcer o texto da resposta, esconder críticas ou provocar um `no_data` falso. As fontes exibidas ajudam quem lê a perceber, mas o servidor não detecta.
 
-**Dados enviados ao Google.** A análise envia o texto das avaliações. As respostas enviam a pergunta e as avaliações recuperadas. No nível gratuito, o Google pode usar esse conteúdo para melhorar produtos, com leitura por pessoas ([termos](https://ai.google.dev/gemini-api/terms)). Não use dados reais nele.
+**Dados enviados ao Google.** A análise envia o texto das avaliações. As respostas enviam a pergunta e as avaliações recuperadas. A checagem do sentido, se ligada, envia as afirmações e as fontes citadas. No nível gratuito, o Google pode usar esse conteúdo para melhorar produtos, com leitura por pessoas ([termos](https://ai.google.dev/gemini-api/terms)). Não use dados reais nele.
 
 A API **não tem autenticação**: quem a acessa pode ler e importar dados de qualquer restaurante.
 
