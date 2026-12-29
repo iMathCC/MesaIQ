@@ -4,7 +4,7 @@ from types import TracebackType
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from mesaiq.application.ports.unit_of_work import UnitOfWork
+from mesaiq.application.ports.unit_of_work import ReportUnitOfWork
 from mesaiq.infrastructure.database.repositories.analysis_repository import (
     SqlAlchemyAnalysisRepository,
 )
@@ -13,6 +13,9 @@ from mesaiq.infrastructure.database.repositories.embedding_repository import (
 )
 from mesaiq.infrastructure.database.repositories.import_job_repository import (
     SqlAlchemyImportJobRepository,
+)
+from mesaiq.infrastructure.database.repositories.priority_repository import (
+    SqlAlchemyPriorityRepository,
 )
 from mesaiq.infrastructure.database.repositories.restaurant_repository import (
     SqlAlchemyRestaurantRepository,
@@ -25,7 +28,7 @@ from mesaiq.infrastructure.database.repositories.statistics_repository import (
 )
 
 
-class SqlAlchemyUnitOfWork(UnitOfWork):
+class SqlAlchemyUnitOfWork(ReportUnitOfWork):
     """SQLAlchemy-backed Unit of Work for transactional management."""
 
     def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
@@ -40,6 +43,7 @@ class SqlAlchemyUnitOfWork(UnitOfWork):
         self.analyses = SqlAlchemyAnalysisRepository(self._session)
         self.embeddings = SqlAlchemyEmbeddingRepository(self._session)
         self.statistics = SqlAlchemyStatisticsRepository(self._session)
+        self.priorities = SqlAlchemyPriorityRepository(self._session)
         return self
 
     async def __aexit__(

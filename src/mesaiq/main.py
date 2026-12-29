@@ -16,6 +16,7 @@ from mesaiq.api.dependencies import (
 from mesaiq.api.errors import register_error_handlers
 from mesaiq.api.health import router as health_router
 from mesaiq.api.routes.answers import router as answers_router
+from mesaiq.api.routes.priorities import router as priorities_router
 from mesaiq.api.routes.restaurants import router as restaurants_router
 from mesaiq.api.routes.review_analyses import router as review_analyses_router
 from mesaiq.api.routes.review_imports import router as review_imports_router
@@ -110,6 +111,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.include_router(health_router, prefix="/api/v1")
     app.include_router(restaurants_router, prefix="/api/v1")
+    app.include_router(priorities_router, prefix="/api/v1")
     app.include_router(reviews_router, prefix="/api/v1")
     app.include_router(review_imports_router, prefix="/api/v1")
     app.include_router(review_analyses_router, prefix="/api/v1")

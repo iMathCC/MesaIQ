@@ -25,7 +25,7 @@ from mesaiq.infrastructure.database.models import ReviewEmbedding as EmbeddingRo
 _RATINGS = range(1, 6)
 
 
-def _current_analysis(config: AnalysisConfig) -> ColumnElement[bool]:
+def current_analysis(config: AnalysisConfig) -> ColumnElement[bool]:
     """Join condition. The table allows one analysis per review and configuration."""
     return and_(
         AnalysisModel.review_id == ReviewModel.id,
@@ -36,7 +36,7 @@ def _current_analysis(config: AnalysisConfig) -> ColumnElement[bool]:
     )
 
 
-def _percentage(count: ColumnElement[int], total: ColumnElement[int] | int) -> ColumnElement[Any]:
+def percentage(count: ColumnElement[int], total: ColumnElement[int] | int) -> ColumnElement[Any]:
     """Exact decimal division with two places, or NULL when there is nothing to divide by."""
     return func.round(cast(100 * count, Numeric) / func.nullif(total, 0), 2)
 
@@ -77,11 +77,11 @@ class SqlAlchemyStatisticsRepository:
         for sentiment in Sentiment:
             count = func.count().filter(AnalysisModel.overall_sentiment == sentiment.value)
             columns.append(count.label(f"{sentiment}_count"))
-            columns.append(_percentage(count, analyzed).label(f"{sentiment}_percentage"))
+            columns.append(percentage(count, analyzed).label(f"{sentiment}_percentage"))
         stmt = (
             select(*columns)
             .select_from(ReviewModel)
-            .outerjoin(AnalysisModel, _current_analysis(config))
+            .outerjoin(AnalysisModel, current_analysis(config))
             .where(_reviews_of(restaurant_id, period))
         )
         row = (await self._session.execute(stmt)).one()._mapping
@@ -102,7 +102,7 @@ class SqlAlchemyStatisticsRepository:
             await self._session.execute(
                 select(func.count())
                 .select_from(ReviewModel)
-                .join(AnalysisModel, _current_analysis(config))
+                .join(AnalysisModel, current_analysis(config))
                 .where(_reviews_of(restaurant_id, period))
             )
         ).scalar_one()
@@ -111,10 +111,10 @@ class SqlAlchemyStatisticsRepository:
             select(
                 AspectModel.category,
                 count.label("reviews"),
-                _percentage(count, analyzed).label("percentage"),
+                percentage(count, analyzed).label("percentage"),
             )
             .select_from(ReviewModel)
-            .join(AnalysisModel, _current_analysis(config))
+            .join(AnalysisModel, current_analysis(config))
             .join(AspectModel, AspectModel.analysis_id == AnalysisModel.id)
             .where(
                 _reviews_of(restaurant_id, period),
@@ -148,7 +148,7 @@ class SqlAlchemyStatisticsRepository:
                 func.count().filter(EmbeddingRow.review_id.is_(None)).label("without_vector"),
             )
             .select_from(ReviewModel)
-            .outerjoin(AnalysisModel, _current_analysis(config))
+            .outerjoin(AnalysisModel, current_analysis(config))
             .outerjoin(
                 EmbeddingRow,
                 and_(

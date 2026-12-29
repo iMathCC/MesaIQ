@@ -7,6 +7,7 @@ from mesaiq.application.ports.repositories import (
     AnalysisRepository,
     EmbeddingRepository,
     ImportJobRepository,
+    PriorityRepository,
     RestaurantRepository,
     ReviewRepository,
     StatisticsRepository,
@@ -39,3 +40,11 @@ class UnitOfWork(Protocol):
     async def rollback(self) -> None:
         """Rollback the current transaction."""
         ...
+
+
+class ReportUnitOfWork(UnitOfWork, Protocol):
+    """The unit of work of the monthly report, the only one that needs its repository."""
+
+    priorities: PriorityRepository
+
+    async def __aenter__(self) -> "ReportUnitOfWork": ...

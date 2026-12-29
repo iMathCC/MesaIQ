@@ -18,11 +18,14 @@ from mesaiq.application.dtos.embeddings import (
     ReviewVector,
     SearchHit,
 )
+from mesaiq.application.dtos.priorities import Criticism, CriticismEvidence, MonthCount
 from mesaiq.application.dtos.reviews import ReviewWithAnalysis
 from mesaiq.domain.entities.import_job import ImportJob
 from mesaiq.domain.entities.restaurant import Restaurant
 from mesaiq.domain.entities.review import Review
 from mesaiq.domain.entities.review_analysis import ReviewAnalysis
+from mesaiq.domain.enums import AspectCategory
+from mesaiq.domain.month import Month
 
 
 class AnalysisRejectedError(Exception):
@@ -259,4 +262,37 @@ class StatisticsRepository(Protocol):
         self, *, restaurant_id: UUID, config: AnalysisConfig, model: EmbeddingModel
     ) -> Coverage:
         """Count the reviews, and those without an analysis or a vector."""
+        ...
+
+
+class PriorityRepository(Protocol):
+    """Port for the monthly report, always within one restaurant.
+
+    Only COMPLETED analyses of the active configuration count as analyzed.
+    """
+
+    async def use_snapshot(self) -> None:
+        """Make the whole transaction see the database as it is now.
+
+        Must come before any other query of the unit of work.
+        """
+        ...
+
+    async def months(self, *, restaurant_id: UUID, config: AnalysisConfig) -> list[MonthCount]:
+        """Count the reviews of each month that has any, newest month first."""
+        ...
+
+    async def criticisms(
+        self, *, restaurant_id: UUID, config: AnalysisConfig, count: MonthCount
+    ) -> list[Criticism]:
+        """Count the reviews of the month that criticize each category.
+
+        Order: more reviews, lower average rating of them, order of AspectCategory.
+        """
+        ...
+
+    async def evidence(
+        self, *, restaurant_id: UUID, config: AnalysisConfig, month: Month, limit: int
+    ) -> dict[AspectCategory, list[CriticismEvidence]]:
+        """Return up to ``limit`` reviews per category: lowest rating, newest, then id."""
         ...
