@@ -1,7 +1,6 @@
 """Support evaluation with invented data: files, labeler, collection and results by hand."""
 
 import json
-import subprocess
 from collections import Counter
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
@@ -444,7 +443,6 @@ def test_the_test_set_is_only_collected_with_valid_labels(
     missing: int,
     error: str,
 ) -> None:
-    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
     path = tmp_path / "labels.jsonl"
     _label_test_set(path, wrong, doubts, missing)
     monkeypatch.setattr("evals.support.agreement.HUMAN_LABELS_PATH", path)
@@ -453,6 +451,16 @@ def test_the_test_set_is_only_collected_with_valid_labels(
         require_valid_labels()
     # The command shows the agreement without a collection, and fails when it is not valid.
     assert agreement_main() == (0 if error == "faça o commit" else 1)
+
+
+def test_valid_and_committed_labels_allow_the_collection(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "labels.jsonl"
+    _label_test_set(path, wrong=8, doubts=0)
+    monkeypatch.setattr("evals.support.agreement.HUMAN_LABELS_PATH", path)
+    monkeypatch.setattr("evals.support.collect._committed", lambda _: True)
+    require_valid_labels()
 
 
 def test_incomplete_or_foreign_results_are_refused() -> None:
