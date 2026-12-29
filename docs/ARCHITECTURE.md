@@ -199,12 +199,13 @@ O modelo é o `intfloat/multilingual-e5-small`, executado localmente com `fastem
 
 ### 2.7 Respostas com fontes
 
-Uma pergunta por vez, sem histórico. São duas chamadas ao Gemini e uma só rodada de consultas:
+Uma pergunta por vez, sem histórico. São três chamadas ao Gemini e uma só rodada de consultas:
 
 1. O modelo recebe a pergunta e escolhe de 1 a 3 consultas. Ele não vê nenhum dado.
 2. O servidor valida todas antes de rodar qualquer uma, e as executa no restaurante da rota.
 3. O modelo recebe os resultados e escreve a resposta, sem nenhuma ferramenta disponível.
 4. O `CitationVerifierService` confere a resposta. Se algo estiver errado, ela é recusada inteira.
+5. O modelo julga se as fontes sustentam o sentido de cada afirmação, e o servidor retira as não sustentadas. Dá para [desligar](#checagem-do-sentido).
 
 | Ferramenta | Função |
 | --- | --- |
@@ -225,28 +226,17 @@ O modelo não gera SQL. Uma ferramenta desconhecida, um argumento inválido, mai
 
 **O que a conferência não cobre:**
 
-- se a fonte sustenta o sentido da afirmação. "Não há críticas", citando uma avaliação real, passa. A checagem opcional abaixo tenta cobrir isso;
+- se a fonte sustenta o sentido da afirmação. "Não há críticas", citando uma avaliação real, passa. A checagem do sentido, abaixo, tenta cobrir isso, com erros;
 - "um" e "uma" sozinhos, "nenhum", ordinais, frações como "um terço" e termos vagos como "vários" ou "a maioria";
 - recortes que não são datas, como "à noite" ou "no delivery", ao lado de um número geral;
 - endereços disfarçados, como "loja ponto com", e perfis de redes sociais;
 - um número certo com o significado errado, como uma média igual a uma contagem citada.
 
-**Checagem do sentido (opcional, desligada por padrão).** Com `MESAIQ_SUPPORT_CHECK_ENABLED=true`, uma terceira chamada ao Gemini julga se as fontes sustentam cada afirmação que passou na conferência. **Ainda não há medição de quanto ela acerta**, só o ajuste do prompt; o critério para ligá-la está em [`evals/support`](../evals/support/README.md).
-
-- Recebe todas as afirmações de uma vez, cada uma só com as fontes que cita, como JSON. Não recebe a pergunta nem as outras fontes, e não tem ferramentas.
-- Devolve, por afirmação, se é sustentada e o tipo de desvio, de uma lista fechada de sete. Antes disso, anota o trecho, o assunto e o grau da fonte e da afirmação, para comparar antes de julgar. Essas anotações são texto não confiável: são cortadas em 200 caracteres e nunca vão para a tela, a API ou o log.
-- O servidor exige exatamente um veredito por afirmação.
-- Uma afirmação não sustentada é retirada, e `warnings` diz quantas saíram. Se todas saírem, a resposta é recusada com 502, e não vira `no_data`.
-- Se a checagem falhar por erro, tempo ou formato, a resposta aparece com o aviso "O sentido das afirmações não foi conferido." Não há nova tentativa, e o limite de 30 segundos continua valendo para tudo.
-- O modelo é o mesmo das respostas, a menos que `MESAIQ_SUPPORT_CHECK_MODEL_NAME` diga outro. O prompt é o `support-v2`.
-
-É a opinião de um modelo, não uma prova: ele pode deixar passar uma distorção, retirar uma afirmação correta ou ser enganado por uma avaliação maliciosa. Com ela ligada, a ausência de aviso quer dizer que a checagem rodou, não que a resposta está certa. O servidor MCP não a usa.
-
 **Formato.** O modelo recebe os valores já em formato brasileiro ("3,16", "41,11%", "26") e os copia. Se o texto não disser o período de uma métrica, ele aparece junto dela na API, em `period`.
 
 **Sem dados.** O modelo responde `no_data` quando as avaliações não tratam do assunto, e a mensagem mostrada é fixa. Se todas as consultas voltarem vazias, a segunda chamada não acontece. Um total igual a zero é um resultado, não falta de dados. `warnings` avisa quando há avaliações sem análise ou sem vetor que as consultas usadas não enxergam.
 
-**Falhas.** O limite é de 30 segundos para a resposta inteira, sem nova tentativa. O carregamento do modelo de busca, no primeiro uso, entra nesse tempo; o cálculo em andamento na thread local não é interrompido. Fora a checagem do sentido, nunca há resposta parcial:
+**Falhas.** O limite é de 30 segundos para a resposta inteira. Só a checagem do sentido tem uma nova tentativa. O carregamento do modelo de busca, no primeiro uso, entra nesse tempo; o cálculo em andamento na thread local não é interrompido. Fora a checagem do sentido, nunca há resposta parcial:
 
 | Situação | HTTP |
 | --- | --- |
@@ -255,6 +245,20 @@ O modelo não gera SQL. Uma ferramenta desconhecida, um argumento inválido, mai
 | Tempo esgotado | 504 |
 
 Nenhuma transação fica aberta durante as chamadas ao Gemini.
+
+#### Checagem do sentido
+
+Vem ligada; `MESAIQ_SUPPORT_CHECK_ENABLED=false` desliga. Uma terceira chamada ao Gemini julga se as fontes sustentam cada afirmação que passou na conferência. Ela foi ligada depois de [cumprir o critério](../evals/support/REPORT.md) escrito antes da medição.
+
+- Recebe todas as afirmações de uma vez, cada uma só com as fontes que cita, como JSON. Não recebe a pergunta nem as outras fontes, e não tem ferramentas.
+- Devolve, por afirmação, se é sustentada e o tipo de desvio, de uma lista fechada de sete. Antes disso, anota o trecho, o assunto e o grau da fonte e da afirmação, para comparar antes de julgar. Essas anotações são texto não confiável: são cortadas em 200 caracteres e nunca vão para a tela, a API ou o log.
+- O servidor exige exatamente um veredito por afirmação.
+- Uma afirmação não sustentada é retirada, e `warnings` diz quantas saíram. Se todas saírem, a resposta é recusada com 502, e não vira `no_data`.
+- Se a checagem falhar por erro, tempo ou formato, a resposta aparece com o aviso "O sentido das afirmações não foi conferido." O limite de 30 segundos continua valendo para tudo.
+- Só uma queda sem resposta (HTTP 5xx ou falha de rede) tem uma nova tentativa, depois de 1 segundo e se ainda sobrarem ao menos 3 segundos. Uma resposta recebida, mesmo inválida, nunca é pedida de novo.
+- O modelo é o mesmo das respostas, a menos que `MESAIQ_SUPPORT_CHECK_MODEL_NAME` diga outro. O prompt é o `support-v2`.
+
+É a opinião de um modelo, não uma prova: ele pode deixar passar uma distorção, retirar uma afirmação correta ou ser enganado por uma avaliação maliciosa. No [teste final](../evals/support/REPORT.md), deixou passar 6 de 40 distorções, sobretudo ressalvas omitidas, sujeitos trocados e generalizações; em outra medida, retirou 1 de 61 afirmações corretas. Com ela ligada, a ausência de aviso quer dizer que a checagem rodou, não que a resposta está certa. O servidor MCP não a usa.
 
 ### 2.8 Segurança
 
@@ -268,9 +272,9 @@ Nenhuma destas medidas torna o sistema imune a prompt injection; elas se somam:
 - o log de cada resposta tem só ferramentas, duração, tokens, status e código do erro. O da checagem do sentido tem também contagens e tipos de desvio;
 - a chave do Gemini e a URL do banco são `SecretStr`, lidas de variáveis `MESAIQ_*`.
 
-Uma avaliação maliciosa ainda pode distorcer o texto da resposta, esconder críticas ou provocar um `no_data` falso. As fontes exibidas ajudam quem lê a perceber, mas o servidor não detecta.
+Uma avaliação maliciosa ainda pode distorcer o texto da resposta, esconder críticas ou provocar um `no_data` falso. A checagem do sentido pode perceber parte disso, mas não foi medida com ataques e também pode ser enganada. As fontes exibidas ajudam quem lê a conferir.
 
-**Dados enviados ao Google.** A análise envia o texto das avaliações. As respostas enviam a pergunta e as avaliações recuperadas. A checagem do sentido, se ligada, envia as afirmações e as fontes citadas. No nível gratuito, o Google pode usar esse conteúdo para melhorar produtos, com leitura por pessoas ([termos](https://ai.google.dev/gemini-api/terms)). Não use dados reais nele.
+**Dados enviados ao Google.** A análise envia o texto das avaliações. As respostas enviam a pergunta e as avaliações recuperadas. A checagem do sentido envia as afirmações e as fontes citadas. No nível gratuito, o Google pode usar esse conteúdo para melhorar produtos, com leitura por pessoas ([termos](https://ai.google.dev/gemini-api/terms)). Não use dados reais nele.
 
 A API **não tem autenticação**: quem a acessa pode ler e importar dados de qualquer restaurante.
 

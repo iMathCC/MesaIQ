@@ -13,7 +13,7 @@ As regras abaixo valem para todo o projeto, inclusive para o que ainda não foi 
 | Respostas com fontes, uma pergunta por vez, com ferramentas e `CitationVerifierService` | Existe |
 | Servidor MCP só de leitura, por stdio (`src/mesaiq/mcp/`) | Existe |
 | Interface Gradio de uma pergunta por vez, opcional e desligada por padrão (`src/mesaiq/presentation/`) | Existe, ainda não lançada |
-| Checagem opcional do sentido das respostas (`SupportCheckerService`), desligada por padrão | Existe, sem medição e ainda não lançada |
+| Checagem do sentido das respostas (`SupportCheckerService`), ligada por padrão e opcional | Existe, [medida](evals/support/REPORT.md) e ainda não lançada |
 | Chatbot com histórico e painel de métricas | Fora da v1 |
 
 A versão atual é a 1.0.0. O estado fica em `docs/ROADMAP.md`. Atualize esta tabela quando ele mudar.
@@ -92,7 +92,8 @@ A versão atual é a 1.0.0. O estado fica em `docs/ROADMAP.md`. Atualize esta ta
    - Há uma só rodada, com até 3 consultas. A chamada que escreve a resposta não tem nenhuma ferramenta disponível.
    - Uma citação, um número ou uma consulta inválida recusa a resposta inteira.
    - A checagem do sentido, se ligada, é a única que pode retirar afirmações, sempre com aviso. Se todas saírem, a resposta é recusada. Se ela falhar, a resposta aparece com o aviso de que o sentido não foi conferido. Nunca apresente como conferido o que não foi.
-   - Não ligue a checagem por padrão sem uma medição que cumpra o critério de `evals/support/README.md`.
+   - A checagem é a opinião de um modelo e erra nos dois sentidos: não escreva que ela garante a verdade. Só uma queda sem resposta tem uma nova tentativa, uma única vez.
+   - Mudar o prompt ou o modelo da checagem exige outra medição que cumpra o critério de `evals/support/README.md`. O conjunto `test` atual já foi visto: use itens novos.
    - Os logs das respostas têm só ferramentas, duração, tokens, status e código do erro. Os da checagem têm também contagens e tipos de desvio.
    - O `restaurant_id` é injetado pela aplicação e não confiado ao modelo.
    - O assistente utiliza o identificador canônico interno `review_id` para referenciar evidências estruturadas nas ferramentas.

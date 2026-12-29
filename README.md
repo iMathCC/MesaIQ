@@ -19,13 +19,15 @@ O MesaIQ importa avaliações de restaurantes por CSV e usa um LLM (Google Gemin
 | Análise: sentimento certo | 86.8% (33/38) | 50 avaliações, 12 delas mistas e fora desta conta | [análise](evals/REPORT.md) |
 | Busca: ao menos uma avaliação relevante entre as 5 primeiras | 100.0% (20/20); a busca por palavras, 55.0% (11/20) | 20 perguntas em 200 avaliações | [busca](evals/search/REPORT.md) |
 | Respostas: afirmações sustentadas pelas fontes | 95.3% (61/64) | 40 perguntas | [respostas](evals/answers/REPORT.md) |
+| Checagem do sentido: distorções detectadas | 85.0% (34/40); afirmações fiéis barradas por engano, 0.0% (0/40) | 40 pares de afirmações, uma fiel e uma distorcida | [checagem](evals/support/REPORT.md) |
 
 Como ler estes números:
 
 - **Os dados são fictícios e os casos são poucos.** Avaliações e perguntas foram geradas por IA. Nada aqui garante o mesmo com clientes reais.
 - **Análise:** responder sempre "negativo" acertaria 50.0% (19/38). Dos 5 erros, 3 são chamadas que falharam por HTTP 503 do Gemini.
 - **Busca:** metade das perguntas foi escrita sem os termos principais das avaliações, o que por construção desfavorece a busca por palavras. Nelas ela acertou 1 de 10; nas outras, as duas acertaram 10 de 10.
-- **Respostas:** os rótulos foram sugeridos por uma IA e validados por mim, já vendo a sugestão. Isso favorece a concordância e não equivale a uma rotulagem humana independente.
+- **Respostas:** os rótulos foram sugeridos por uma IA e validados por mim, já vendo a sugestão. Isso favorece a concordância e não equivale a uma rotulagem humana independente. Os 95.3% foram medidos **sem** a checagem do sentido, que veio depois.
+- **Checagem do sentido:** a IA escreveu os pares, e eu rotulei os 80 itens sem ver o rótulo esperado; concordei em 72. Com 40 distorções, o intervalo de confiança de 95% da detecção vai de 70.9% a 92.9%.
 
 ## Destaques técnicos
 
@@ -36,6 +38,7 @@ Como ler estes números:
 - **Importação que pode ser repetida.** Linhas inválidas são rejeitadas sem derrubar o arquivo, e avaliações já importadas são ignoradas. Cada importação registra quantas linhas entraram, foram ignoradas e foram rejeitadas. [`import_reviews.py`](src/mesaiq/application/use_cases/import_reviews.py)
 - **A busca não mistura restaurantes.** O filtro por restaurante acontece no SQL, antes de ordenar e limitar. [`embedding_repository.py`](src/mesaiq/infrastructure/database/repositories/embedding_repository.py)
 - **Resposta sem fonte não sai.** O modelo escolhe entre quatro consultas de leitura e escreve a resposta. O servidor confere se cada fonte foi recuperada naquela pergunta e se os números estão nela. Se algo falhar, a resposta inteira é recusada. [`citation_verifier.py`](src/mesaiq/application/services/citation_verifier.py)
+- **O sentido também é checado, por outro modelo.** Outra chamada ao Gemini compara cada afirmação com as fontes que ela cita, e o servidor retira as que elas não sustentam. É uma opinião, não uma prova: ela erra nos dois sentidos. Só foi ligada depois de cumprir um critério escrito antes da medição. [`support_checker.py`](src/mesaiq/application/services/support_checker.py)
 - **O servidor MCP não consegue escrever.** São duas barreiras, testadas uma sem a outra: toda transação é `READ ONLY`, e o usuário do banco só tem `SELECT`. O servidor confere o usuário e se recusa a iniciar com um que possa escrever. [`read_only.py`](src/mesaiq/infrastructure/database/read_only.py)
 
 ## Arquitetura
@@ -166,7 +169,7 @@ uv run python -m evals.answers.score
 - Não há autenticação: o projeto é só para uso local. Não exponha a API na internet.
 - Não há rotas para editar ou apagar restaurantes.
 - A conferência das evidências garante só que o trecho existe na avaliação, não que ele sustenta o sentimento ou a categoria escolhidos pelo modelo.
-- A conferência das respostas garante que a fonte existe e que os números estão nela, não que ela sustenta a afirmação. Uma avaliação maliciosa ainda pode distorcer o texto. Há uma checagem opcional do sentido, desligada porque [ainda não foi medida](evals/support/README.md). Os [detalhes](docs/ARCHITECTURE.md#27-respostas-com-fontes) dizem o que não é coberto.
+- A conferência das respostas garante que a fonte existe e que os números estão nela, não que ela sustenta a afirmação. Disso cuida a checagem do sentido, que é a opinião de um modelo: no teste, deixou passar 6 de 40 distorções e, em outra medida, retirou 1 de 61 afirmações corretas. Uma avaliação maliciosa ainda pode distorcer o texto. Se o Gemini não responder à checagem, a resposta aparece com um aviso. Os [detalhes](docs/ARCHITECTURE.md#27-respostas-com-fontes) dizem o que não é coberto.
 - No MCP, os dados vão para o modelo do cliente e para a empresa que o oferece, e a conferência de citações **não vale** para o que ele escrever. O cliente pode ter outras ferramentas, como o terminal, que o MesaIQ não controla.
 - A importação, a análise e a geração de vetores rodam dentro da requisição; não há processamento em segundo plano.
 - A busca compara a pergunta com todos os vetores do restaurante e sempre devolve as mais próximas, mesmo que nenhuma responda à pergunta.
