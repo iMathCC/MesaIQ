@@ -6,7 +6,12 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from mesaiq.api.dependencies import get_answer_provider, get_embedding_provider, get_uow_factory
+from mesaiq.api.dependencies import (
+    get_answer_provider,
+    get_embedding_provider,
+    get_support_provider,
+    get_uow_factory,
+)
 from mesaiq.config import Settings
 from mesaiq.main import create_app
 from tests.answer_fakes import ScriptedProvider
@@ -21,6 +26,7 @@ def client(settings: Settings) -> Iterator[TestClient]:
     app = create_app(settings)
     app.dependency_overrides[get_uow_factory] = lambda: _uow
     app.dependency_overrides[get_embedding_provider] = FakeEmbeddingProvider
+    app.dependency_overrides[get_support_provider] = lambda: None  # it also needs the key
     with TestClient(app) as test_client:
         yield test_client
 
@@ -43,6 +49,7 @@ def test_longest_question_without_reviews(client: TestClient) -> None:
 
 
 def test_without_a_key_it_answers_503(client: TestClient) -> None:
+    del client.app.dependency_overrides[get_support_provider]  # type: ignore[attr-defined]
     response = client.post(f"{BASE}/answers", json={"question": "a"})
     assert response.status_code == 503
     assert response.json() == {"detail": "LLM provider is not configured."}

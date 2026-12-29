@@ -19,19 +19,22 @@ MesaIQ imports restaurant reviews from CSV files and uses an LLM (Google Gemini)
 | Analysis: correct sentiment | 86.8% (33/38) | 50 reviews; 12 are mixed and not counted here | [analysis](evals/REPORT.md) |
 | Search: at least one relevant review in the top 5 | 100.0% (20/20); keyword search, 55.0% (11/20) | 20 questions over 200 reviews | [search](evals/search/REPORT.md) |
 | Answers: statements supported by their sources | 95.3% (61/64) | 40 questions | [answers](evals/answers/REPORT.md) |
+| Meaning check: distortions detected | 85.0% (34/40); faithful statements blocked by mistake, 0.0% (0/40) | 40 pairs of statements, one faithful and one distorted | [check](evals/support/REPORT.md) |
 
 How to read these numbers:
 
 - **The data is fictional and the cases are few.** AI generated the reviews and the questions. Nothing here guarantees the same results with real customers.
 - **Analysis:** always answering "negative" would get 50.0% (19/38). Of the 5 errors, 3 are calls that failed with HTTP 503 from Gemini.
 - **Search:** half of the questions were written without the main words of the reviews, which puts keyword search at a disadvantage by design. It got 1 of 10 of those; on the others, both searches got 10 of 10.
-- **Answers:** an AI suggested the labels and I validated them, already seeing the suggestion. This favors agreement and is not the same as independent human labeling.
+- **Answers:** an AI suggested the labels and I validated them, already seeing the suggestion. This favors agreement and is not the same as independent human labeling. The 95.3% was measured **without** the meaning check, which came later.
+- **Meaning check:** AI wrote the pairs, and I labeled the 80 items without seeing the expected label; I agreed on 72. With 40 distortions, the 95% confidence interval for detection is 70.9% to 92.9%.
 
 ## Technical decisions
 
 - **The LLM never holds the database.** One short transaction reserves the review, the model is called outside any transaction, and another short transaction saves the result. [`process_pending_reviews.py`](src/mesaiq/application/use_cases/process_pending_reviews.py)
 - **Concurrent runs do not repeat work.** Reservations use `FOR UPDATE SKIP LOCKED`, and each attempt has an `attempt_id`. A late result, from an attempt that lost its reservation, is discarded. [`analysis_repository.py`](src/mesaiq/infrastructure/database/repositories/analysis_repository.py)
 - **No answer without sources.** The model picks from four read-only queries and writes the answer. The server checks that each source was retrieved for that question and that the numbers are in it. If any check fails, the whole answer is refused. [`citation_verifier.py`](src/mesaiq/application/services/citation_verifier.py)
+- **The meaning is also checked, in a separate call.** It compares each statement with the sources it cites, without receiving the question, and the server removes what they do not support. It is an opinion, not a proof: it can be wrong both ways and, by default, it comes from the same model that wrote the answer. It was only turned on after meeting a criterion written before the measurement. [`support_checker.py`](src/mesaiq/application/services/support_checker.py)
 - **Search does not mix restaurants.** The restaurant filter runs in SQL, before sorting and limiting. [`embedding_repository.py`](src/mesaiq/infrastructure/database/repositories/embedding_repository.py)
 - **The MCP server cannot write.** There are two independent barriers: every transaction is `READ ONLY`, and the database user only has `SELECT`. [`read_only.py`](src/mesaiq/infrastructure/database/read_only.py)
 
@@ -87,7 +90,7 @@ To go further, in Portuguese: [use it from Claude Code](docs/MCP.md) and [all AP
 ## Limitations
 
 - There is no authentication. Do not expose the API to the internet.
-- The server checks that a source exists and contains the numbers, not that it supports the statement. A malicious review can still distort the text.
+- The server checks that a source exists and contains the numbers, not that it supports the statement. A separate check covers the meaning, but it is the opinion of a model, not a proof. By default it is the same model that writes the answer, so it can repeat its own mistake. It [missed 6 of 40 distortions](evals/support/REPORT.md) in the test and, in a separate measure, removed 1 of 61 correct statements. A malicious review can still distort the text. If Gemini does not respond to this check, the answer is shown with a warning.
 - With MCP, the data goes to the client's model and to the company behind it, and the citation checks **do not apply** to what that model writes.
 - Import, analysis and embedding generation run inside the request.
 - Search always returns the closest reviews, even when none of them answers the question.

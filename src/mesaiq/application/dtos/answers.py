@@ -278,6 +278,9 @@ class Claim:
     metrics: list[Metric]
 
 
+SUPPORT_NOT_CHECKED_WARNING = "O sentido das afirmações não foi conferido."
+
+
 @dataclass(frozen=True)
 class Answer:
     """The verified answer. ``claims`` is empty when there is no data."""
@@ -290,3 +293,23 @@ class Answer:
     missing_vectors: bool
     tools: list[str]
     usage: TokenUsage
+    # Results of the optional check of the meaning. Both stay as they are when it is off.
+    unsupported_claims: int = 0
+    support_check_failed: bool = False
+
+    @property
+    def warnings(self) -> list[str]:
+        """Everything the reader must know about what is missing or was not checked."""
+        warnings = self.coverage.warnings(
+            analysis=self.missing_analysis, vectors=self.missing_vectors
+        )
+        if self.unsupported_claims == 1:
+            warnings.append("1 afirmação foi retirada, porque a fonte citada não a sustenta.")
+        elif self.unsupported_claims:
+            warnings.append(
+                f"{self.unsupported_claims} afirmações foram retiradas, "
+                "porque as fontes citadas não as sustentam."
+            )
+        if self.support_check_failed:
+            warnings.append(SUPPORT_NOT_CHECKED_WARNING)
+        return warnings

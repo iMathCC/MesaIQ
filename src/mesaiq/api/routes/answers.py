@@ -126,9 +126,7 @@ class AnswerResponse(BaseModel):
                 without_analysis=coverage.without_analysis,
                 without_vector=coverage.without_vector,
             ),
-            warnings=coverage.warnings(
-                analysis=answer.missing_analysis, vectors=answer.missing_vectors
-            ),
+            warnings=answer.warnings,
         )
 
 

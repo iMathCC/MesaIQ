@@ -187,7 +187,7 @@ A resposta traz as avaliações mais próximas em `items`, com o texto original 
 
 ## Perguntar e receber fontes
 
-Precisa da chave do Gemini e usa duas chamadas por pergunta. Gere antes as análises, para os números de sentimento, e os vetores, para a busca.
+Precisa da chave do Gemini e usa três chamadas por pergunta, ou quatro se o Gemini não responder à checagem do sentido. Com ela desligada, são duas. Gere antes as análises, para os números de sentimento, e os vetores, para a busca.
 
 > A pergunta e as avaliações recuperadas são enviadas ao Google. No nível gratuito, ele pode usar esse conteúdo para melhorar produtos, com leitura por pessoas. **Não envie dados reais de clientes.**
 
@@ -212,4 +212,4 @@ Trecho de uma resposta real do Gemini, com avaliações fictícias. É da primei
 }
 ```
 
-A resposta traz também `reviews`, com o texto original e a origem de cada avaliação citada, `metrics`, com os números calculados em SQL, e `warnings`, se faltarem análises ou vetores. Quando as avaliações não tratam do assunto, `status` é `no_data`. Cada pergunta é independente e leva no máximo 30 segundos. Se a resposta não passar na conferência, a API devolve 502.
+A resposta traz também `reviews`, com o texto original e a origem de cada avaliação citada, `metrics`, com os números calculados em SQL, e `warnings`, se faltarem análises ou vetores. Ele também diz quantas afirmações a [checagem do sentido](ARCHITECTURE.md#checagem-do-sentido) retirou, ou que o sentido não foi conferido. Essa checagem é a opinião de um modelo e pode errar: confira as fontes. Quando as avaliações não tratam do assunto, `status` é `no_data`. Cada pergunta é independente e leva no máximo 30 segundos. Se a resposta não passar na conferência, ou se a checagem retirar todas as afirmações, a API devolve 502.

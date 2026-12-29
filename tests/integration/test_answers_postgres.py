@@ -20,6 +20,7 @@ from mesaiq.api.routes.answers import NO_DATA_MESSAGE
 from mesaiq.application.dtos.analysis import AnalysisConfig, StopReason
 from mesaiq.application.dtos.answers import Evidence
 from mesaiq.application.dtos.embeddings import ReviewVector
+from mesaiq.application.dtos.support import ClaimComparison, ClaimVerdict, Deviation
 from mesaiq.application.ports.llm_provider import (
     LLMInvalidResponseError,
     LLMProviderError,
@@ -34,7 +35,7 @@ from mesaiq.infrastructure.database.models import Restaurant as RestaurantModel
 from mesaiq.infrastructure.database.models import ReviewAnalysis, ReviewAspect
 from mesaiq.infrastructure.database.unit_of_work import SqlAlchemyUnitOfWork
 from mesaiq.main import create_app
-from tests.answer_fakes import ScriptedProvider
+from tests.answer_fakes import ScriptedProvider, ScriptedSupport, verdict
 from tests.database_guard import validate_test_database_url
 from tests.embedding_fakes import FakeEmbeddingProvider, fake_vector
 
@@ -122,10 +123,11 @@ class Env:
         provider: ScriptedProvider,
         restaurant_id: UUID | None = None,
         timeout_seconds: float = 30,
+        support: ScriptedSupport | None = None,
     ) -> httpx.Response:
         app = create_app(self.settings)
         app.dependency_overrides[get_answer_question_use_case] = lambda: AnswerQuestionUseCase(
-            self.uow, provider, FakeEmbeddingProvider(), CONFIG, timeout_seconds
+            self.uow, provider, FakeEmbeddingProvider(), CONFIG, timeout_seconds, support
         )
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
@@ -629,3 +631,240 @@ async def test_logs_have_no_text(env: Env, caplog: pytest.LogCaptureFixture) -> 
     (line,) = [r.getMessage() for r in caplog.records if "Answer finished" in r.getMessage()]
     assert "status=answered error=- tools=search_reviews,get_review_metrics duration_ms=" in line
     assert "input_tokens=300 output_tokens=30" in line
+
+
+# --- check of the meaning ------------------------------------------------------------
+
+NOT_CHECKED = "O sentido das afirmações não foi conferido."
+CHANGED = Deviation.CHANGED_SUBJECT
+
+
+def _two_claims(env: Env) -> ScriptedProvider:
+    return ScriptedProvider(
+        [SEARCH],
+        answered(
+            claim("Uma pizza chegou fria.", [env.reviews[1]]),
+            claim("O garçom serviu uma pizza ótima.", [env.reviews[0]]),
+        ),
+    )
+
+
+def _support_log(caplog: pytest.LogCaptureFixture) -> list[str]:
+    messages = [record.getMessage() for record in caplog.records]
+    return [message for message in messages if "Support check finished" in message]
+
+
+async def test_supported_answers_do_not_change(env: Env) -> None:
+    unchecked = await env.ask(_two_claims(env))
+    support = ScriptedSupport()
+    checked = await env.ask(_two_claims(env), support=support)
+    assert (checked.status_code, checked.json()) == (200, unchecked.json())
+    # One call, and each statement goes with its own source only.
+    ((first, second),) = support.received
+    assert [review.id for review in first.reviews] == [env.reviews[1]]
+    assert [review.id for review in second.reviews] == [env.reviews[0]]
+
+
+async def test_unsupported_claims_are_removed_with_their_sources(env: Env) -> None:
+    support = ScriptedSupport([verdict(2, CHANGED), verdict(1)])  # the order does not matter
+    body = (await env.ask(_two_claims(env), support=support)).json()
+    assert [found["text"] for found in body["claims"]] == ["Uma pizza chegou fria."]
+    assert [review["id"] for review in body["reviews"]] == [str(env.reviews[1])]
+    assert body["warnings"][1:] == [
+        "1 afirmação foi retirada, porque a fonte citada não a sustenta."
+    ]
+
+
+async def test_an_answer_without_supported_claims_is_refused(
+    env: Env, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO)
+    support = ScriptedSupport([verdict(1, CHANGED), verdict(2, Deviation.GENERALIZATION)])
+    response = await env.ask(_two_claims(env), support=support)
+    assert response.status_code == 502
+    assert set(response.json()) == {"detail"}
+    assert "error=no_supported_claim" in caplog.text
+    assert "input_tokens=350 output_tokens=35" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "verdicts",
+    [
+        [],
+        [verdict(1)],
+        [verdict(1), verdict(2), verdict(3)],
+        [verdict(1), verdict(1)],
+        [verdict(1), verdict(2), verdict(2, CHANGED)],
+        [verdict(0), verdict(1)],
+    ],
+)
+async def test_wrong_verdicts_remove_nothing_and_say_it_was_not_checked(
+    env: Env, verdicts: list[ClaimVerdict]
+) -> None:
+    body = (await env.ask(_two_claims(env), support=ScriptedSupport(verdicts))).json()
+    assert len(body["claims"]) == 2
+    assert body["warnings"][1:] == [NOT_CHECKED]
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        LLMProviderError("Gemini API error (HTTP 503, UNAVAILABLE)"),
+        LLMRefusedError("Gemini API error (HTTP 429)", StopReason.QUOTA_EXCEEDED),
+        LLMTimeoutError("Gemini request failed: TimeoutError"),
+        LLMInvalidResponseError("Gemini returned an empty response"),
+        RuntimeError("segredo"),
+    ],
+)
+async def test_a_failed_check_keeps_the_answer_with_a_warning(
+    env: Env, error: Exception, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO)
+    support = ScriptedSupport(during=_raise(error))
+    response = await env.ask(_two_claims(env), support=support)
+    assert response.status_code == 200
+    assert len(response.json()["claims"]) == 2
+    assert response.json()["warnings"][1:] == [NOT_CHECKED]
+    assert len(support.received) == 1  # nothing is retried
+    assert "segredo" not in caplog.text
+
+
+def _down() -> LLMProviderError:
+    return LLMProviderError("Gemini API error (HTTP 503, UNAVAILABLE)", no_response=True)
+
+
+def _in_order(*errors: Exception | None) -> Callable[[], Awaitable[None]]:
+    pending = list(errors)
+
+    async def hook() -> None:
+        if error := pending.pop(0):
+            raise error
+
+    return hook
+
+
+@pytest.mark.parametrize(
+    ("errors", "seconds", "calls", "checked"),
+    [
+        ([_down(), None], 30, 2, True),  # down, then it works
+        ([_down(), _down()], 30, 2, False),  # down twice: never a third call
+        ([_down()], 2.5, 1, False),  # not enough time for another call
+        ([LLMInvalidResponseError("Gemini returned an empty response")], 30, 1, False),
+        ([LLMTimeoutError("Gemini request failed: ReadTimeout")], 30, 1, False),
+    ],
+)
+async def test_only_a_check_without_a_response_is_tried_once_more(
+    env: Env,
+    caplog: pytest.LogCaptureFixture,
+    errors: list[Exception | None],
+    seconds: float,
+    calls: int,
+    checked: bool,
+) -> None:
+    caplog.set_level(logging.INFO)
+    support = ScriptedSupport([verdict(1), verdict(2, CHANGED)], during=_in_order(*errors))
+    response = await env.ask(_two_claims(env), timeout_seconds=seconds, support=support)
+    assert response.status_code == 200
+    assert len(support.received) == calls
+    assert len(response.json()["claims"]) == (1 if checked else 2)
+    assert (NOT_CHECKED in response.json()["warnings"]) != checked
+    (line,) = _support_log(caplog)
+    assert f"attempts={calls} " in line
+
+
+async def test_missing_verdicts_are_not_asked_for_again(env: Env) -> None:
+    support = ScriptedSupport([verdict(1)])
+    body = (await env.ask(_two_claims(env), support=support)).json()
+    assert NOT_CHECKED in body["warnings"]
+    assert len(support.received) == 1
+
+
+async def test_the_check_ends_at_the_time_limit_and_the_answer_is_kept(env: Env) -> None:
+    async def slow() -> None:
+        await asyncio.sleep(10)
+
+    start = asyncio.get_running_loop().time()
+    response = await env.ask(
+        _two_claims(env), timeout_seconds=1.5, support=ScriptedSupport(during=slow)
+    )
+    assert asyncio.get_running_loop().time() - start < 5
+    assert response.status_code == 200
+    assert response.json()["warnings"][1:] == [NOT_CHECKED]
+
+
+async def test_no_data_is_not_checked(env: Env) -> None:
+    support = ScriptedSupport()
+    provider = ScriptedProvider([SEARCH], NO_DATA)
+    assert (await env.ask(provider, support=support)).json()["status"] == "no_data"
+    assert support.received == []
+
+
+async def test_refused_citations_are_not_checked(env: Env) -> None:
+    support = ScriptedSupport()
+    provider = ScriptedProvider([SEARCH], answered(claim("Foram 77 pizzas.", [env.reviews[1]])))
+    assert (await env.ask(provider, support=support)).status_code == 502
+    assert support.received == []
+
+
+@pytest.mark.parametrize(
+    "tool", ["get_review_metrics", "get_top_issues", "search_reviews", "get_review_details"]
+)
+async def test_the_four_tools_are_checked_with_their_own_sources(env: Env, tool: str) -> None:
+    review = env.reviews[1]
+    by_tool: dict[str, dict[str, Any]] = {
+        "search_reviews": {"query": "pizza fria", "limit": 2},
+        "get_review_details": {"review_id": str(review)},
+    }
+    arguments = by_tool.get(tool, {})
+    is_metric = tool in ("get_review_metrics", "get_top_issues")
+
+    def draft(evidence: Evidence) -> dict[str, Any]:
+        if is_metric:
+            return answered(claim("Há críticas.", metrics=[next(iter(evidence.metrics))]))
+        return answered(claim("Uma pizza chegou fria.", [review]))
+
+    support = ScriptedSupport()
+    response = await env.ask(ScriptedProvider([(tool, arguments)], draft), support=support)
+    assert response.status_code == 200
+    ((sent,),) = support.received
+    assert (len(sent.metrics), len(sent.reviews)) == ((1, 0) if is_metric else (0, 1))
+
+
+async def test_the_check_logs_only_counts_and_costs(
+    env: Env, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    support = ScriptedSupport([verdict(1), verdict(2, CHANGED)])
+    assert (await env.ask(_two_claims(env), support=support)).status_code == 200
+    (line,) = _support_log(caplog)
+    assert (
+        "status=checked error=- attempts=1 claims=2 unsupported=1 deviations=changed_subject:1 "
+        in line
+    )
+    assert "input_tokens=50 output_tokens=5" in line
+    for text in ("segredo", "pizza", "garçom", "demorou"):
+        assert text not in caplog.text
+
+
+async def test_the_notes_of_the_model_never_leave_the_server(
+    env: Env, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    notes = ClaimComparison(**dict.fromkeys(ClaimComparison.model_fields, "nota sigilosa"))
+    verdicts = [
+        found.model_copy(update={"comparison": notes})
+        for found in (verdict(1), verdict(2, CHANGED))
+    ]
+    response = await env.ask(_two_claims(env), support=ScriptedSupport(verdicts))
+    assert len(response.json()["claims"]) == 1
+    assert "sigilosa" not in response.text + caplog.text
+
+
+async def test_without_the_check_nothing_is_logged_or_warned(
+    env: Env, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    body = (await env.ask(_two_claims(env))).json()
+    assert len(body["claims"]) == 2
+    assert NOT_CHECKED not in body["warnings"]
+    assert _support_log(caplog) == []

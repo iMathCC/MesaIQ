@@ -1,5 +1,6 @@
 """The HTML of the page: what is shown, and that untrusted text is never active."""
 
+from dataclasses import replace
 from html.parser import HTMLParser
 
 import pytest
@@ -92,6 +93,16 @@ def test_warnings_of_an_incomplete_answer(claims: list[Claim]) -> None:
     left, _ = _pages(answer(*claims, coverage=Coverage(31, 4, 3), analysis=True, vectors=True))
     assert "Resposta incompleta: 4 de 31 avaliações" in left.text
     assert "Resposta incompleta: 3 de 31 avaliações" in left.text
+
+
+def test_warnings_of_the_check_of_the_meaning() -> None:
+    good = answer(Claim("Boa.", [review("Boa.")], []))
+    left, _ = _pages(replace(good, unsupported_claims=2))
+    assert "Resposta incompleta: 2 afirmações foram retiradas" in left.text
+    # Nothing is missing in this case: the warning must not say so.
+    left, _ = _pages(replace(good, support_check_failed=True))
+    assert "O sentido das afirmações não foi conferido." in left.text
+    assert "incompleta" not in left.text
 
 
 @pytest.mark.parametrize("text", MALICIOUS)

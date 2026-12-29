@@ -10,11 +10,15 @@ class LLMProviderError(Exception):
     """The provider call failed (network, quota, timeout, server error).
 
     The message must never carry text of the request or of the provider. ``usage`` has the
-    tokens already spent, when known.
+    tokens already spent, when known. ``no_response`` says that the server failed or was not
+    reached (HTTP 5xx, network), so the same request may work now.
     """
 
-    def __init__(self, message: str, *, usage: TokenUsage | None = None) -> None:
+    def __init__(
+        self, message: str, *, usage: TokenUsage | None = None, no_response: bool = False
+    ) -> None:
         super().__init__(message)
+        self.no_response = no_response
         self.usage = usage or TokenUsage()
 
 

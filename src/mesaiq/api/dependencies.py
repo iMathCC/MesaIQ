@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from mesaiq.application.dtos.analysis import AnalysisConfig
 from mesaiq.application.ports.answer_provider import AnswerProvider
 from mesaiq.application.ports.embedding_provider import EmbeddingProvider
+from mesaiq.application.ports.support_provider import SupportProvider
 from mesaiq.application.ports.unit_of_work import UnitOfWork
 from mesaiq.application.use_cases.answer_question import (
     ANSWER_TIMEOUT_SECONDS,
@@ -34,6 +35,7 @@ from mesaiq.infrastructure.ai.gemini_adapter import (
     PROVIDER_NAME,
     GeminiAnswerAdapter,
     GeminiLLMAdapter,
+    GeminiSupportAdapter,
 )
 from mesaiq.infrastructure.database.unit_of_work import SqlAlchemyUnitOfWork
 from mesaiq.infrastructure.parsers.csv_review_parser import CsvReviewParserImpl
@@ -179,14 +181,28 @@ def get_answer_provider(
     )
 
 
+def get_support_provider(
+    settings: Annotated[Settings, Depends(get_settings_dep)],
+) -> SupportProvider | None:
+    """Provide the model that checks the answers; None when the check is off."""
+    if not settings.support_check_enabled:
+        return None
+    return GeminiSupportAdapter(
+        api_key=_gemini_api_key(settings),
+        model_name=settings.support_model_name,
+        request_timeout_seconds=ANSWER_TIMEOUT_SECONDS,
+    )
+
+
 def get_answer_question_use_case(
     uow_factory: Annotated[Callable[[], UnitOfWork], Depends(get_uow_factory)],
     provider: Annotated[AnswerProvider, Depends(get_answer_provider)],
     embeddings: Annotated[EmbeddingProvider, Depends(get_embedding_provider)],
     config: Annotated[AnalysisConfig, Depends(get_analysis_config)],
+    support: Annotated[SupportProvider | None, Depends(get_support_provider)],
 ) -> AnswerQuestionUseCase:
     """Assemble the use case that answers questions with sources."""
-    return AnswerQuestionUseCase(uow_factory, provider, embeddings, config)
+    return AnswerQuestionUseCase(uow_factory, provider, embeddings, config, support=support)
 
 
 # The interface at /app is mounted, so its events do not go through ``Depends``.
@@ -209,4 +225,5 @@ def build_answer_question_use_case(app: FastAPI) -> AnswerQuestionUseCase | None
         provider,
         app.state.embedding_provider,
         get_analysis_config(settings),
+        get_support_provider(settings),
     )
