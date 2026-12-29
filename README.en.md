@@ -6,11 +6,11 @@
 
 MesaIQ imports restaurant reviews from CSV files and uses an LLM (Google Gemini) to extract the sentiment, a summary and the aspects mentioned. It then answers questions about them, with numbers calculated in SQL and the original reviews as sources. An MCP client, such as Claude Code, can also query the data.
 
-![Claude Code terminal with two questions to MesaIQ, in Portuguese. First, the average rating in August 2026 is 2.77, over 31 reviews. Second, asked whether the restaurant takes meal vouchers, it answers that there is no data about it.](docs/demo-mcp.png)
+![MesaIQ web page with three questions about a fictional restaurant, in Portuguese. About the waiters' service, four numbered statements, each linked to the review it cites. About the average rating in August 2026, 2.77, over 31 reviews. About meal vouchers, a message that there is no data.](docs/demo-ui.gif)
 
-*Claude Code querying MesaIQ through MCP, with fictional data. Excerpts from a single conversation, in Portuguese.*
+*Web interface with the real Gemini and fictional data, in Portuguese. The wait for the answers was shortened.*
 
-**Status:** v1.0.0. This is a portfolio project, for local use and with fictional data. The API has no authentication. The reviews, the prompts and the other documents are in Portuguese.
+**Status:** v1.1.0. This is a portfolio project, for local use and with fictional data. The API has no authentication. The reviews, the prompts and the other documents are in Portuguese.
 
 ## Results
 
@@ -73,7 +73,7 @@ If port 5433 is in use, change `POSTGRES_PORT` and the port in `MESAIQ_DATABASE_
 
 ### Web interface
 
-An optional page, in Portuguese, answers one question at a time and shows the sources next to the answer. It is off by default and **not part of v1.0.0**. With the demo database ready and `MESAIQ_GEMINI_API_KEY` in `.env`:
+An optional page, in Portuguese, answers one question at a time and shows the sources next to the answer. It is off by default. With the demo database ready and `MESAIQ_GEMINI_API_KEY` in `.env`:
 
 ```bash
 MESAIQ_UI_ENABLED=true \
@@ -82,6 +82,14 @@ MESAIQ_DATABASE_URL=postgresql+asyncpg://mesaiq:local_password@localhost:5433/me
 ```
 
 Open <http://127.0.0.1:8000/app/>. The first restaurant is already chosen; in the demo, it is the one the example questions were written for. The question and the reviews found are sent to Google. Without the key, the page opens but does not answer.
+
+### MCP server
+
+An MCP client, such as Claude Code, can run the same queries, read-only. The [MCP guide](docs/MCP.md), in Portuguese, shows how to set it up.
+
+![Claude Code terminal with two questions to MesaIQ, in Portuguese. First, the average rating in August 2026 is 2.77, over 31 reviews. Second, asked whether the restaurant takes meal vouchers, it answers that there is no data about it.](docs/demo-mcp.png)
+
+*Claude Code querying MesaIQ through MCP, with fictional data. Excerpts from a single conversation, in Portuguese.*
 
 ### Next steps
 
