@@ -1,6 +1,6 @@
 # Teste da tela com pessoas
 
-**Situação: plano escrito antes de qualquer teste.** Ninguém foi testado ainda.
+**Situação: primeira rodada feita em 29/12/2026, com o critério cumprido e um erro em comum** ([resultado](REPORT.md)). A tela será corrigida, e a segunda rodada ainda não foi feita. O plano da primeira foi escrito antes dela, e o da segunda, antes de mudar a tela.
 
 Verifica se quem não é da área de tecnologia entende o relatório "o que resolver primeiro" sem ajuda.
 
@@ -27,6 +27,17 @@ Duas pessoas de fora da área de tecnologia, que não conhecem o projeto. Elas a
 A tela passa se **cada pessoa** acertar as perguntas 1, 2 e 3 e ao menos 4 das 5.
 
 Se não passar, a tela é ajustada e o teste é repetido com uma pessoa nova. O resultado que falhou também é publicado.
+
+## Segunda rodada
+
+Mede se a correção ajudou na pergunta 4, que as duas pessoas erraram.
+
+- **Quem:** uma pessoa nova, também de fora da área de tecnologia e que não conhece o projeto. Ela aparece como "pessoa 3".
+- **Como:** a mesma tela, com a correção, e as mesmas regras e perguntas.
+- **Critério:** passa se acertar as perguntas 1, 2, 3 e 4.
+- **O que conta na 4:** "diminuiu, mas não dá para ter certeza" está certo. "Melhorou", sem ressalva, não.
+
+Ela mostra se a mudança ajudou uma pessoa, não que o problema acabou.
 
 ## Limites
 
