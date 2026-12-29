@@ -20,6 +20,8 @@ Para desenvolver com recarga automática: `uv run uvicorn mesaiq.main:create_app
 | `POST /api/v1/restaurants/{id}/embeddings/generate` | Gera os vetores da busca | Não |
 | `POST /api/v1/restaurants/{id}/reviews/search` | Busca por significado | Não |
 | `POST /api/v1/restaurants/{id}/answers` | Responde uma pergunta com fontes | Sim |
+| `GET /api/v1/restaurants/{id}/priorities` | Relatório "o que resolver primeiro", de um mês | Não |
+| `GET /api/v1/restaurants/{id}/priorities/months` | Lista os meses com avaliações | Não |
 
 ## Cadastrar um restaurante
 
@@ -213,3 +215,83 @@ Trecho de uma resposta real do Gemini, com avaliações fictícias. É da primei
 ```
 
 A resposta traz também `reviews`, com o texto original e a origem de cada avaliação citada, `metrics`, com os números calculados em SQL, e `warnings`, se faltarem análises ou vetores. Ele também diz quantas afirmações a [checagem do sentido](ARCHITECTURE.md#checagem-do-sentido) retirou, ou que o sentido não foi conferido. Essa checagem é a opinião de um modelo e pode errar: confira as fontes. Quando as avaliações não tratam do assunto, `status` é `no_data`. Cada pergunta é independente e leva no máximo 30 segundos. Se a resposta não passar na conferência, ou se a checagem retirar todas as afirmações, a API devolve 502.
+
+## Ver o que resolver primeiro
+
+O relatório mostra quais categorias receberam mais críticas em um mês, se cada uma subiu ou caiu em relação ao mês anterior e quais avaliações comprovam. Ele usa as análises já gravadas, sem chamar o Gemini.
+
+```bash
+curl "http://127.0.0.1:8000/api/v1/restaurants/$RESTAURANT_ID/priorities?month=2026-08&evidence_limit=1"
+```
+
+| Parâmetro | Valores | Sem ele |
+| --- | --- | --- |
+| `month` | `AAAA-MM`, em UTC | O mês mais recente com ao menos 20 avaliações analisadas; se não houver, o mais recente com avaliações |
+| `evidence_limit` | De 1 a 20 avaliações por categoria | 3 |
+
+Trecho da resposta com os dados fictícios da demonstração, com só a primeira prioridade:
+
+```json
+{
+  "month": { "month": "2026-08", "reviews": 31, "analyzed": 31, "without_analysis": 0 },
+  "previous_month": { "month": "2026-07", "reviews": 31, "analyzed": 31, "without_analysis": 0 },
+  "warnings": [],
+  "priorities": [
+    {
+      "category": "customer_service",
+      "reviews": 11,
+      "percentage": 35.48,
+      "average_rating": 1.55,
+      "previous_reviews": 3,
+      "previous_percentage": 9.68,
+      "trend": {
+        "direction": "up",
+        "label": "subiu",
+        "difference": 25.81,
+        "lower": 4.87,
+        "upper": 44.48
+      },
+      "evidence": [
+        {
+          "id": "cade9f05-9032-4a0e-b6a8-5db5cf411754",
+          "external_id": "a059",
+          "source_system": "synthetic",
+          "rating": 1,
+          "reviewed_at": "2026-08-28T12:00:00Z",
+          "content": "Reclamei do ponto da massa e o cozinheiro veio discutir comigo na mesa. Que espetáculo.",
+          "excerpts": [
+            "Reclamei do ponto da massa e o cozinheiro veio discutir comigo na mesa. Que espetáculo."
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+- `month.month` é o mês usado.
+- `priorities` vem da categoria com mais críticas para a com menos. **A ordem mede frequência, não gravidade.**
+- `reviews` é o total de avaliações que criticam a categoria, e `evidence` traz só algumas delas: aqui, 1 de 11. Na demonstração, `excerpts` repete o texto inteiro; nas análises do Gemini, são trechos.
+- `other` tem o mesmo formato e fica fora da ordem, porque mistura assuntos.
+- `without_criticism` lista as categorias sem crítica no mês, com a tendência.
+- `difference`, `lower` e `upper` estão em pontos percentuais. Os dois últimos são os limites do intervalo de 95%.
+- `warnings` avisa quando há poucas avaliações ou quando parte delas ficou sem análise.
+
+| `trend.direction` | `label` | Quando |
+| --- | --- | --- |
+| `up` | subiu | O intervalo inteiro está acima de zero |
+| `down` | caiu | O intervalo inteiro está abaixo de zero |
+| `no_clear_change` | sem mudança clara | O intervalo inclui zero. Não quer dizer que ficou igual |
+| `not_comparable` | sem comparação | Um dos dois meses tem menos de 20 avaliações analisadas |
+
+Um mês vazio, sem nenhuma análise, ou um restaurante sem avaliações devolve 200, com as listas vazias e um aviso. Um mês inválido devolve 422. A conta e os limites do relatório estão na [arquitetura](ARCHITECTURE.md#212-relatório-o-que-resolver-primeiro).
+
+Para saber quais meses têm avaliações, do mais recente ao mais antigo:
+
+```bash
+curl http://127.0.0.1:8000/api/v1/restaurants/$RESTAURANT_ID/priorities/months
+```
+
+```json
+{ "items": [{ "month": "2026-10", "reviews": 8, "analyzed": 8, "without_analysis": 0 }] }
+```

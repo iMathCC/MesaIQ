@@ -51,3 +51,10 @@ class InconsistentCountersError(DomainException):
 
 class ImportJobNotFoundError(DomainException):
     """Raised when an operation attempts to update a non-existent ImportJob."""
+
+
+class InvalidMonthError(DomainException):
+    """Raised when a text is not a calendar month. The message never quotes the text."""
+
+    def __init__(self) -> None:
+        super().__init__("month must be written as YYYY-MM, from 0001-01 to 9999-12")

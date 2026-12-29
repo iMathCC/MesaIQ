@@ -24,6 +24,7 @@ Este documento descreve o produto desejado, não só o que já existe. Os PRs s�
 | RF-07 Conferência das citações | Implementado |
 | Checagem do sentido das respostas | Implementada na 1.1.0; [medida em 40 pares fictícios](../evals/support/REPORT.md) |
 | RF-08 Servidor MCP só de leitura | Implementado, por stdio ([como usar](MCP.md)) |
+| RF-09 Relatório "o que resolver primeiro" | Em andamento, para a 1.2.0: cálculo e API prontos; falta a tela |
 
 Hoje o MesaIQ é usado pela API REST, por clientes MCP, só para leitura, e por uma interface web opcional, desde a 1.1.0, com uma pergunta por vez.
 
@@ -100,6 +101,7 @@ Todos os itens estão implementados.
 | **RF-06** | **Assistente Conversacional com Ferramentas Fortemente Tipadas** | O assistente deve responder uma pergunta por vez, sem histórico na v1, executando exclusivamente chamadas de ferramentas pré-autorizadas com esquemas Pydantic dedicados (`get_review_metrics`, `get_top_issues`, `search_reviews`, `get_review_details`), proibindo a geração ou execução de código SQL arbitrário. O contexto do restaurante (`restaurant_id`) é injetado pela aplicação. O assistente referencia avaliações via `review_id` canônico interno. Respostas de métricas numéricas preservam os valores originais retornados pelas consultas SQL sem exibição de código interno. |
 | **RF-07** | **Validação Referencial no Servidor e Citações Fundamentadas** | A aplicação deve verificar rigorosamente no servidor as citações apresentadas pelo assistente, distinguindo validação referencial (conferir se o `review_id` citado consta nos registros recuperados pelas ferramentas naquela resposta) de fundamentação factual. O frontend deve apresentar trechos originais e identificadores (`external_id`, `source_system`) recuperados do banco, rejeitando referências desconhecidas. Respostas sem evidências suficientes devem explicitar tal limitação. |
 | **RF-08** | **Servidor MCP só de leitura** | O sistema deve permitir que clientes MCP consultem os dados de um restaurante pelos mesmos casos de uso da API, sem nenhuma ferramenta que crie, altere ou apague dados. |
+| **RF-09** | **Relatório "o que resolver primeiro"** | Para um restaurante e um mês, o sistema deve ordenar as categorias pela quantidade de avaliações com crítica, comparar cada uma com o mês anterior e mostrar as avaliações que comprovam. Os números são calculados em SQL, a tendência, por uma fórmula documentada, e as frases são fixas, sem texto escrito por IA. O relatório deve avisar quando há poucas avaliações ou avaliações sem análise, e a documentação deve dizer que a ordem mede frequência, não gravidade. |
 
 ---
 

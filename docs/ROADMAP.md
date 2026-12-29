@@ -88,6 +88,12 @@ Como cada parte funciona está em [Implementado hoje](ARCHITECTURE.md#2-implemen
 - [x] Preparar a versão: GIF da interface, documentação e números de versão.
 - [x] Criar a tag e publicar a release `v1.1.0`.
 
+### 1.2.0: relatório "o que resolver primeiro"
+
+- [x] Entrega 1: cálculo e API ([como funciona](ARCHITECTURE.md#212-relatório-o-que-resolver-primeiro)).
+- [ ] Entrega 2: tela.
+- [ ] Entrega 3: teste com pessoas e release.
+
 ## 3. Pendências aceitas na v1
 
 Todas foram **aceitas na v1**: são limites conhecidos, não correções prometidas. As linhas foram conferidas em 28/12/2026 e podem mudar com novos commits.

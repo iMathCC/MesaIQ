@@ -16,7 +16,7 @@ from mesaiq.application.dtos.analysis import AnalysisConfig
 from mesaiq.application.ports.answer_provider import AnswerProvider
 from mesaiq.application.ports.embedding_provider import EmbeddingProvider
 from mesaiq.application.ports.support_provider import SupportProvider
-from mesaiq.application.ports.unit_of_work import UnitOfWork
+from mesaiq.application.ports.unit_of_work import ReportUnitOfWork, UnitOfWork
 from mesaiq.application.use_cases.answer_question import (
     ANSWER_TIMEOUT_SECONDS,
     AnswerQuestionUseCase,
@@ -24,6 +24,10 @@ from mesaiq.application.use_cases.answer_question import (
 from mesaiq.application.use_cases.create_restaurant import CreateRestaurantUseCase
 from mesaiq.application.use_cases.generate_embeddings import GenerateEmbeddingsUseCase
 from mesaiq.application.use_cases.get_import_job import GetImportJobUseCase
+from mesaiq.application.use_cases.get_priorities import (
+    GetPrioritiesUseCase,
+    ListReportMonthsUseCase,
+)
 from mesaiq.application.use_cases.get_restaurant import GetRestaurantUseCase
 from mesaiq.application.use_cases.import_reviews import ImportReviewsUseCase
 from mesaiq.application.use_cases.list_restaurants import ListRestaurantsUseCase
@@ -54,11 +58,11 @@ async def get_db_session(request: Request) -> AsyncIterator[AsyncSession]:
         yield session
 
 
-def get_uow_factory(request: Request) -> Callable[[], UnitOfWork]:
+def get_uow_factory(request: Request) -> Callable[[], ReportUnitOfWork]:
     """Provide a UnitOfWork factory bound to the application's session factory."""
     session_factory: async_sessionmaker[AsyncSession] = request.app.state.session_factory
 
-    def factory() -> UnitOfWork:
+    def factory() -> ReportUnitOfWork:
         return SqlAlchemyUnitOfWork(session_factory)
 
     return factory
@@ -116,6 +120,22 @@ def get_list_reviews_use_case(
 ) -> ListReviewsUseCase:
     """Assemble the review listing use case."""
     return ListReviewsUseCase(uow_factory, config)
+
+
+def get_priorities_use_case(
+    uow_factory: Annotated[Callable[[], ReportUnitOfWork], Depends(get_uow_factory)],
+    config: Annotated[AnalysisConfig, Depends(get_analysis_config)],
+) -> GetPrioritiesUseCase:
+    """Assemble the monthly report use case, which needs no model."""
+    return GetPrioritiesUseCase(uow_factory, config)
+
+
+def get_list_report_months_use_case(
+    uow_factory: Annotated[Callable[[], ReportUnitOfWork], Depends(get_uow_factory)],
+    config: Annotated[AnalysisConfig, Depends(get_analysis_config)],
+) -> ListReportMonthsUseCase:
+    """Assemble the use case that lists the months of the report."""
+    return ListReportMonthsUseCase(uow_factory, config)
 
 
 def _gemini_api_key(settings: Settings) -> SecretStr:
