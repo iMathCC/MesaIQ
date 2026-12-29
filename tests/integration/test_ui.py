@@ -349,6 +349,15 @@ def test_privacy_options(open_page: Callable[..., TestClient]) -> None:
     assert "fonts.googleapis.com" not in html
 
 
+def test_links_inside_the_page_do_not_load_it_again(open_page: Callable[..., TestClient]) -> None:
+    html = open_page(lambda: None).get("/app/").text
+    config, _ = json.JSONDecoder().raw_decode(html.split("window.gradio_config = ")[1])
+    # With this <base>, they would, if the address had a query: the choices would be lost.
+    assert '<base href="./" />' in html
+    assert """closest?.('.mq a[href^="#"]')""" in config["head"]
+    assert 'location.pathname + location.search + link.getAttribute("href")' in config["head"]
+
+
 def test_the_interface_is_off_by_default(settings: Settings) -> None:
     assert settings.ui_enabled is False
     with TestClient(create_app(settings)) as client:

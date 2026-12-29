@@ -100,7 +100,17 @@ button[role="tab"][aria-selected="true"] { color: var(--mq-tab) !important; }
 .mq-examples > * { flex: 0 1 auto !important; width: auto !important; min-width: 0 !important; }
 .mq-examples button { padding: 4px 10px; }
 """
-HEAD = '<script>document.documentElement.lang = "pt-BR"</script>'
+# Gradio sets <base href="./">. With anything after "?" in the address, a link to a part of the
+# page would load it again, and the restaurant and the month chosen would be lost.
+HEAD = """<script>
+document.documentElement.lang = "pt-BR";
+document.addEventListener("click", (event) => {
+    const link = event.target.closest?.('.mq a[href^="#"]');
+    if (!link || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    location.href = location.pathname + location.search + link.getAttribute("href");
+});
+</script>"""
 
 type Screen = tuple[str, str, Any, Any]  # answer, sources, the button and the restaurant
 
