@@ -258,7 +258,7 @@ Vem ligada; `MESAIQ_SUPPORT_CHECK_ENABLED=false` desliga. Uma terceira chamada a
 - Só uma queda sem resposta (HTTP 5xx ou falha de rede) tem uma nova tentativa, depois de 1 segundo e se ainda sobrarem ao menos 3 segundos. Uma resposta recebida, mesmo inválida, nunca é pedida de novo.
 - O modelo é o mesmo das respostas, a menos que `MESAIQ_SUPPORT_CHECK_MODEL_NAME` diga outro. O prompt é o `support-v2`.
 
-É a opinião de um modelo, não uma prova: ele pode deixar passar uma distorção, retirar uma afirmação correta ou ser enganado por uma avaliação maliciosa. No [teste final](../evals/support/REPORT.md), deixou passar 6 de 40 distorções, sobretudo ressalvas omitidas, sujeitos trocados e generalizações; em outra medida, retirou 1 de 61 afirmações corretas. Com ela ligada, a ausência de aviso quer dizer que a checagem rodou, não que a resposta está certa. O servidor MCP não a usa.
+É a opinião de um modelo, não uma prova. Por padrão é o mesmo modelo que escreveu a resposta, em uma chamada separada, então ele pode repetir o próprio erro. Também pode deixar passar uma distorção, retirar uma afirmação correta ou ser enganado por uma avaliação maliciosa. No [teste final](../evals/support/REPORT.md), deixou passar 6 de 40 distorções, sobretudo ressalvas omitidas, sujeitos trocados e generalizações; em outra medida, retirou 1 de 61 afirmações corretas. Com ela ligada, a ausência de aviso quer dizer que a checagem rodou, não que a resposta está certa. O servidor MCP não a usa.
 
 ### 2.8 Segurança
 

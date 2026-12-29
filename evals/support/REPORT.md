@@ -180,5 +180,6 @@ Depois da decisão, 10 perguntas fixas foram feitas uma vez cada ao Gemini real,
 - Cada versão rodou uma vez, e o modelo pode responder diferente em outra execução.
 - Metade dos itens é distorcida de propósito. Nas respostas reais as distorções são mais raras, então as proporções não valem diretamente para o uso.
 - Os pares citam uma só avaliação e nenhuma métrica. O único erro contra uma afirmação sustentada foi justamente com uma métrica.
+- A checagem usa, por padrão, o mesmo modelo que escreve as respostas, em uma chamada separada e sem a pergunta. Ele pode repetir o próprio erro, e os pares de teste não medem isso, porque não foram escritos por ele.
 - Não há pares com ataques. Uma avaliação maliciosa ainda pode enganar a checagem.
 - São só 10 perguntas de uso completo, em um dia. A frequência de quedas do Gemini varia.

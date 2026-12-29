@@ -2,7 +2,7 @@
 
 ## Não lançado
 
-- Checagem do sentido das respostas: outra chamada ao Gemini julga se as fontes citadas sustentam cada afirmação, e o servidor retira as que não são sustentadas, com um aviso. No teste, detectou 85.0% (34/40) das distorções e não barrou nenhuma das 40 afirmações fiéis ([relatório](evals/support/REPORT.md)). É a opinião de um modelo e pode errar. Vem ligada; `MESAIQ_SUPPORT_CHECK_ENABLED=false` desliga.
+- Checagem do sentido das respostas: uma chamada separada ao Gemini, sem a pergunta, julga se as fontes citadas sustentam cada afirmação, e o servidor retira as que não são sustentadas, com um aviso. No teste, detectou 85.0% (34/40) das distorções e não barrou nenhuma das 40 afirmações fiéis ([relatório](evals/support/REPORT.md)). É a opinião de um modelo, por padrão o mesmo que escreve a resposta, e pode errar. Vem ligada; `MESAIQ_SUPPORT_CHECK_ENABLED=false` desliga.
 - Cada resposta usa agora três chamadas ao Gemini, ou quatro se ele não responder à checagem, e demora mais.
 - Interface web opcional em `/app`, com Gradio: uma pergunta por vez, com a resposta e as fontes lado a lado. Vem desligada; [como abrir](README.md#interface-web).
 - Demonstração: os restaurantes ganharam nomes de exibição, como "Cantina (fictícia)". Rodar `evals.demo` de novo corrige os nomes em um banco já criado, sem recriar os dados.
