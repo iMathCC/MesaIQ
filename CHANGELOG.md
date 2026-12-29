@@ -4,7 +4,11 @@
 
 ### O que entrou
 
-- Relatório "o que resolver primeiro", por enquanto só pela API: as categorias mais criticadas de um mês, a comparação com o mês anterior e as avaliações que comprovam. Não usa IA para calcular nem para escrever, e herda os erros da análise de cada avaliação ([como funciona](docs/ARCHITECTURE.md#212-relatório-o-que-resolver-primeiro)).
+- Relatório "o que resolver primeiro", na interface web e na API: as categorias mais criticadas de um mês, a comparação com o mês anterior e as avaliações que comprovam. Não usa IA para calcular nem para escrever, e herda os erros da análise de cada avaliação ([como funciona](docs/ARCHITECTURE.md#212-relatório-o-que-resolver-primeiro)).
+
+### O que mudou
+
+- A interface web tem duas abas: "O que resolver primeiro", que abre primeiro e funciona sem a chave do Gemini, e "Perguntar", a tela que já existia. O restaurante vale para as duas, e trocá-lo limpa a resposta anterior.
 
 ## 1.1.0 — 29/12/2026
 

@@ -91,7 +91,7 @@ Como cada parte funciona está em [Implementado hoje](ARCHITECTURE.md#2-implemen
 ### 1.2.0: relatório "o que resolver primeiro"
 
 - [x] Entrega 1: cálculo e API ([como funciona](ARCHITECTURE.md#212-relatório-o-que-resolver-primeiro)).
-- [ ] Entrega 2: tela.
+- [x] Entrega 2: tela, em uma aba da interface web ([decisão](adr/ADR-0002-gradio-presentation.md#7-abas-e-nenhum-gráfico-120)).
 - [ ] Entrega 3: teste com pessoas e release.
 
 ## 3. Pendências aceitas na v1

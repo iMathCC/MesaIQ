@@ -316,27 +316,35 @@ A marca `readOnlyHint` das ferramentas é só uma dica para o cliente. A conexã
 
 ### 2.11 Interface web
 
-Página opcional em `/app`, com Gradio Blocks, no mesmo processo da API. Precisa do extra `ui` e de `MESAIQ_UI_ENABLED=true`; sem um dos dois, só a API é servida. Usa `ListRestaurantsUseCase` e `AnswerQuestionUseCase`, então a [conferência das respostas](#27-respostas-com-fontes) é a mesma.
+Página opcional em `/app`, com Gradio Blocks, no mesmo processo da API. Precisa do extra `ui` e de `MESAIQ_UI_ENABLED=true`; sem um dos dois, só a API é servida. O restaurante escolhido no topo vale para as duas abas:
+
+| Aba | O que faz | Casos de uso | Precisa da chave do Gemini |
+| --- | --- | --- | --- |
+| O que resolver primeiro, a que abre | Mostra o [relatório](#212-relatório-o-que-resolver-primeiro) do mês | `GetPrioritiesUseCase` e `ListReportMonthsUseCase` | Não |
+| Perguntar | Responde uma pergunta por vez, com a mesma [conferência](#27-respostas-com-fontes) da API | `AnswerQuestionUseCase` | Sim |
 
 | Arquivo em `presentation/` | Papel |
 | --- | --- |
 | `formatting.py` | Transforma a resposta ou o erro em HTML. Funções puras, sem Gradio |
+| `report.py` | Transforma o relatório em HTML, com frases fixas. Funções puras, sem Gradio |
 | `app.py` | Monta a tela e os eventos |
 | `route_filter.py` | Responde 404 às rotas do Gradio que a tela não usa |
 
 - **Textos não confiáveis:** as avaliações e o texto do modelo passam por `escape` e aparecem como foram escritos, sem HTML nem Markdown.
 - **Privacidade:** sem telemetria, sem histórico de execuções no navegador e sem fontes baixadas da internet. A pergunta não é gravada nem vai para o log.
+- **Trocas rápidas:** os relatórios podem chegar fora de ordem. Cada um volta com o restaurante e o mês pedidos, e o navegador só o mostra se eles ainda forem os escolhidos. Trocar o restaurante limpa a resposta da aba Perguntar, e ele fica travado enquanto uma pergunta é respondida.
+- **Números da medição:** a aba do relatório só cita o teste de `evals/REPORT.md` se a configuração ativa for a que foi medida. Um teste compara os dois.
 - **Rotas abertas em `/app`:** `/`, `/theme.css`, `/assets/*`, `/static/js/iframeResizer.contentWindow.min.js`, `/gradio_api/queue/join` e `/gradio_api/queue/data`.
 
 ### 2.12 Relatório "o que resolver primeiro"
 
-Para um restaurante e um mês, diz quais categorias recebem mais críticas, se cada uma subiu ou caiu e quais avaliações comprovam. Por enquanto, só pela API ([exemplo](API.md#ver-o-que-resolver-primeiro)). Nenhum texto é escrito por IA: as contagens e porcentagens saem do SQL, a tendência, de uma fórmula, e os avisos são frases fixas. O que vem da IA é a análise já gravada de cada avaliação.
+Para um restaurante e um mês, diz quais categorias recebem mais críticas, se cada uma subiu ou caiu e quais avaliações comprovam. Aparece na [interface web](#211-interface-web) e na API ([exemplo](API.md#ver-o-que-resolver-primeiro)). Nenhum texto é escrito por IA: as contagens e porcentagens saem do SQL, a tendência, de uma fórmula, e os avisos são frases fixas. O que vem da IA é a análise já gravada de cada avaliação.
 
 **O que conta.** Só análises concluídas da configuração ativa. Cada avaliação conta uma vez por categoria, mesmo com vários aspectos negativos dela. Os meses são os do calendário, em UTC, e a comparação é sempre com o mês imediatamente anterior, mesmo vazio.
 
 **Ordem.** Mais avaliações com crítica; no empate, a menor nota média delas; depois, a ordem fixa de `AspectCategory`. Ela mede frequência, não gravidade: na demonstração, uma avaliação que cita uma barata está em `other`, fora da ordem. Leia também `other`, que fica à parte porque mistura assuntos e foi a pior categoria na medição.
 
-**Provas.** Primeiro a menor nota, depois a mais recente, depois o id. O texto do cliente volta como foi escrito, e quem o exibir precisa escapá-lo.
+**Provas.** Primeiro a menor nota, depois a mais recente, depois o id. O texto do cliente volta como foi escrito, e quem o exibir precisa escapá-lo, como faz a interface.
 
 **Tendência.** Está em [`trend.py`](../src/mesaiq/application/services/trend.py). Compara a proporção de avaliações analisadas que criticam a categoria nos dois meses, pelo intervalo de 95% da diferença: método de Newcombe, com limites de Wilson e sem correção de continuidade.
 

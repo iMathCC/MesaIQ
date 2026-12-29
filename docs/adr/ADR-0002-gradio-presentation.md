@@ -74,3 +74,13 @@ A interface foi feita menor do que a planejada nesta decisão:
 - **HTML próprio, com todo texto escapado.** Ligar cada afirmação às suas fontes não cabia nos componentes prontos. O texto das avaliações e o do modelo nunca viram HTML nem Markdown.
 
 **Custo aceito:** ao atualizar o Gradio, é preciso abrir a tela no navegador, porque uma versão nova pode usar outra rota ou outro padrão.
+
+---
+
+## 7. Abas e nenhum gráfico (1.2.0)
+
+O relatório "o que resolver primeiro" entrou na mesma página, em 29/12/2026:
+
+- **Duas abas, com um só restaurante no topo.** O relatório abre primeiro porque responde sem ninguém precisar formular uma pergunta e não depende da chave do Gemini. As abas separam também os avisos: só a de perguntas envia dados ao Google.
+- **Sem gráficos.** São dois meses e até seis assuntos: o texto "11 de 31, em julho 3 de 31" já diz tudo. Barras lado a lado fariam uma diferença sem significado parecer uma mudança, e "sem mudança clara" não cabe bem em um desenho. O texto também funciona no leitor de tela e no celular, sem outra biblioteca nem outra rota aberta.
+- **Relatórios fora de ordem são descartados no navegador.** O Gradio mostra as respostas na ordem em que chegam. Uma troca rápida poderia exibir os dados de um restaurante com o nome de outro, então um pequeno trecho de JavaScript compara o que chegou com o que está escolhido.
