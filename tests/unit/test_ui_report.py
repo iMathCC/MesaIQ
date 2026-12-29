@@ -14,7 +14,7 @@ from mesaiq.application.dtos.priorities import (
     MonthCount,
     PriorityReport,
 )
-from mesaiq.application.services.trend import Trend, TrendDirection
+from mesaiq.application.services.trend import Trend, TrendDirection, compare_months
 from mesaiq.application.use_cases.import_reviews import RestaurantNotFoundError
 from mesaiq.domain.entities.review import Review
 from mesaiq.domain.enums import AspectCategory
@@ -28,6 +28,7 @@ from mesaiq.presentation.report import (
     MEASURED_SERVICE_RIGHT,
     MEASUREMENT_URL,
     ORDER_NOTE,
+    OTHER_NOT_COMPARED_NOTE,
     OTHER_NOTE,
     REPORT_UNAVAILABLE_MESSAGE,
     format_report,
@@ -57,8 +58,27 @@ def item(
 ) -> CategoryReport:
     if shown is None:
         shown = [evidence(number) for number in range(min(reviews, 20))]
+    before = previous[1]
+    compared = before is not None and direction != TrendDirection.NOT_COMPARABLE
+    trend = Trend(direction, percentage - (before or 0) if compared else None)
     return CategoryReport(
-        category, reviews, percentage, 2.0, previous[0], previous[1], Trend(direction), shown
+        category, reviews, percentage, 2.0, previous[0], previous[1], trend, shown
+    )
+
+
+def compared(current: tuple[int, int], previous: tuple[int, int]) -> Page:
+    """A card with the real trend, from (reviews with the criticism, reviews analyzed)."""
+    (reviews, total), (before, total_before) = current, previous
+    trend = compare_months(
+        count=reviews, total=total, previous_count=before, previous_total=total_before
+    )
+    card = CategoryReport(
+        FOOD, reviews, 100 * reviews / total, 2.0, before, 100 * before / total_before, trend, []
+    )
+    return page(
+        card,
+        month=MonthCount(AUGUST, total, total),
+        previous=MonthCount(JULY, total_before, total_before),
     )
 
 
@@ -84,7 +104,7 @@ def test_a_priority_has_its_numbers_trend_and_evidence() -> None:
         "Em agosto, o atendimento foi o assunto mais criticado: 11 de 31 avaliações.",
         "11 de 31 avaliações (35,5%)",
         "Em julho: 3 de 31 (9,7%)",
-        "▲ Subiu",
+        "▲ Piorou: mais críticas do que em julho",
         "Mostrando 3 de 11",
         "Ver mais 8 avaliações",
         "Nota 2 de 5 · 05/08/2026",
@@ -94,17 +114,78 @@ def test_a_priority_has_its_numbers_trend_and_evidence() -> None:
     assert "não aparece" not in found.text
 
 
+SMALL = "mas a diferença é pequena e pode ser coincidência."
+
+
 @pytest.mark.parametrize(
-    ("direction", "expected"),
+    ("current", "previous", "conclusion", "explanation"),
     [
-        (TrendDirection.UP, "▲ Subiu"),
-        (TrendDirection.DOWN, "▼ Caiu"),
-        (TrendDirection.NO_CLEAR_CHANGE, "Sem mudança clara As avaliações não bastam"),
-        (TrendDirection.NOT_COMPARABLE, "— Sem comparação É preciso ter ao menos 20"),
+        ((11, 31), (3, 31), "▲ Piorou: mais críticas do que em julho", ""),
+        ((2, 30), (11, 31), "▼ Melhorou: menos críticas do que em julho", ""),
+        (
+            (4, 31),
+            (8, 31),
+            "Não dá para dizer que melhorou",
+            f"Foram menos críticas do que em julho, {SMALL}",
+        ),
+        (
+            (6, 30),
+            (4, 31),
+            "Não dá para dizer que piorou",
+            f"Foram mais críticas do que em julho, {SMALL}",
+        ),
+        (
+            (4, 31),
+            (4, 31),
+            "Sem mudança clara",
+            "A parcela de críticas foi a mesma de julho, "
+            "mas com poucas avaliações não dá para ter certeza.",
+        ),
+        # Twice the criticisms, in twice the reviews.
+        ((10, 40), (5, 20), "Sem mudança clara", "A parcela de críticas foi a mesma de julho,"),
+        # More criticisms, but a smaller percentage; then the opposite; then as many as before.
+        (
+            (6, 60),
+            (5, 31),
+            "Não dá para dizer que melhorou",
+            f"A parcela de críticas foi menor do que em julho, {SMALL}",
+        ),
+        (
+            (5, 21),
+            (6, 40),
+            "Não dá para dizer que piorou",
+            f"A parcela de críticas foi maior do que em julho, {SMALL}",
+        ),
+        (
+            (5, 25),
+            (5, 40),
+            "Não dá para dizer que piorou",
+            f"A parcela de críticas foi maior do que em julho, {SMALL}",
+        ),
+        ((12, 200), (11, 31), "▼ Melhorou: a parcela de críticas foi menor do que em julho", ""),
+        ((20, 31), (25, 200), "▲ Piorou: a parcela de críticas foi maior do que em julho", ""),
+        ((4, 31), (4, 19), "— Sem comparação", "É preciso ter ao menos 20"),
     ],
 )
-def test_each_trend_has_a_symbol_and_a_text(direction: TrendDirection, expected: str) -> None:
-    assert expected in page(item(FOOD, 4, direction)).text
+def test_conclusion_comes_before_the_numbers_of_the_previous_month(
+    current: tuple[int, int], previous: tuple[int, int], conclusion: str, explanation: str
+) -> None:
+    text = compared(current, previous).text
+    assert text.index(conclusion) <= text.index(explanation or conclusion) < text.index("Em julho:")
+    # Never more or fewer criticisms when the count went the other way.
+    if current[0] <= previous[0]:
+        assert "mais críticas do que" not in text
+    if current[0] >= previous[0]:
+        assert "menos críticas do que" not in text
+
+
+@pytest.mark.parametrize("direction", TrendDirection)
+def test_every_conclusion_has_the_same_emphasis(direction: TrendDirection) -> None:
+    months = MonthCount(AUGUST, 31, 31), MonthCount(JULY, 31, 31)
+    report = PriorityReport(*months, [], [item(FOOD, 4, direction)])
+    html = format_report(report, MEASURED_CONFIG)
+    conclusion = r'<p><span aria-hidden="true">[^<]+</span> <strong>[^<]+</strong></p>'
+    assert len(re.findall(conclusion, html)) == 1
 
 
 @pytest.mark.parametrize(
@@ -136,6 +217,32 @@ def test_opening_with_only_other_criticisms() -> None:
     assert OTHER_NOTE in found.text
     assert "Mostrando 2 de 2" in found.text
     assert "details" not in found.tags
+
+
+def test_other_criticisms_are_never_compared() -> None:
+    other = item(AspectCategory.OTHER, 4, TrendDirection.UP, previous=(1, 3.2))
+    found = page(other=other)
+    assert "4 de 31 avaliações (12,9%)" in found.text
+    assert OTHER_NOT_COMPARED_NOTE in found.text
+    for absent in ("julho", "Piorou", "▲"):
+        assert absent not in found.text
+
+
+@pytest.mark.parametrize(
+    ("reviews", "expected"),
+    [
+        (1, "Leia também a outra crítica: pode haver algo grave."),
+        (4, "Leia também as 4 outras críticas: pode haver algo grave."),
+    ],
+)
+def test_the_opening_is_followed_by_a_link_to_the_other_criticisms(
+    reviews: int, expected: str
+) -> None:
+    found = page(item(FOOD, 5), other=item(AspectCategory.OTHER, reviews))
+    assert f"5 de 31 avaliações.{expected}" in found.text
+    assert found.values("href") == ["#outras-criticas", MEASUREMENT_URL]
+    assert found.values("id") == ["outras-criticas"]
+    assert "Leia também" not in page(item(FOOD, 5), other=item(AspectCategory.OTHER, 0)).text
 
 
 def test_few_reviews_never_point_to_a_priority() -> None:
@@ -180,10 +287,9 @@ def test_a_month_without_analysis_or_reviews_shows_no_conclusion() -> None:
 def test_previous_month() -> None:
     january = MonthCount(Month(2027, 1), 31, 31)
     december = MonthCount(Month(2026, 12), 31, 31)
-    assert (
-        "Em dezembro de 2026: 0 de 31 (0,0%)"
-        in page(item(FOOD, 4), month=january, previous=december).text
-    )
+    found = page(item(FOOD, 4), month=january, previous=december)
+    assert "Em dezembro de 2026: 0 de 31 (0,0%)" in found.text
+    assert "Foram mais críticas do que em dezembro de 2026, mas" in found.text
     lost = item(FOOD, 4, previous=(0, None))
     assert (
         "Em julho: nenhuma avaliação analisada" in page(lost, previous=MonthCount(JULY, 3, 0)).text
@@ -193,11 +299,17 @@ def test_previous_month() -> None:
 
 
 def test_categories_without_criticism() -> None:
-    gone = item(AspectCategory.DELIVERY, 0, TrendDirection.DOWN, previous=(4, 12.9))
-    found = page(item(FOOD, 4), without=[gone], other=item(AspectCategory.OTHER, 0))
+    gone = item(AspectCategory.DELIVERY, 0, TrendDirection.DOWN, percentage=0, previous=(9, 29.0))
+    less = item(AspectCategory.PACKAGING, 0, percentage=0, previous=(1, 3.23))
+    never = item(AspectCategory.PRICE_VALUE, 0, percentage=0)
+    other = item(AspectCategory.OTHER, 0, percentage=0, previous=(6, 19.35))
+    found = page(item(FOOD, 4), without=[gone, less, never], other=other)
     assert "Sem críticas neste mês" in found.text
-    assert "Entrega · Em julho: 4 de 31 (12,9%) · ▼ Caiu" in found.text
-    assert "Outras críticas · Em julho: 0 de 31" in found.text
+    assert "Entrega · ▼ Melhorou · Em julho: 9 de 31 (29,0%)" in found.text
+    assert "Não dá para dizer que melhorou · Em julho: 1 de 31 (3,2%)" in found.text
+    assert "Sem mudança clara · Em julho: 0 de 31 (0,0%)" in found.text
+    assert "Outras críticas" in found.text
+    assert "19,4%" not in found.text
     assert OTHER_NOTE not in found.text
 
 

@@ -24,6 +24,9 @@ REPORT_UNAVAILABLE_MESSAGE = (
 INVALID_MONTH_MESSAGE = "Este mês não é válido. Escolha um mês da lista."
 ORDER_NOTE = "A ordem mostra o que aparece mais, não o que é mais grave."
 OTHER_NOTE = "Assuntos variados, fora da ordem. Leia também: pode haver algo grave aqui."
+OTHER_NOT_COMPARED_NOTE = (
+    "Não comparamos com o mês anterior, porque os assuntos daqui mudam de um mês para o outro."
+)
 
 # The configuration of evals/REPORT.md, and what it says. A test compares both.
 MEASURED_CONFIG = AnalysisConfig("gemini", "gemini-3.5-flash-lite", "v1")
@@ -60,20 +63,12 @@ _WITH_ARTICLE = {
     AspectCategory.CUSTOMER_SERVICE: "o atendimento",
     AspectCategory.PRICE_VALUE: "o preço",
 }
-# Symbol, text and explanation. U+FE0E asks for the plain symbol instead of an emoji.
-_TRENDS = {
-    TrendDirection.UP: ("▲", "Subiu", ""),
-    TrendDirection.DOWN: ("▼", "Caiu", ""),
-    TrendDirection.NO_CLEAR_CHANGE: (
-        "↕\ufe0e",
-        "Sem mudança clara",
-        "As avaliações não bastam para dizer se aumentou ou diminuiu.",
-    ),
-    TrendDirection.NOT_COMPARABLE: (
-        "—",
-        "Sem comparação",
-        f"É preciso ter ao menos {MIN_ANALYZED} avaliações analisadas em cada um dos dois meses.",
-    ),
+# U+FE0E asks for the plain symbol instead of an emoji.
+_SYMBOLS = {
+    TrendDirection.UP: "▲",
+    TrendDirection.DOWN: "▼",
+    TrendDirection.NO_CLEAR_CHANGE: "↕\ufe0e",
+    TrendDirection.NOT_COMPARABLE: "—",
 }
 
 
@@ -111,24 +106,25 @@ def format_report(report: PriorityReport, config: AnalysisConfig) -> str:
     parts += [_warning(text) for text in _warnings(current, previous)]
     if current.analyzed:
         parts.append(f'<p class="mq-opening">{_opening(report, current)}</p>')
+    other = report.other
+    if other and other.reviews:
+        parts.append(_link_to_other(other.reviews))
     if report.priorities:
         cards = "".join(_card(item, current, previous) for item in report.priorities)
         parts.append(f"<h3>Assuntos mais criticados</h3>{cards}")
 
     without = list(report.without_criticism)
-    if report.other and report.other.reviews:
+    if other and other.reviews:
+        # The heading can receive the focus, so that Tab goes on from it after the link.
         parts.append(
-            f"<h3>{_NAMES[AspectCategory.OTHER]}</h3><p>{OTHER_NOTE}</p>"
-            f'<div class="mq-box">{_details(report.other, current, previous)}</div>'
+            f'<h3 id="outras-criticas" tabindex="-1">{_NAMES[AspectCategory.OTHER]}</h3>'
+            f"<p>{OTHER_NOTE} {OTHER_NOT_COMPARED_NOTE}</p>"
+            f'<div class="mq-box">{_total(other, current)}{_evidence(other)}</div>'
         )
-    elif report.other:
-        without.append(report.other)
+    elif other:
+        without.append(other)
     if without:
-        items = "".join(
-            f"<li><strong>{_NAMES[item.category]}</strong> · {_before(item, current, previous)} · "
-            f"{_trend(item.trend.direction)}</li>"
-            for item in without
-        )
+        items = "".join(_without_criticism(item, current, previous) for item in without)
         parts.append(f'<h3>Sem críticas neste mês</h3><ul class="mq-list">{items}</ul>')
     return "".join(parts) + _trust(config)
 
@@ -193,7 +189,7 @@ def _opening(report: PriorityReport, current: MonthCount) -> str:
         return f"{when}, ainda não dá para apontar uma prioridade."
     if not report.priorities:
         if report.other and report.other.reviews:
-            return f"{when}, só houve críticas a assuntos variados. Veja em Outras críticas."
+            return f"{when}, só houve críticas a assuntos variados."
         return f"{when}, nenhuma avaliação analisada trouxe críticas."
     share = _share(report.priorities[0].reviews, current)
     first = [
@@ -207,35 +203,94 @@ def _opening(report: PriorityReport, current: MonthCount) -> str:
     return f"{when}, {names} empataram como os assuntos mais criticados, cada um com {share}."
 
 
+def _link_to_other(reviews: int) -> str:
+    text = "a outra crítica" if reviews == 1 else f"as {_number(reviews)} outras críticas"
+    return f'<p><a href="#outras-criticas">Leia também {text}</a>: pode haver algo grave.</p>'
+
+
 def _card(item: CategoryReport, current: MonthCount, previous: MonthCount | None) -> str:
+    """The conclusion comes before the numbers of the previous month.
+
+    People who read the numbers first concluded by themselves that there was a change
+    (evals/usability/REPORT.md).
+    """
+    conclusion, explanation = _trend(item, current, previous)
     return (
-        f'<div class="mq-box"><h4>{_NAMES[item.category]}</h4>'
-        f"{_details(item, current, previous)}</div>"
+        f'<div class="mq-box"><h4>{_NAMES[item.category]}</h4>{_total(item, current)}'
+        f"<p>{_marked(item, conclusion)}</p>"
+        f"{f'<p>{explanation}</p>' if explanation else ''}"
+        f"<p>{_before(item, current, previous)}</p>{_evidence(item)}</div>"
     )
 
 
-def _details(item: CategoryReport, current: MonthCount, previous: MonthCount | None) -> str:
-    """Numbers, trend and evidence, the same for a priority and for the other criticisms."""
-    explanation = _TRENDS[item.trend.direction][2]
+def _total(item: CategoryReport, current: MonthCount) -> str:
     return (
         f'<p class="mq-value">{_share(item.reviews, current)} ({_percentage(item.percentage)})</p>'
-        f"<p>{_before(item, current, previous)}</p>"
-        f"<p>{_trend(item.trend.direction)}"
-        f"{f' <span>{explanation}</span>' if explanation else ''}</p>"
-        f"{_evidence(item)}"
     )
 
 
-def _trend(direction: TrendDirection) -> str:
-    symbol, label, _ = _TRENDS[direction]
-    return f'<span aria-hidden="true">{symbol}</span> <strong>{label}</strong>'
+def _without_criticism(
+    item: CategoryReport, current: MonthCount, previous: MonthCount | None
+) -> str:
+    """One line, with the conclusion only. The other criticisms are never compared."""
+    name = f"<strong>{_NAMES[item.category]}</strong>"
+    if item.category == AspectCategory.OTHER:
+        return f"<li>{name}</li>"
+    conclusion = _trend(item, current, previous)[0].partition(":")[0]
+    return f"<li>{name} · {_marked(item, conclusion)} · {_before(item, current, previous)}</li>"
+
+
+def _marked(item: CategoryReport, conclusion: str) -> str:
+    symbol = _SYMBOLS[item.trend.direction]
+    return f'<span aria-hidden="true">{symbol}</span> <strong>{conclusion}</strong>'
+
+
+def _trend(
+    item: CategoryReport, current: MonthCount, previous: MonthCount | None
+) -> tuple[str, str]:
+    """Conclusion and explanation.
+
+    The comparison is of percentages. The number of criticisms may go the other way, when one
+    month has more reviews, and then the sentence says what was compared.
+    """
+    difference = item.trend.difference
+    if previous is None or difference is None:
+        return "Sem comparação", (
+            f"É preciso ter ao menos {MIN_ANALYZED} avaliações analisadas "
+            "em cada um dos dois meses."
+        )
+    month = _previous_name(current, previous)
+    if difference == 0:
+        return "Sem mudança clara", (
+            f"A parcela de críticas foi a mesma de {month}, "
+            "mas com poucas avaliações não dá para ter certeza."
+        )
+    rose = difference > 0
+    more = item.reviews - item.previous_reviews
+    if more > 0 if rose else more < 0:
+        change = f"{'mais' if rose else 'menos'} críticas do que em {month}"
+        sentence = f"Foram {change}"
+    else:
+        change = f"a parcela de críticas foi {'maior' if rose else 'menor'} do que em {month}"
+        sentence = change.capitalize()
+    if item.trend.direction == TrendDirection.NO_CLEAR_CHANGE:
+        return f"Não dá para dizer que {'piorou' if rose else 'melhorou'}", (
+            f"{sentence}, mas a diferença é pequena e pode ser coincidência."
+        )
+    return f"{'Piorou' if rose else 'Melhorou'}: {change}", ""
+
+
+def _previous_name(current: MonthCount, previous: MonthCount) -> str:
+    """With the year only when it is another one."""
+    if previous.month.year == current.month.year:
+        return _MONTHS[previous.month.month - 1]
+    return month_name(previous.month)
 
 
 def _before(item: CategoryReport, current: MonthCount, previous: MonthCount | None) -> str:
     if previous is None:
         return "Não há mês anterior."
-    same_year = previous.month.year == current.month.year
-    when = _MONTHS[previous.month.month - 1] if same_year else month_name(previous.month)
+    when = _previous_name(current, previous)
     if not previous.reviews:
         return f"Em {when}: nenhuma avaliação"
     if item.previous_percentage is None:
