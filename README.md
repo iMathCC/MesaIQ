@@ -6,9 +6,9 @@
 
 O MesaIQ importa avaliações de restaurantes por CSV e usa um LLM (Google Gemini) para extrair o sentimento, um resumo e os aspectos citados. Depois responde perguntas sobre elas, com os números calculados em SQL e as avaliações originais como fonte. As consultas também podem ser feitas por um cliente MCP, como o Claude Code.
 
-![Terminal do Claude Code com duas perguntas ao MesaIQ. Na primeira, a nota média de agosto de 2026 é 2,77, sobre 31 avaliações. Na segunda, se o restaurante aceita vale-refeição, a resposta é que não há dados sobre isso.](docs/demo-mcp.png)
+![Página do MesaIQ com três perguntas sobre a Cantina (fictícia). Sobre o atendimento dos garçons, três afirmações numeradas, cada uma ligada à avaliação citada. Sobre a nota média de agosto de 2026, 2,77, com 31 avaliações. Sobre vale-refeição, a mensagem de que não há dados.](docs/demo-ui.gif)
 
-*Claude Code consultando o MesaIQ por MCP, com dados fictícios. Trechos de uma mesma conversa.*
+*Interface web com o Gemini real e dados fictícios. A espera pelas respostas foi encurtada. A interface ainda não faz parte da v1.0.0.*
 
 **Situação:** v1.0.0. É um projeto de portfólio, para uso local e com dados fictícios. A API não tem autenticação.
 
@@ -129,6 +129,14 @@ MESAIQ_DATABASE_URL=postgresql+asyncpg://mesaiq:local_password@localhost:5433/me
 ```
 
 Abra <http://127.0.0.1:8000/app/>. A lista já vem com o primeiro restaurante escolhido; na demonstração, é a cantina, para a qual os exemplos foram feitos. A pergunta e as avaliações encontradas são enviadas ao Google. Sem a chave, a página abre, mas não responde.
+
+## Servidor MCP
+
+Um cliente MCP, como o Claude Code, pode fazer as mesmas consultas, só para leitura. O [guia do MCP](docs/MCP.md) mostra como configurar.
+
+![Terminal do Claude Code com duas perguntas ao MesaIQ. Na primeira, a nota média de agosto de 2026 é 2,77, sobre 31 avaliações. Na segunda, se o restaurante aceita vale-refeição, a resposta é que não há dados sobre isso.](docs/demo-mcp.png)
+
+*Claude Code consultando o MesaIQ por MCP, com dados fictícios. Trechos de uma mesma conversa.*
 
 ## Testes
 
