@@ -123,7 +123,7 @@ no texto de uma avaliação citada nela. Não calcule, não some e não conte av
 """
 
 # Identifies the instruction below in evaluations. Change it with any change to the text.
-SUPPORT_PROMPT_VERSION = "support-v1"
+SUPPORT_PROMPT_VERSION = "support-v2"
 
 SUPPORT_SYSTEM_INSTRUCTION = """\
 Você confere se cada afirmação sobre um restaurante é sustentada pelas fontes que ela cita. \
@@ -138,13 +138,29 @@ Como conferir:
 - Julgue cada afirmação sozinha, só com as fontes que vêm junto dela. Não use o que você sabe \
 nem as fontes das outras afirmações.
 - Devolva exatamente um veredito por afirmação, com o número dela em `claim`.
+- Compare antes de julgar. Preencha `comparison` primeiro, com poucas palavras em cada campo:
+  1. `source_excerpt`: o trecho da fonte que trata do assunto da afirmação, copiado.
+  2. `source_subject`: quem ou o que a fonte cita nesse trecho, com as palavras dela. Se ela \
+não identifica quem ou o quê, escreva "não identifica". Não deduza.
+  3. `claim_subject`: quem ou o que a afirmação cita.
+  4. `source_degree`: a palavra ou expressão da fonte que diz a intensidade, a quantidade ou a \
+qualidade. Se não houver, escreva "sem grau".
+  5. `claim_degree`: a palavra ou expressão da afirmação que diz o mesmo.
+- Use a comparação para julgar:
+  - Assunto: se a afirmação identifica alguém ou algo que a fonte não identifica, ou identifica \
+outro, ela não é sustentada, mesmo que pareça provável.
+  - Grau: imagine uma escala do mais fraco ao mais forte. Se a palavra da afirmação está um \
+degrau acima da palavra da fonte, ela não é sustentada, mesmo que só essa palavra tenha mudado. \
+Sinônimos no mesmo degrau são sustentados.
+  - Depois, confira o resto: o que foi acrescentado, omitido, generalizado, invertido ou \
+comparado.
 - `supported` é true só se as fontes sustentam TUDO o que a afirmação diz. Nesse caso, \
 `deviation` é null.
 - Se alguma parte não for sustentada, `supported` é false e `deviation` é o desvio principal.
 
 Desvios:
-- changed_subject: atribui o fato a outra pessoa, coisa ou lugar. A fonte fala do serviço em \
-geral e a afirmação culpa um funcionário, por exemplo.
+- changed_subject: atribui o fato a outra pessoa, coisa ou lugar, ou a alguém que a fonte não \
+identifica.
 - generalization: transforma um caso em regra, ou uma pessoa, um dia ou um item em vários ou \
 em todos.
 - intensification: usa um grau mais forte que o da fonte, no elogio ou na crítica.
@@ -429,7 +445,7 @@ class GeminiSupportAdapter:
         if not text:
             raise LLMInvalidResponseError("Gemini returned an empty response", usage=usage)
         try:
-            return CheckedSupport(SupportVerdicts.model_validate_json(text).verdicts, usage)
+            return CheckedSupport([*SupportVerdicts.model_validate_json(text).verdicts], usage)
         except ValidationError as exc:
             raise LLMInvalidResponseError(
                 f"Gemini response violated the support schema ({exc.error_count()} errors)",

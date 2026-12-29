@@ -20,7 +20,7 @@ from mesaiq.api.routes.answers import NO_DATA_MESSAGE
 from mesaiq.application.dtos.analysis import AnalysisConfig, StopReason
 from mesaiq.application.dtos.answers import Evidence
 from mesaiq.application.dtos.embeddings import ReviewVector
-from mesaiq.application.dtos.support import ClaimVerdict, Deviation
+from mesaiq.application.dtos.support import ClaimComparison, ClaimVerdict, Deviation
 from mesaiq.application.ports.llm_provider import (
     LLMInvalidResponseError,
     LLMProviderError,
@@ -791,6 +791,20 @@ async def test_the_check_logs_only_counts_and_costs(
     assert "input_tokens=50 output_tokens=5" in line
     for text in ("segredo", "pizza", "garçom", "demorou"):
         assert text not in caplog.text
+
+
+async def test_the_notes_of_the_model_never_leave_the_server(
+    env: Env, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    notes = ClaimComparison(**dict.fromkeys(ClaimComparison.model_fields, "nota sigilosa"))
+    verdicts = [
+        found.model_copy(update={"comparison": notes})
+        for found in (verdict(1), verdict(2, CHANGED))
+    ]
+    response = await env.ask(_two_claims(env), support=ScriptedSupport(verdicts))
+    assert len(response.json()["claims"]) == 1
+    assert "sigilosa" not in response.text + caplog.text
 
 
 async def test_without_the_check_nothing_is_logged_or_warned(

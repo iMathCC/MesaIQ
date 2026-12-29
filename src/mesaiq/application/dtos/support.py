@@ -3,9 +3,9 @@
 from collections import Counter
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Self
+from typing import Annotated, Self
 
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
 from mesaiq.application.dtos.answers import TokenUsage
 
@@ -22,12 +22,34 @@ class Deviation(StrEnum):
     BASELESS_COMPARISON = "baseless_comparison"
 
 
+MAX_NOTE_LENGTH = 200
+
+# Cut instead of refused: a long note must not cost the verdict.
+Note = Annotated[str, AfterValidator(lambda text: text[:MAX_NOTE_LENGTH])]
+
+
+class ClaimComparison(BaseModel):
+    """What the model compared before judging, in the order it must be written.
+
+    Untrusted text of the model: it only helps it to judge. Never show it nor log it.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    source_excerpt: Note
+    source_subject: Note
+    claim_subject: Note
+    source_degree: Note
+    claim_degree: Note
+
+
 class ClaimVerdict(BaseModel):
     """Verdict on one statement, by the number it was sent with."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     claim: int
+    comparison: ClaimComparison | None = Field(default=None, repr=False)
     supported: bool
     deviation: Deviation | None
 
@@ -38,12 +60,18 @@ class ClaimVerdict(BaseModel):
         return self
 
 
+class ComparedVerdict(ClaimVerdict):
+    """What the model must return: the comparison comes before the verdict."""
+
+    comparison: ClaimComparison = Field(repr=False)
+
+
 class SupportVerdicts(BaseModel):
     """Structured output of the check. Nothing guarantees yet that it is complete."""
 
     model_config = ConfigDict(extra="forbid")
 
-    verdicts: list[ClaimVerdict]
+    verdicts: list[ComparedVerdict]
 
 
 @dataclass(frozen=True)
