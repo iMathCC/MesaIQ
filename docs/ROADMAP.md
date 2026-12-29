@@ -86,7 +86,7 @@ Como cada parte funciona está em [Implementado hoje](ARCHITECTURE.md#2-implemen
 - [x] Publicar o [resultado](../evals/support/REPORT.md) e ligar a checagem por padrão, porque ela cumpriu o critério.
 - [x] Tentar mais uma vez cada chamada das respostas que ficar sem resposta do Gemini.
 - [x] Preparar a versão: GIF da interface, documentação e números de versão.
-- [ ] Criar a tag e publicar a release `v1.1.0`.
+- [x] Criar a tag e publicar a release `v1.1.0`.
 
 ## 3. Pendências aceitas na v1
 
