@@ -59,3 +59,10 @@ downloads/
 .cache/
 models/
 huggingface/
+
+### Real reviews: they must never leave the computer (evals/real/README.md)
+*.csv
+*.key
+*zomato*/
+*[Zz]omato*.zip
+preparado/
