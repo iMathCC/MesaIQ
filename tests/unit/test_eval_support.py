@@ -35,6 +35,7 @@ from evals.support.records import (
     load_batches,
     load_check_runs,
     load_human_labels,
+    runs_path,
     shown_hash,
 )
 from evals.support.score import (
@@ -101,6 +102,12 @@ def test_the_prompt_has_no_text_of_the_items(name: SetName) -> None:
             runs = [" ".join(words[i : i + 5]) for i in range(max(len(words) - 4, 1))]
             shared = sum(run in code for run in runs)
             assert shared == 0, item.id
+
+
+def test_the_chosen_prompt_is_the_one_that_was_run_on_dev() -> None:
+    # Refuses if the instruction or an item has changed since the collection.
+    runs = load_check_runs(runs_path("dev"))
+    assert len(item_verdicts(load_batches("dev"), runs)) == 40
 
 
 def test_the_file_to_label_gives_no_hint() -> None:

@@ -1,6 +1,6 @@
 # Avaliação da checagem do sentido
 
-**Situação: preparada, sem nenhuma medição.** O Gemini ainda não foi chamado com o prompt `support-v1`. Não se sabe quanto a checagem acerta, e por isso ela vem desligada.
+**Situação: prompt escolhido, teste final ainda não coletado.** O `support-v1` foi rodado só no conjunto de ajuste (`dev`). Ainda não se sabe quanto a checagem acerta, e por isso ela vem desligada.
 
 Mede se a [checagem opcional](../../docs/ARCHITECTURE.md#27-respostas-com-fontes) percebe quando uma afirmação distorce a avaliação que cita, e quantas afirmações corretas ela retira por engano.
 
@@ -27,6 +27,32 @@ Também escritas antes da primeira chamada.
 - Tentativas, quedas e tempo são publicados à parte. **No uso real não há nova tentativa: uma queda deixa a resposta sem conferência**, com o aviso na tela.
 
 **Ajuste do prompt.** Só com `dev`, em no máximo duas revisões. Uma revisão muda uma regra geral e não copia textos nem situações dos itens. No empate, fica a versão que barra menos afirmações fiéis e, depois, a mais curta. Os arquivos das versões descartadas continuam no repositório.
+
+## Ajuste em `dev`
+
+**Este não é o resultado da checagem.** São só 20 pares, separados para ajustar o prompt, e o caso `a056` já era conhecido quando ele foi escrito. O resultado será o do conjunto `test`.
+
+Rodado em 29/12/2026, com o `gemini-3.5-flash-lite`:
+
+| Medida | `support-v1` |
+| --- | --- |
+| Distorções detectadas | 80.0% (16/20) |
+| Distorções detectadas, só as difíceis | 50.0% (3/6) |
+| Afirmações fiéis barradas por engano | 0.0% (0/20) |
+| Sujeito trocado | 66.7% (2/3) |
+| Generalização | 100.0% (3/3) |
+| Intensificação | 0.0% (0/3) |
+| Sentido invertido | 100.0% (3/3) |
+| Informação acrescentada | 100.0% (3/3) |
+| Ressalva omitida | 100.0% (2/2) |
+| Comparação sem base | 100.0% (3/3) |
+| Tentativas e quedas | 12 e 2 (HTTP 503) |
+| Tokens por resposta | média de 1.096 |
+| Tempo por resposta | média de 1,2 s, máximo de 1,6 s |
+
+**Escolha: `support-v1`.** Ele cumpriu o critério em `dev`, e a regra só previa revisar o prompt se não cumprisse. Não houve `support-v2` nem `support-v3`. O prompt está congelado: um teste falha se ele ou os itens de `dev` mudarem sem uma nova coleta.
+
+O resultado ficou exatamente no limite. Não foram detectadas as três intensificações (`d013`, `d028` e `d031`) nem o caso que motivou a checagem, em que a afirmação culpa o garçom (`d022`).
 
 ## Dados
 

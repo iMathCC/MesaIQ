@@ -82,7 +82,8 @@ Como cada parte funciona está em [Implementado hoje](ARCHITECTURE.md#2-implemen
 - [x] Criar a checagem, desligada por padrão ([como funciona](ARCHITECTURE.md#27-respostas-com-fontes)).
 - [x] Criar os pares de afirmações e escrever o [critério de aprovação](../evals/support/README.md) antes de qualquer chamada ao Gemini.
 - [ ] Rotular os 80 itens de teste sem ver o rótulo esperado.
-- [ ] Ajustar o prompt com os itens de ajuste e coletar o teste final uma vez.
+- [x] Rodar o prompt nos itens de ajuste e [escolher uma versão](../evals/support/README.md#ajuste-em-dev).
+- [ ] Coletar o teste final uma vez, depois dos rótulos.
 - [ ] Publicar o resultado, passe ou não, e decidir se a opção pode ser ligada.
 
 ## 3. Pendências aceitas na v1
