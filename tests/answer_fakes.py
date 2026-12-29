@@ -1,12 +1,13 @@
 """Scripted model for the answers: it proves what the server refuses, not how Gemini behaves."""
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from datetime import date
 from typing import Any
 from uuid import UUID
 
 from mesaiq.application.dtos.analysis import AnalysisConfig
 from mesaiq.application.dtos.answers import (
+    Claim,
     Coverage,
     DraftAnswer,
     DraftedAnswer,
@@ -19,6 +20,7 @@ from mesaiq.application.dtos.answers import (
     ToolSelection,
 )
 from mesaiq.application.dtos.embeddings import EmbeddingModel
+from mesaiq.application.dtos.support import CheckedSupport, ClaimVerdict, Deviation
 
 Draft = dict[str, Any] | Callable[[Evidence], dict[str, Any]]
 
@@ -53,6 +55,31 @@ class ScriptedProvider:
         assert self._draft is not None, "the second call was not expected"
         draft = self._draft(evidence) if callable(self._draft) else self._draft
         return DraftedAnswer(DraftAnswer.model_validate(draft), TokenUsage(200, 20))
+
+
+def verdict(claim: int, deviation: Deviation | None = None) -> ClaimVerdict:
+    return ClaimVerdict(claim=claim, supported=deviation is None, deviation=deviation)
+
+
+class ScriptedSupport:
+    """Give ``verdicts``, or approve everything. The hook runs inside the call."""
+
+    def __init__(
+        self,
+        verdicts: list[ClaimVerdict] | None = None,
+        during: Callable[[], Awaitable[None]] | None = None,
+    ) -> None:
+        self._verdicts = verdicts
+        self._during = during
+        self.received: list[list[Claim]] = []
+
+    async def check_support(self, claims: Sequence[Claim]) -> CheckedSupport:
+        self.received.append(list(claims))
+        if self._during:
+            await self._during()
+        approved = [verdict(number) for number, _ in enumerate(claims, start=1)]
+        verdicts = approved if self._verdicts is None else self._verdicts
+        return CheckedSupport(verdicts, TokenUsage(50, 5))
 
 
 class EmptyStatisticsRepository:

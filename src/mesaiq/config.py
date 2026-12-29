@@ -78,6 +78,15 @@ class Settings(CommonSettings):
     llm_request_timeout_seconds: float = Field(default=60.0, gt=0)
     analysis_processing_timeout_seconds: int = Field(default=300, gt=0)
 
+    # --- Check of the meaning of the answers: off until its quality is measured ---
+    support_check_enabled: bool = False
+    support_check_model_name: str = ""  # empty: the same model that writes the answers
+
+    @property
+    def support_model_name(self) -> str:
+        """The model that checks the answers."""
+        return self.support_check_model_name or self.analysis_model_name
+
     @field_validator("database_url")
     @classmethod
     def validate_database_url(cls, value: SecretStr) -> SecretStr:

@@ -14,7 +14,7 @@ from mesaiq.api.routes.answers import (
     ClaimResponse,
 )
 from mesaiq.application.dtos.analysis import StopReason
-from mesaiq.application.dtos.answers import AnswerStatus
+from mesaiq.application.dtos.answers import SUPPORT_NOT_CHECKED_WARNING, AnswerStatus
 from mesaiq.application.ports.embedding_provider import EmbeddingProviderError
 from mesaiq.application.ports.llm_provider import (
     LLMInvalidResponseError,
@@ -100,7 +100,7 @@ def format_loading() -> str:
 def format_answer(answer: AnswerResponse) -> str:
     """Left side: warnings and numbered statements, or the fixed text when there is no data."""
     warnings = "".join(
-        f'<div class="mq-box mq-warning" role="note">Resposta incompleta: {escape(text)}</div>'
+        f'<div class="mq-box mq-warning" role="note">{escape(_label_warning(text))}</div>'
         for text in answer.warnings
     )
     if answer.status == AnswerStatus.NO_DATA:
@@ -116,6 +116,11 @@ def format_answer(answer: AnswerResponse) -> str:
         for number, claim in enumerate(answer.claims, start=1)
     )
     return f'{warnings}<ol class="mq-claims">{claims}</ol>'
+
+
+def _label_warning(text: str) -> str:
+    # Nothing is missing when the meaning was not checked.
+    return text if text == SUPPORT_NOT_CHECKED_WARNING else f"Resposta incompleta: {text}"
 
 
 def format_sources(answer: AnswerResponse) -> str:
