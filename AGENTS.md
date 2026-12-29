@@ -14,6 +14,8 @@ As regras abaixo valem para todo o projeto, inclusive para o que ainda não foi 
 | Servidor MCP só de leitura, por stdio (`src/mesaiq/mcp/`) | Existe |
 | Interface Gradio de uma pergunta por vez, opcional e desligada por padrão (`src/mesaiq/presentation/`) | Existe |
 | Checagem do sentido das respostas (`SupportCheckerService`), ligada por padrão e opcional | Existe e foi [medida](evals/support/REPORT.md) |
+| Relatório "o que resolver primeiro": cálculo e API, sem chamar o Gemini | Existe, ainda não lançado |
+| Tela do relatório "o que resolver primeiro" | Não existe; é a entrega 2 da 1.2.0 |
 | Chatbot com histórico e painel de métricas | Fora da v1 |
 
 A versão atual é a 1.1.0. O estado fica em `docs/ROADMAP.md`. Atualize esta tabela quando ele mudar.

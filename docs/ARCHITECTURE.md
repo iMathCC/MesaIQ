@@ -51,6 +51,8 @@ flowchart LR
 | `POST /api/v1/restaurants/{restaurant_id}/embeddings/generate` | `GenerateEmbeddingsUseCase` |
 | `POST /api/v1/restaurants/{restaurant_id}/reviews/search` | `SearchReviewsUseCase` |
 | `POST /api/v1/restaurants/{restaurant_id}/answers` | `AnswerQuestionUseCase` |
+| `GET /api/v1/restaurants/{restaurant_id}/priorities` | `GetPrioritiesUseCase` |
+| `GET /api/v1/restaurants/{restaurant_id}/priorities/months` | `ListReportMonthsUseCase` |
 
 Dois casos de uso recuperam trabalho abandonado: `RecoverStaleImportJobsUseCase`, na inicialização da API, e `RecoverStaleAnalysesUseCase`, no começo de cada processamento.
 
@@ -325,6 +327,45 @@ Página opcional em `/app`, com Gradio Blocks, no mesmo processo da API. Precisa
 - **Textos não confiáveis:** as avaliações e o texto do modelo passam por `escape` e aparecem como foram escritos, sem HTML nem Markdown.
 - **Privacidade:** sem telemetria, sem histórico de execuções no navegador e sem fontes baixadas da internet. A pergunta não é gravada nem vai para o log.
 - **Rotas abertas em `/app`:** `/`, `/theme.css`, `/assets/*`, `/static/js/iframeResizer.contentWindow.min.js`, `/gradio_api/queue/join` e `/gradio_api/queue/data`.
+
+### 2.12 Relatório "o que resolver primeiro"
+
+Para um restaurante e um mês, diz quais categorias recebem mais críticas, se cada uma subiu ou caiu e quais avaliações comprovam. Por enquanto, só pela API ([exemplo](API.md#ver-o-que-resolver-primeiro)). Nenhum texto é escrito por IA: as contagens e porcentagens saem do SQL, a tendência, de uma fórmula, e os avisos são frases fixas. O que vem da IA é a análise já gravada de cada avaliação.
+
+**O que conta.** Só análises concluídas da configuração ativa. Cada avaliação conta uma vez por categoria, mesmo com vários aspectos negativos dela. Os meses são os do calendário, em UTC, e a comparação é sempre com o mês imediatamente anterior, mesmo vazio.
+
+**Ordem.** Mais avaliações com crítica; no empate, a menor nota média delas; depois, a ordem fixa de `AspectCategory`. Ela mede frequência, não gravidade: na demonstração, uma avaliação que cita uma barata está em `other`, fora da ordem. Leia também `other`, que fica à parte porque mistura assuntos e foi a pior categoria na medição.
+
+**Provas.** Primeiro a menor nota, depois a mais recente, depois o id. O texto do cliente volta como foi escrito, e quem o exibir precisa escapá-lo.
+
+**Tendência.** Está em [`trend.py`](../src/mesaiq/application/services/trend.py). Compara a proporção de avaliações analisadas que criticam a categoria nos dois meses, pelo intervalo de 95% da diferença: método de Newcombe, com limites de Wilson e sem correção de continuidade.
+
+- São até seis comparações por relatório. Mesmo que nada tenha mudado, alguma pode parecer mudança por acaso.
+- "Sem mudança clara" quer dizer que os dados não bastam para afirmar uma mudança, não que ficou igual.
+- A tendência não explica a causa.
+- Com menos de 20 avaliações analisadas em um dos meses, não há comparação.
+
+**Sem análise.** As avaliações sem análise ficam fora da conta, e o aviso diz quantas são em cada mês. Se nada foi analisado no mês, a lista de categorias sem crítica fica vazia, para não parecer um bom resultado.
+
+**Mesmo retrato do banco.** O relatório faz algumas consultas em uma só transação `REPEATABLE READ`. Todas enxergam o banco como estava na primeira, então uma importação ou análise concluída no meio não separa os números das provas. É mais simples do que juntar meses, contagens e provas em uma consulta só. O nível vale apenas para essa transação: o resto do sistema continua em `READ COMMITTED`, do qual a [reserva das análises](#24-análise-com-o-llm) depende.
+
+#### Erros que o relatório herda
+
+A conta é exata, mas a classificação não. Na [medição da análise](../evals/REPORT.md#por-categoria-e-sentimento), com 50 avaliações fictícias, as críticas de cada categoria ficaram assim:
+
+| Categoria | Certas entre as apontadas | Encontradas entre as que existiam |
+| --- | --- | --- |
+| Comida | 11 de 11 | 11 de 11 |
+| Entrega | 3 de 3 | 3 de 4 |
+| Embalagem | 2 de 2 | 2 de 3 |
+| Atendimento | 6 de 9 | 6 de 10 |
+| Preço | 3 de 4 | 3 de 4 |
+| Outro | 2 de 4 | 2 de 10 |
+
+- São poucos casos por categoria: servem de indício, não de taxa de erro.
+- Críticas de 6 avaliações que ficaram sem resposta do Gemini contam como não encontradas.
+- Em vários casos, o modelo classificou a espera como atendimento, e não como outro. Isso pode inflar o atendimento no relatório.
+- As análises do banco de demonstração são fixas, escritas por IA, e não saíram dessa medição. Os números acima não dizem quanto elas acertam.
 
 ## 3. Fora da v1
 

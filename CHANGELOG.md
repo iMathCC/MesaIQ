@@ -1,5 +1,11 @@
 # Mudanças
 
+## Não lançado
+
+### O que entrou
+
+- Relatório "o que resolver primeiro", por enquanto só pela API: as categorias mais criticadas de um mês, a comparação com o mês anterior e as avaliações que comprovam. Não usa IA para calcular nem para escrever, e herda os erros da análise de cada avaliação ([como funciona](docs/ARCHITECTURE.md#212-relatório-o-que-resolver-primeiro)).
+
 ## 1.1.0 — 29/12/2026
 
 Interface web e checagem do sentido das respostas. Continua sendo um projeto de portfólio, para uso local e com dados fictícios.
