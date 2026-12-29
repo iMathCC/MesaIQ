@@ -115,6 +115,7 @@ AI also took part in the quality evaluations:
 - **Analysis labels:** made by me; the aspects of 27 of the 50 reviews were adjusted with help from AI.
 - **Search labels:** made by me, blind; 3 of the 127 were corrected after an AI suggestion.
 - **Answer labels:** suggested by an AI and validated by me.
+- **Meaning check:** an AI wrote the test pairs, the expected labels and the prompt. I labeled the 80 test items without seeing the expected labels.
 
 ## License
 

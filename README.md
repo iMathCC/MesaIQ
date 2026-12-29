@@ -170,6 +170,7 @@ Os resultados das avaliações podem ser refeitos a partir das respostas salvas,
 uv run python -m evals.report
 uv run python -m evals.search.score
 uv run python -m evals.answers.score
+uv run python -m evals.support.score
 ```
 
 ## Limitações
@@ -194,6 +195,7 @@ A IA também participou das avaliações de qualidade:
 - **Rótulos da análise:** feitos por mim; os aspectos de 27 das 50 avaliações foram ajustados com ajuda de IA.
 - **Rótulos da busca:** feitos por mim às cegas; 3 dos 127 foram corrigidos por sugestão de uma IA.
 - **Rótulos das respostas:** sugeridos por uma IA e validados por mim.
+- **Checagem do sentido:** a IA escreveu os pares de teste, os rótulos esperados e o prompt. Eu rotulei os 80 itens de teste sem ver os rótulos esperados.
 
 ## Documentação
 
