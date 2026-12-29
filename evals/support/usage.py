@@ -35,7 +35,7 @@ from mesaiq.infrastructure.database.unit_of_work import SqlAlchemyUnitOfWork
 
 QUESTIONS_PATH = SUPPORT_DIR / "usage_questions.jsonl"
 RUNS_PATH = SUPPORT_DIR / "usage_runs.jsonl"
-MAX_CALLS_PER_QUESTION = 4  # two for the answer and two for the check
+MAX_CALLS_PER_QUESTION = 6  # two for the answer and one for the check, each tried twice
 
 
 class UsageQuestion(JsonRecord):

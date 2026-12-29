@@ -29,7 +29,7 @@ As 40 perguntas foram fixadas em um commit antes de qualquer chamada ao Gemini:
 
 ## Como executar
 
-1. **Coleta.** Usa o Gemini real, até 2 chamadas por pergunta, e o banco `mesaiq_test`:
+1. **Coleta.** Usa o Gemini real, até 2 chamadas por pergunta, e o banco `mesaiq_test`. Desde a 1.1.0, cada chamada sem resposta é tentada mais uma vez, então o máximo é 4:
 
    ```bash
    export MESAIQ_TEST_DATABASE_URL=postgresql+asyncpg://mesaiq:local_password@localhost:5433/mesaiq_test

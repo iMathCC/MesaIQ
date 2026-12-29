@@ -92,9 +92,10 @@ A versão atual é a 1.0.0. O estado fica em `docs/ROADMAP.md`. Atualize esta ta
    - Há uma só rodada, com até 3 consultas. A chamada que escreve a resposta não tem nenhuma ferramenta disponível.
    - Uma citação, um número ou uma consulta inválida recusa a resposta inteira.
    - A checagem do sentido, se ligada, é a única que pode retirar afirmações, sempre com aviso. Se todas saírem, a resposta é recusada. Se ela falhar, a resposta aparece com o aviso de que o sentido não foi conferido. Nunca apresente como conferido o que não foi.
-   - A checagem é a opinião de um modelo, por padrão o mesmo que escreve a resposta, e erra nos dois sentidos: não escreva que é outro modelo e não escreva que ela garante a verdade. Só uma queda sem resposta tem uma nova tentativa, uma única vez.
+   - A checagem é a opinião de um modelo, por padrão o mesmo que escreve a resposta, e erra nos dois sentidos: não escreva que é outro modelo e não escreva que ela garante a verdade.
+   - Cada chamada das respostas tem no máximo uma nova tentativa, só para queda sem resposta, por `call_with_one_retry`. Nunca repita uma recusa ou uma resposta recebida.
    - Mudar o prompt ou o modelo da checagem exige outra medição que cumpra o critério de `evals/support/README.md`. O conjunto `test` atual já foi visto: use itens novos.
-   - Os logs das respostas têm só ferramentas, duração, tokens, status e código do erro. Os da checagem têm também contagens e tipos de desvio.
+   - Os logs das respostas têm só ferramentas, novas tentativas, duração, tokens, status e código do erro. Os da checagem têm também contagens e tipos de desvio.
    - O `restaurant_id` é injetado pela aplicação e não confiado ao modelo.
    - O assistente utiliza o identificador canônico interno `review_id` para referenciar evidências estruturadas nas ferramentas.
    - A aplicação verifica no servidor (`CitationVerifierService`) se o `review_id` citado consta nos dados recuperados pela ferramenta antes de exibir a resposta, apresentando ao usuário o `external_id` e o `source_system` com o texto original do banco.

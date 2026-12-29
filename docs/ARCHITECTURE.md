@@ -236,7 +236,7 @@ O modelo não gera SQL. Uma ferramenta desconhecida, um argumento inválido, mai
 
 **Sem dados.** O modelo responde `no_data` quando as avaliações não tratam do assunto, e a mensagem mostrada é fixa. Se todas as consultas voltarem vazias, a segunda chamada não acontece. Um total igual a zero é um resultado, não falta de dados. `warnings` avisa quando há avaliações sem análise ou sem vetor que as consultas usadas não enxergam.
 
-**Falhas.** O limite é de 30 segundos para a resposta inteira. Só a checagem do sentido tem uma nova tentativa. O carregamento do modelo de busca, no primeiro uso, entra nesse tempo; o cálculo em andamento na thread local não é interrompido. Fora a checagem do sentido, nunca há resposta parcial:
+**Falhas.** O limite é de 30 segundos para a resposta inteira. Cada uma das três chamadas ao Gemini tem uma única nova tentativa, só se ficar sem resposta (HTTP 5xx ou falha de rede), depois de 1 segundo e se ainda sobrarem ao menos 3 segundos. Uma recusa por cota ou chave, ou uma resposta recebida, mesmo inválida, nunca é repetida. A regra está em [`model_call.py`](../src/mesaiq/application/services/model_call.py). O carregamento do modelo de busca, no primeiro uso, entra nesse tempo; o cálculo em andamento na thread local não é interrompido. Fora a checagem do sentido, nunca há resposta parcial:
 
 | Situação | HTTP |
 | --- | --- |
@@ -255,7 +255,6 @@ Vem ligada; `MESAIQ_SUPPORT_CHECK_ENABLED=false` desliga. Uma terceira chamada a
 - O servidor exige exatamente um veredito por afirmação.
 - Uma afirmação não sustentada é retirada, e `warnings` diz quantas saíram. Se todas saírem, a resposta é recusada com 502, e não vira `no_data`.
 - Se a checagem falhar por erro, tempo ou formato, a resposta aparece com o aviso "O sentido das afirmações não foi conferido." O limite de 30 segundos continua valendo para tudo.
-- Só uma queda sem resposta (HTTP 5xx ou falha de rede) tem uma nova tentativa, depois de 1 segundo e se ainda sobrarem ao menos 3 segundos. Uma resposta recebida, mesmo inválida, nunca é pedida de novo.
 - O modelo é o mesmo das respostas, a menos que `MESAIQ_SUPPORT_CHECK_MODEL_NAME` diga outro. O prompt é o `support-v2`.
 
 É a opinião de um modelo, não uma prova. Por padrão é o mesmo modelo que escreveu a resposta, em uma chamada separada, então ele pode repetir o próprio erro. Também pode deixar passar uma distorção, retirar uma afirmação correta ou ser enganado por uma avaliação maliciosa. No [teste final](../evals/support/REPORT.md), deixou passar 6 de 40 distorções, sobretudo ressalvas omitidas, sujeitos trocados e generalizações; em outra medida, retirou 1 de 61 afirmações corretas. Com ela ligada, a ausência de aviso quer dizer que a checagem rodou, não que a resposta está certa. O servidor MCP não a usa.
@@ -269,7 +268,7 @@ Nenhuma destas medidas torna o sistema imune a prompt injection; elas se somam:
 - cada `evidence` precisa existir no texto da avaliação, ignorando só maiúsculas, espaços e forma Unicode. Se uma não existir, a análise inteira falha. Isso não prova que o trecho sustenta a classificação;
 - `error_summary` não guarda SQL, mensagens do banco nem mensagens do Google, que podem conter o texto da avaliação;
 - a pergunta e as avaliações vão ao Gemini como JSON, separadas das instruções, e nenhuma ferramenta existe depois que ele lê as avaliações;
-- o log de cada resposta tem só ferramentas, duração, tokens, status e código do erro. O da checagem do sentido tem também contagens e tipos de desvio;
+- o log de cada resposta tem só ferramentas, novas tentativas, duração, tokens, status e código do erro. O da checagem do sentido tem também contagens e tipos de desvio;
 - a chave do Gemini e a URL do banco são `SecretStr`, lidas de variáveis `MESAIQ_*`.
 
 Uma avaliação maliciosa ainda pode distorcer o texto da resposta, esconder críticas ou provocar um `no_data` falso. A checagem do sentido pode perceber parte disso, mas não foi medida com ataques e também pode ser enganada. As fontes exibidas ajudam quem lê a conferir.

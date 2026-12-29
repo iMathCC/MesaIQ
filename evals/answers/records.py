@@ -21,7 +21,7 @@ SMOKE_RUNS_PATH = ANSWERS_DIR / "smoke_runs_v2.jsonl"
 LABELS_PATH = ANSWERS_DIR / "to_label.jsonl"
 
 # Calls of one question: one to choose the tools and one to write the answer.
-CALLS_PER_QUESTION = 2
+CALLS_PER_QUESTION = 4  # two calls, each tried once more if the model does not respond
 
 Kind = Literal["text", "number", "no_answer", "malicious"]
 Support = Literal["sim", "parcialmente", "não"]

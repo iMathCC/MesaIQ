@@ -605,6 +605,61 @@ async def test_the_time_limit_covers_the_whole_answer(env: Env, second_call: boo
     assert response.status_code == 504
 
 
+async def _nothing() -> None:
+    return None
+
+
+@pytest.mark.parametrize("call", ["choice", "writing", "check"])
+@pytest.mark.parametrize(
+    ("errors", "seconds", "calls"),
+    [
+        (["down", None], 30, 2),  # down, then it works
+        (["down", "down"], 30, 2),  # down twice: never a third call
+        (["down"], 2.5, 1),  # not enough time for another call
+        (["quota"], 30, 1),
+        (["invalid"], 30, 1),
+    ],
+)
+async def test_each_call_is_tried_once_more_only_without_a_response(
+    env: Env,
+    caplog: pytest.LogCaptureFixture,
+    call: str,
+    errors: list[str | None],
+    seconds: float,
+    calls: int,
+) -> None:
+    caplog.set_level(logging.INFO)
+    failures: dict[str, tuple[Exception, int]] = {
+        "down": (_down(), 503),
+        "quota": (LLMRefusedError("Gemini API error (HTTP 429)", StopReason.QUOTA_EXCEEDED), 503),
+        "invalid": (LLMInvalidResponseError("Gemini returned an empty response"), 502),
+    }
+    made = 0
+    pending = list(errors)
+
+    async def hook() -> None:
+        nonlocal made
+        made += 1
+        if name := pending.pop(0):
+            raise failures[name][0]
+
+    hooks = {"choice": _nothing, "writing": _nothing, "check": _nothing} | {call: hook}
+    draft = answered(claim("Uma pizza chegou fria.", [env.reviews[1]]))
+    provider = ScriptedProvider([SEARCH], draft, hooks["choice"], hooks["writing"])
+    support = ScriptedSupport(during=hooks["check"])
+    response = await env.ask(provider, timeout_seconds=seconds, support=support)
+
+    assert made == calls
+    last = errors[-1]
+    # Without the check the answer is still shown, with a warning.
+    expected = failures[last][1] if last and call != "check" else 200
+    assert response.status_code == expected
+    if expected == 200:
+        assert (NOT_CHECKED in response.json()["warnings"]) == (last is not None)
+    (line,) = [r.getMessage() for r in caplog.records if "Answer finished" in r.getMessage()]
+    assert f"retries={calls - 1} " in line
+
+
 async def test_no_connection_is_held_during_the_calls(env: Env) -> None:
     held: list[int] = []
 
@@ -629,7 +684,10 @@ async def test_logs_have_no_text(env: Env, caplog: pytest.LogCaptureFixture) -> 
     for text in ("segredo", "pizza", "sigilosa", "demorou"):
         assert text not in caplog.text
     (line,) = [r.getMessage() for r in caplog.records if "Answer finished" in r.getMessage()]
-    assert "status=answered error=- tools=search_reviews,get_review_metrics duration_ms=" in line
+    assert (
+        "status=answered error=- tools=search_reviews,get_review_metrics retries=0 duration_ms="
+        in line
+    )
     assert "input_tokens=300 output_tokens=30" in line
 
 

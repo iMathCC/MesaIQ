@@ -28,6 +28,7 @@ from mesaiq.application.services.citation_verifier import (
     CitationVerifierService,
     UngroundedAnswerError,
 )
+from mesaiq.application.services.model_call import call_with_one_retry
 from mesaiq.application.services.question import clean_question
 from mesaiq.application.services.support_checker import SupportCheckerService
 from mesaiq.application.use_cases.import_reviews import RestaurantNotFoundError
@@ -36,10 +37,6 @@ logger = logging.getLogger(__name__)
 
 ANSWER_TIMEOUT_SECONDS = 30.0
 
-# The check is tried once more if the model did not respond and there is still time for it.
-CHECK_RETRY_PAUSE_SECONDS = 1.0
-MIN_CHECK_SECONDS = 2.0  # the fastest checks measured in evals/support took almost this long
-
 
 class _Trace:
     """What may be logged about one question: names, counts and codes, never text."""
@@ -47,15 +44,21 @@ class _Trace:
     def __init__(self) -> None:
         self.tools: list[str] = []
         self.usage = TokenUsage()
+        self.retries = 0
         self._start = time.monotonic()
+
+    def retried(self, failure: LLMProviderError) -> None:
+        self.usage += failure.usage
+        self.retries += 1
 
     def log(self, status: str, error: str = "-") -> None:
         logger.info(
-            "Answer finished: status=%s error=%s tools=%s duration_ms=%d "
+            "Answer finished: status=%s error=%s tools=%s retries=%d duration_ms=%d "
             "input_tokens=%d output_tokens=%d",
             status,
             error,
             ",".join(self.tools) or "-",
+            self.retries,
             (time.monotonic() - self._start) * 1000,
             self.usage.input_tokens,
             self.usage.output_tokens,
@@ -73,8 +76,8 @@ class AnswerQuestionUseCase:
        meaning. What they do not support is removed. If the check fails, the answer is shown
        with a warning that it was not checked.
 
-    No transaction is open during the calls to the model. Only the check is tried again, once,
-    when the model did not respond.
+    No transaction is open during the calls to the model. Each call is tried again, once,
+    only when the model did not respond.
     """
 
     def __init__(
@@ -110,7 +113,7 @@ class AnswerQuestionUseCase:
         deadline = asyncio.get_running_loop().time() + self._timeout_seconds
         try:
             async with asyncio.timeout_at(deadline) as limit:
-                answer = await self._answer(restaurant_id, question, trace)
+                answer = await self._answer(restaurant_id, question, deadline, trace)
             # Outside the block above: at the time limit, the verified answer is not lost.
             if self._checker and answer.claims:
                 answer = await self._check_support(self._checker, answer, deadline, trace)
@@ -131,12 +134,18 @@ class AnswerQuestionUseCase:
         trace.log(answer.status)
         return answer
 
-    async def _answer(self, restaurant_id: UUID, question: str, trace: _Trace) -> Answer:
+    async def _answer(
+        self, restaurant_id: UUID, question: str, deadline: float, trace: _Trace
+    ) -> Answer:
         async with self._uow_factory() as uow:
             if await uow.restaurants.get_by_id(restaurant_id) is None:
                 raise RestaurantNotFoundError(restaurant_id)
 
-        selection = await self._provider.choose_tools(question, datetime.now(UTC).date())
+        selection = await call_with_one_retry(
+            lambda: self._provider.choose_tools(question, datetime.now(UTC).date()),
+            deadline=deadline,
+            on_retry=trace.retried,
+        )
         trace.usage += selection.usage
         # A name invented by the model is free text, so it is not logged.
         trace.tools = [call.name if call.name in TOOLS else "unknown" for call in selection.calls]
@@ -150,7 +159,11 @@ class AnswerQuestionUseCase:
 
         claims: list[Claim] = []
         if not evidence.is_empty:
-            drafted = await self._provider.write_answer(question, evidence)
+            drafted = await call_with_one_retry(
+                lambda: self._provider.write_answer(question, evidence),
+                deadline=deadline,
+                on_retry=trace.retried,
+            )
             trace.usage += drafted.usage
             claims = self._verifier.verify(drafted.draft, evidence, restaurant_id)
         return Answer(
@@ -169,29 +182,23 @@ class AnswerQuestionUseCase:
     ) -> Answer:
         """Remove what the sources do not support, or say that the check did not happen."""
         start = time.monotonic()
-        attempts = 1
+        retries_before = trace.retries
         try:
             async with asyncio.timeout_at(deadline):
-                try:
-                    checked = await checker.check(answer.claims)
-                except LLMProviderError as exc:
-                    left = deadline - asyncio.get_running_loop().time()
-                    # A response, even an invalid one, is never asked for again.
-                    if not exc.no_response or left < CHECK_RETRY_PAUSE_SECONDS + MIN_CHECK_SECONDS:
-                        raise
-                    trace.usage += exc.usage
-                    await asyncio.sleep(CHECK_RETRY_PAUSE_SECONDS)
-                    attempts = 2
-                    checked = await checker.check(answer.claims)
+                checked = await call_with_one_retry(
+                    lambda: checker.check(answer.claims), deadline=deadline, on_retry=trace.retried
+                )
         except Exception as exc:
             usage = exc.usage if isinstance(exc, LLMProviderError) else TokenUsage()
             trace.usage += usage
             # Messages of LLMProviderError are controlled by the application.
             error = str(exc) if isinstance(exc, LLMProviderError) else type(exc).__name__
+            attempts = 1 + trace.retries - retries_before
             _log_check(answer, None, usage, start, attempts, error)
             return replace(answer, support_check_failed=True, usage=trace.usage)
 
         trace.usage += checked.usage
+        attempts = 1 + trace.retries - retries_before
         _log_check(answer, checked, checked.usage, start, attempts)
         claims = [
             claim
