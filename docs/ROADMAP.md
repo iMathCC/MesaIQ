@@ -94,7 +94,7 @@ Como cada parte funciona está em [Implementado hoje](ARCHITECTURE.md#2-implemen
 - [x] Entrega 1: cálculo e API ([como funciona](ARCHITECTURE.md#212-relatório-o-que-resolver-primeiro)).
 - [x] Entrega 2: tela, em uma aba da interface web ([decisão](adr/ADR-0002-gradio-presentation.md#7-abas-e-nenhum-gráfico-120)).
 - [x] Entrega 3: [teste com pessoas](../evals/usability/REPORT.md), tela corrigida, documentação, imagens e números de versão.
-- [ ] Criar a tag e publicar a release `v1.2.0`.
+- [x] Criar a tag e publicar a release `v1.2.0`.
 
 ### 1.3.0: ponto a reproduzir
 
