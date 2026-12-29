@@ -4,7 +4,7 @@ import os
 
 import pytest
 from evals.demo import RESTAURANT_IDS, DemoRefusedError, demo_config, demo_url, fill
-from sqlalchemy import delete
+from sqlalchemy import delete, select, update
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
@@ -35,9 +35,29 @@ async def test_can_run_again_without_duplicating() -> None:
     )
     sessions = async_sessionmaker(bind=engine, expire_on_commit=False)
     embeddings = FakeEmbeddingProvider()
+    mine = Restaurant.id.in_(RESTAURANT_IDS.values())
+    rows = (
+        select(Restaurant.id, Restaurant.name, Restaurant.created_at)
+        .where(mine)
+        .order_by(Restaurant.created_at, Restaurant.id)
+    )
     try:
         assert await fill(sessions, embeddings) == (True, (215, 205, 215))
         assert await fill(sessions, embeddings) == (False, (215, 205, 215))
+        # Names of a database prepared by an older version are corrected, and nothing else.
+        async with sessions() as session:
+            before = (await session.execute(rows)).all()
+            await session.execute(update(Restaurant).where(mine).values(name="antigo"))
+            await session.commit()
+        assert await fill(sessions, embeddings) == (False, (215, 205, 215))
+        async with sessions() as session:
+            assert (await session.execute(rows)).all() == before
+        # The first one is the choice of the interface, and its examples are about it.
+        assert [(row.id, row.name) for row in before] == [
+            (RESTAURANT_IDS["cantina"], "Cantina (fictícia)"),
+            (RESTAURANT_IDS["sertao"], "Sertão (fictício)"),
+            (RESTAURANT_IDS["quintal"], "Quintal (fictício)"),
+        ]
         # An interrupted preparation, without some vectors, is completed.
         async with sessions() as session:
             await session.execute(delete(ReviewEmbedding))
@@ -45,7 +65,6 @@ async def test_can_run_again_without_duplicating() -> None:
         assert await fill(sessions, embeddings) == (True, (215, 205, 215))
     finally:
         async with sessions() as session:
-            mine = Restaurant.id.in_(RESTAURANT_IDS.values())
             await session.execute(delete(Restaurant).where(mine))
             await session.commit()
         await engine.dispose()

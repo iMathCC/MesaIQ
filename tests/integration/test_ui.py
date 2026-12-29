@@ -14,10 +14,12 @@ from fastapi.testclient import TestClient
 from mesaiq.api.dependencies import build_answer_question_use_case
 from mesaiq.api.routes.answers import NO_DATA_MESSAGE
 from mesaiq.application.dtos.analysis import AnalysisConfig, StopReason
+from mesaiq.application.dtos.restaurants import RestaurantPage
 from mesaiq.application.ports.llm_provider import LLMRefusedError
 from mesaiq.application.use_cases.answer_question import AnswerQuestionUseCase
 from mesaiq.application.use_cases.list_restaurants import ListRestaurantsUseCase
 from mesaiq.config import Settings
+from mesaiq.domain.entities.restaurant import Restaurant
 from mesaiq.main import create_app
 from mesaiq.presentation.formatting import (
     NO_KEY_MESSAGE,
@@ -108,6 +110,7 @@ def test_the_page_blocks_the_button_while_it_answers(open_page: Callable[..., Te
     provider = ScriptedProvider([("search_reviews", {"query": "x"})])
     first, *_, last = _run(open_page(lambda: _use_case(provider)), "ask", ASK)
     assert "Consultando" in first[0]
+    assert first[1] == ""  # the sources of the previous question are gone
     assert first[2]["interactive"] is False
     assert NO_DATA_MESSAGE in str(last)
     assert provider.questions == [QUESTION]
@@ -176,9 +179,27 @@ def test_without_a_key(open_page: Callable[..., TestClient]) -> None:
     assert NO_KEY_MESSAGE in str(_run(open_page(lambda: None), "ask", ASK))
 
 
-def test_lists_the_restaurants(open_page: Callable[..., TestClient]) -> None:
-    received = _run(open_page(lambda: None), "load", [])
-    assert [RESTAURANT.name, str(RESTAURANT.id)] in received[-1][0]["choices"]
+def test_lists_the_restaurants_and_chooses_the_first(open_page: Callable[..., TestClient]) -> None:
+    others = [Restaurant(name=f"Outro {number}") for number in range(2)]
+    everyone = [RESTAURANT, *others]
+
+    class ThreeRestaurants:
+        async def execute(self, *, limit: int, offset: int) -> RestaurantPage:
+            return RestaurantPage(everyone[offset : offset + limit], 3, limit, offset)
+
+    dropdown, answer = _run(open_page(lambda: None, ThreeRestaurants), "load", [])[-1]
+    assert dropdown["choices"] == [[item.name, str(item.id)] for item in everyone]
+    assert dropdown["value"] == str(RESTAURANT.id)
+    assert "A resposta aparece aqui." in answer
+
+
+def test_no_restaurants(open_page: Callable[..., TestClient]) -> None:
+    class NoRestaurants:
+        async def execute(self, *, limit: int, offset: int) -> RestaurantPage:
+            return RestaurantPage([], 0, limit, offset)
+
+    received = str(_run(open_page(lambda: None, NoRestaurants), "load", []))
+    assert "Nenhum restaurante cadastrado." in received
 
 
 def test_unavailable_database(open_page: Callable[..., TestClient]) -> None:

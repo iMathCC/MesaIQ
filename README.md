@@ -128,7 +128,7 @@ MESAIQ_DATABASE_URL=postgresql+asyncpg://mesaiq:local_password@localhost:5433/me
   uv run --extra ui mesaiq
 ```
 
-Abra <http://127.0.0.1:8000/app/>. A pergunta e as avaliações encontradas são enviadas ao Google. Sem a chave, a página abre, mas não responde.
+Abra <http://127.0.0.1:8000/app/>. A lista já vem com o primeiro restaurante escolhido; na demonstração, é a cantina, para a qual os exemplos foram feitos. A pergunta e as avaliações encontradas são enviadas ao Google. Sem a chave, a página abre, mas não responde.
 
 ## Testes
 

@@ -63,7 +63,12 @@ def test_claims_link_to_the_reviews_they_cite() -> None:
     assert left.values("id") == ["afirmacao-1", "afirmacao-2"]
     assert right.values("id") == ["avaliacao-1", "avaliacao-2"]  # each review only once
     assert right.values("href") == ["#afirmacao-1", "#afirmacao-1", "#afirmacao-2"]
-    for expected in ("nota 2 de 5", "05/08/2026", "Demorou.\nMuito.", "google, r2"):
+    for expected in (
+        "nota 2 de 5",
+        "05/08/2026",
+        "Demorou.\nMuito.",
+        "Identificador: r2 · origem: google",
+    ):
         assert expected in right.text
 
 
@@ -79,7 +84,7 @@ def test_no_data_shows_the_fixed_text_and_no_source() -> None:
     left, right = _pages(answer())
     assert left.text == NO_DATA_MESSAGE
     assert "mq-box mq-no-data" in left.values("class")
-    assert (right.tags, right.text) == (set(), "")
+    assert (right.tags, right.text) == ({"p"}, "Nenhuma fonte para mostrar.")
 
 
 @pytest.mark.parametrize("claims", [[], [Claim("Boa.", [review("Boa.")], [])]])
@@ -111,7 +116,7 @@ def test_untrusted_text_is_shown_and_never_active(text: str) -> None:
         (LLMInvalidResponseError("segredo"), "recusada por inteiro"),
         (UngroundedAnswerError("segredo"), "recusada por inteiro"),
         (LLMTimeoutError("segredo"), "demorou demais"),
-        (LLMProviderError("segredo"), "indisponível ou sem cota"),
+        (LLMProviderError("segredo"), "fora do ar ou sobrecarregado"),
         (EmbeddingProviderError("segredo"), "modelo local de busca"),
         (RestaurantNotFoundError(RESTAURANT_ID), "não existe mais"),
         (EmptyFieldError("segredo"), "Escreva uma pergunta"),

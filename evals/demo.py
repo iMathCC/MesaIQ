@@ -15,7 +15,7 @@ import sys
 from uuid import NAMESPACE_URL, UUID, uuid5
 
 from pydantic import ValidationError
-from sqlalchemy import delete, func, select, text
+from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
@@ -37,6 +37,13 @@ DEMO_DATABASE = "mesaiq_demo"
 RESTAURANTS = ("cantina", "sertao", "quintal")
 # Fixed, so that the registration in the client still works after preparing it again.
 RESTAURANT_IDS = {name: uuid5(NAMESPACE_URL, f"mesaiq-demo:{name}") for name in RESTAURANTS}
+
+# Shown to people. The name used by the collection of the answers stays as it is.
+DISPLAY_NAMES = {
+    "cantina": "Cantina (fictícia)",
+    "sertao": "Sertão (fictício)",
+    "quintal": "Quintal (fictício)",
+}
 
 
 class DemoRefusedError(Exception):
@@ -97,6 +104,15 @@ async def _counts(session: AsyncSession) -> tuple[int, int, int]:
     )
 
 
+async def _set_display_names(sessions: async_sessionmaker[AsyncSession]) -> None:
+    """Also corrects a database prepared before these names existed."""
+    async with sessions() as session:
+        for key, name in DISPLAY_NAMES.items():
+            mine = Restaurant.id == RESTAURANT_IDS[key]
+            await session.execute(update(Restaurant).where(mine).values(name=name))
+        await session.commit()
+
+
 async def fill(
     sessions: async_sessionmaker[AsyncSession], embeddings: EmbeddingProvider
 ) -> tuple[bool, tuple[int, int, int]]:
@@ -105,8 +121,10 @@ async def fill(
     expected = (total, len(FixedAnalysis.load(ANALYSES_PATH)), total)
     async with sessions() as session:
         found = await _counts(session)
-        if found == expected:
-            return False, found
+    if found == expected:
+        await _set_display_names(sessions)
+        return False, found
+    async with sessions() as session:
         await session.execute(delete(Restaurant).where(Restaurant.id.in_(RESTAURANT_IDS.values())))
         await session.commit()
     created: dict[str, UUID] = {}
@@ -118,6 +136,7 @@ async def fill(
         created,
         RESTAURANT_IDS,
     )
+    await _set_display_names(sessions)
     async with sessions() as session:
         found = await _counts(session)
     if found != expected:

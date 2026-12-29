@@ -78,7 +78,7 @@ MESAIQ_DATABASE_URL=postgresql+asyncpg://mesaiq:local_password@localhost:5433/me
   uv run --extra ui mesaiq
 ```
 
-Open <http://127.0.0.1:8000/app/>. The question and the reviews found are sent to Google. Without the key, the page opens but does not answer.
+Open <http://127.0.0.1:8000/app/>. The first restaurant is already chosen; in the demo, it is the one the example questions were written for. The question and the reviews found are sent to Google. Without the key, the page opens but does not answer.
 
 ### Next steps
 

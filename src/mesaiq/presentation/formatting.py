@@ -34,6 +34,9 @@ NO_RESTAURANTS_MESSAGE = "Nenhum restaurante cadastrado."
 RESTAURANTS_UNAVAILABLE_MESSAGE = (
     "Não foi possível ler os restaurantes. Confira se o banco está no ar e recarregue a página."
 )
+NO_ANSWER_YET_MESSAGE = "A resposta aparece aqui."
+NO_SOURCES_YET_MESSAGE = "As fontes aparecem aqui."
+NO_SOURCES_MESSAGE = "Nenhuma fonte para mostrar."
 UNEXPECTED_MESSAGE = "Algo deu errado ao responder. Tente de novo."
 
 # Gradio puts the value inside a JavaScript and Handlebars template. It is not evaluated
@@ -61,7 +64,10 @@ def error_message(error: Exception) -> str:
         case LLMTimeoutError():
             return "A resposta demorou demais e foi interrompida. Tente de novo."
         case LLMProviderError():
-            return "O Gemini está indisponível ou sem cota. Tente de novo mais tarde."
+            return (
+                "O Gemini está fora do ar ou sobrecarregado agora. "
+                "Espere um minuto e tente de novo."
+            )
         case EmbeddingProviderError():
             return "O modelo local de busca está indisponível. Tente de novo mais tarde."
         case RestaurantNotFoundError():
@@ -79,6 +85,11 @@ def error_message(error: Exception) -> str:
 def format_error(message: str) -> str:
     """Show an error or a request to the reader."""
     return f'<div class="mq-box mq-error" role="alert">{escape(message)}</div>'
+
+
+def format_hint(message: str) -> str:
+    """Discreet text for an area that has nothing to show."""
+    return f'<p class="mq-hint">{escape(message)}</p>'
 
 
 def format_loading() -> str:
@@ -108,7 +119,9 @@ def format_answer(answer: AnswerResponse) -> str:
 
 
 def format_sources(answer: AnswerResponse) -> str:
-    """Right side: the cited numbers and reviews. Empty when there is no data."""
+    """Right side: the cited numbers and reviews, or that there is none."""
+    if not answer.metrics and not answer.reviews:
+        return format_hint(NO_SOURCES_MESSAGE)
     metrics = "".join(
         _metric_card(number, metric, _cited_by(answer, metric.id))
         for number, metric in enumerate(answer.metrics, start=1)
@@ -152,10 +165,10 @@ def _metric_card(number: int, metric: CitedMetricResponse, cited_by: str) -> str
     reviews = "1 avaliação" if counted == 1 else f"{counted} avaliações"
     return (
         f'<div class="mq-box" id="numero-{number}">'
-        f"<p><strong>Número {number}</strong> · {escape(metric.label)}</p>"
-        f'<p class="mq-value">{escape(metric.display_value)}</p>'
-        f'<p class="mq-details">Período: {escape(metric.period)} · {reviews} na conta<br>'
-        f"Usado em: {cited_by}</p></div>"
+        f"<p><strong>Número {number}</strong> · {escape(metric.label)}: "
+        f'<strong class="mq-value">{escape(metric.display_value)}</strong></p>'
+        f'<p class="mq-details">Período: {escape(metric.period)} · {reviews} na conta · '
+        f"usado em: {cited_by}</p></div>"
     )
 
 
@@ -165,6 +178,6 @@ def _review_card(number: int, review: CitedReviewResponse, cited_by: str) -> str
         f"<p><strong>Avaliação {number}</strong> · nota {review.rating} de 5 · "
         f"{review.reviewed_at:%d/%m/%Y}</p>"
         f'<blockquote class="mq-review">{escape(review.content)}</blockquote>'
-        f'<p class="mq-details">Origem: {escape(review.source_system)}, '
-        f"{escape(review.external_id)}<br>Usada em: {cited_by}</p></div>"
+        f'<p class="mq-details">Identificador: {escape(review.external_id)} · '
+        f"origem: {escape(review.source_system)} · usada em: {cited_by}</p></div>"
     )
