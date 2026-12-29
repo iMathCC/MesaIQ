@@ -231,14 +231,14 @@ O modelo não gera SQL. Uma ferramenta desconhecida, um argumento inválido, mai
 - endereços disfarçados, como "loja ponto com", e perfis de redes sociais;
 - um número certo com o significado errado, como uma média igual a uma contagem citada.
 
-**Checagem do sentido (opcional, desligada por padrão).** Com `MESAIQ_SUPPORT_CHECK_ENABLED=true`, uma terceira chamada ao Gemini julga se as fontes sustentam cada afirmação que passou na conferência. **Ainda não há medição de quanto ela acerta**; o critério para ligá-la está em [`evals/support`](../evals/support/README.md).
+**Checagem do sentido (opcional, desligada por padrão).** Com `MESAIQ_SUPPORT_CHECK_ENABLED=true`, uma terceira chamada ao Gemini julga se as fontes sustentam cada afirmação que passou na conferência. **Ainda não há medição de quanto ela acerta**, só o ajuste do prompt; o critério para ligá-la está em [`evals/support`](../evals/support/README.md).
 
 - Recebe todas as afirmações de uma vez, cada uma só com as fontes que cita, como JSON. Não recebe a pergunta nem as outras fontes, e não tem ferramentas.
-- Devolve, por afirmação, se é sustentada e o tipo de desvio, de uma lista fechada de sete. Nenhum texto livre é aceito.
+- Devolve, por afirmação, se é sustentada e o tipo de desvio, de uma lista fechada de sete. Antes disso, anota o trecho, o assunto e o grau da fonte e da afirmação, para comparar antes de julgar. Essas anotações são texto não confiável: são cortadas em 200 caracteres e nunca vão para a tela, a API ou o log.
 - O servidor exige exatamente um veredito por afirmação.
 - Uma afirmação não sustentada é retirada, e `warnings` diz quantas saíram. Se todas saírem, a resposta é recusada com 502, e não vira `no_data`.
 - Se a checagem falhar por erro, tempo ou formato, a resposta aparece com o aviso "O sentido das afirmações não foi conferido." Não há nova tentativa, e o limite de 30 segundos continua valendo para tudo.
-- O modelo é o mesmo das respostas, a menos que `MESAIQ_SUPPORT_CHECK_MODEL_NAME` diga outro. O prompt é o `support-v1`.
+- O modelo é o mesmo das respostas, a menos que `MESAIQ_SUPPORT_CHECK_MODEL_NAME` diga outro. O prompt é o `support-v2`.
 
 É a opinião de um modelo, não uma prova: ele pode deixar passar uma distorção, retirar uma afirmação correta ou ser enganado por uma avaliação maliciosa. Com ela ligada, a ausência de aviso quer dizer que a checagem rodou, não que a resposta está certa. O servidor MCP não a usa.
 

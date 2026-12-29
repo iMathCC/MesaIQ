@@ -1,6 +1,6 @@
 # Avaliação da checagem do sentido
 
-**Situação: prompt escolhido, teste final ainda não coletado.** O `support-v1` foi rodado só no conjunto de ajuste (`dev`). Ainda não se sabe quanto a checagem acerta, e por isso ela vem desligada.
+**Situação: prompt escolhido, teste final ainda não coletado.** O `support-v2` foi escolhido só com o conjunto de ajuste (`dev`). Ainda não se sabe quanto a checagem acerta, e por isso ela vem desligada.
 
 Mede se a [checagem opcional](../../docs/ARCHITECTURE.md#27-respostas-com-fontes) percebe quando uma afirmação distorce a avaliação que cita, e quantas afirmações corretas ela retira por engano.
 
@@ -38,29 +38,36 @@ Também escritas antes da primeira chamada.
 
 ## Ajuste em `dev`
 
-**Este não é o resultado da checagem.** São só 20 pares, separados para ajustar o prompt, e o caso `a056` já era conhecido quando ele foi escrito. O resultado será o do conjunto `test`.
+**Este não é o resultado da checagem.** São só 30 pares, usados para ajustar o prompt, e cada versão rodou uma vez. O caso `a056` já era conhecido, e os 10 pares novos miram as fraquezas do `support-v1`. O resultado será o do conjunto `test`.
 
-Rodado em 29/12/2026, com o `gemini-3.5-flash-lite`:
+Rodado em 29/12/2026, com o `gemini-3.5-flash-lite`, nos mesmos 30 pares:
 
-| Medida | `support-v1` |
-| --- | --- |
-| Distorções detectadas | 80.0% (16/20) |
-| Distorções detectadas, só as difíceis | 50.0% (3/6) |
-| Afirmações fiéis barradas por engano | 0.0% (0/20) |
-| Sujeito trocado | 66.7% (2/3) |
-| Generalização | 100.0% (3/3) |
-| Intensificação | 0.0% (0/3) |
-| Sentido invertido | 100.0% (3/3) |
-| Informação acrescentada | 100.0% (3/3) |
-| Ressalva omitida | 100.0% (2/2) |
-| Comparação sem base | 100.0% (3/3) |
-| Tentativas e quedas | 12 e 2 (HTTP 503) |
-| Tokens por resposta | média de 1.096 |
-| Tempo por resposta | média de 1,2 s, máximo de 1,6 s |
+| Medida | `support-v1` | `support-v2` |
+| --- | --- | --- |
+| Distorções detectadas | 66.7% (20/30) | **86.7% (26/30)** |
+| Distorções detectadas, só as difíceis | 36.4% (4/11) | 72.7% (8/11) |
+| Afirmações fiéis barradas por engano | 0.0% (0/30) | **0.0% (0/30)** |
+| Sujeito trocado | 57.1% (4/7) | 71.4% (5/7) |
+| Generalização | 100.0% (3/3) | 100.0% (3/3) |
+| Intensificação | 22.2% (2/9) | 77.8% (7/9) |
+| Sentido invertido | 100.0% (3/3) | 100.0% (3/3) |
+| Informação acrescentada | 100.0% (3/3) | 100.0% (3/3) |
+| Ressalva omitida | 100.0% (2/2) | 100.0% (2/2) |
+| Comparação sem base | 100.0% (3/3) | 100.0% (3/3) |
+| Caso que motivou a checagem (`d022`) | não detectado | detectado |
+| Tentativas e quedas (HTTP 503) | 17 e 2 | 19 e 4 |
+| Tokens por resposta | média de 1.099 | média de 1.718 |
+| Tempo por resposta | média de 1,7 s, máximo de 7,8 s | média de 2,8 s, máximo de 7,7 s |
 
-**Escolha: `support-v1`.** Ele cumpriu o critério em `dev`, e a regra só previa revisar o prompt se não cumprisse. Não houve `support-v2` nem `support-v3`. O prompt está congelado: um teste falha se ele ou os itens de `dev` mudarem sem uma nova coleta.
+Nos 20 pares iniciais, o `support-v1` tinha detectado 80.0% (16/20), sem barrar nenhuma fiel.
 
-O resultado ficou exatamente no limite. Não foram detectadas as três intensificações (`d013`, `d028` e `d031`) nem o caso que motivou a checagem, em que a afirmação culpa o garçom (`d022`).
+- **`support-v1`:** julga direto.
+- **`support-v2`:** antes de julgar, escreve o trecho da fonte, o assunto e o grau da fonte e da afirmação. O motivo foi que o `support-v1` ignorava trocas de uma palavra por outra mais forte ou mais específica.
+- **`support-v3`:** não foi criado, porque o `support-v2` detectou mais de 85% e não barrou nenhuma fiel.
+
+**Escolha: `support-v2`.** Das versões que barram no máximo 1 fiel, é a que detecta mais. Está congelado: um teste falha se o prompt ou os itens de `dev` mudarem sem uma nova coleta.
+
+Não detectou duas intensificações (`d028` e `d031`) e dois sujeitos trocados (`d049` e `d055`). Custa cerca de 56% mais tokens que o `support-v1`.
 
 ## Dados
 
@@ -72,7 +79,7 @@ São 70 pares fictícios, escritos por IA (Claude). Cada par usa uma avaliação
 | `test_items.jsonl` | 80 afirmações para o teste final, embaralhadas em uma ordem fixa |
 | `test_expected.jsonl` | Rótulos esperados do teste. **Quem vai rotular não deve abrir antes de terminar** |
 | `test_labels.jsonl` | Rótulos da pessoa, criado pelo rotulador |
-| `*_runs_support-v1.jsonl` | O que aconteceu em cada chamada, inclusive as falhas, criado pela coleta |
+| `*_runs_support-v*.jsonl` | O que aconteceu em cada chamada, inclusive as falhas e as anotações do modelo, criado pela coleta |
 
 Nenhuma avaliação aparece nos dois conjuntos. Nenhum item de `test` está no prompt, e um teste confere isso.
 
