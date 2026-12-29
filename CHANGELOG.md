@@ -2,6 +2,7 @@
 
 ## Não lançado
 
+- Interface web opcional em `/app`, com Gradio: uma pergunta por vez, com a resposta e as fontes lado a lado. Vem desligada; [como abrir](README.md#interface-web).
 - Importação de CSV: a validação de cada linha e a gravação saíram do método principal. O comportamento é o mesmo, e novos testes conferem as mensagens, a ordem das checagens e as falhas.
 - Dependabot: atualizações semanais das bibliotecas e das GitHub Actions, com as pequenas agrupadas.
 

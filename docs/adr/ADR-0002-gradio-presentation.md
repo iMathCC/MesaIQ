@@ -1,7 +1,7 @@
 # ADR-0002: Adoção do Gradio Blocks como Camada de Apresentação
 
 **Data:** 2026-11-08  
-**Status:** Aceito, fora da v1 e não implementado (em 27/12/2026)  
+**Status:** Aceito e implementado em parte, depois da v1 (em 29/12/2026)  
 **Decisor:** Desenvolvedor do Projeto (Estudante de Ciência da Computação)  
 
 ---
@@ -60,3 +60,17 @@ Para manter o princípio da Clean Architecture, a camada de apresentação em Gr
 
 ### Consequências Negativas
 - **Personalização Visual Limitada:** Menor flexibilidade de customização de estilos CSS refinados se comparado a uma interface construída do zero em Tailwind/React (compensado pela velocidade de entrega no MVP).
+
+---
+
+## 6. O que mudou na prática (29/12/2026)
+
+A interface foi feita menor do que a planejada nesta decisão:
+
+- **Uma pergunta por vez, sem chat.** Segue a API, que não tem histórico. Painel, gráficos e envio de CSV não foram feitos.
+- **Opcional e desligada por padrão.** O Gradio traz cerca de 20 pacotes, então fica no extra `ui` e só é carregado com `MESAIQ_UI_ENABLED=true`. O extra `mcp` do Gradio não é usado, porque pede uma versão do SDK do MCP incompatível com a do projeto.
+- **As rotas do Gradio começam fechadas.** Ele cria dezenas de rotas, como envio de arquivos e chamada direta. Um filtro libera só as que a tela usa e responde 404 às demais.
+- **Padrões do Gradio desligados.** Telemetria, histórico de execuções, que guardaria as perguntas no navegador, e fontes baixadas do Google.
+- **HTML próprio, com todo texto escapado.** Ligar cada afirmação às suas fontes não cabia nos componentes prontos. O texto das avaliações e o do modelo nunca viram HTML nem Markdown.
+
+**Custo aceito:** ao atualizar o Gradio, é preciso abrir a tela no navegador, porque uma versão nova pode usar outra rota ou outro padrão.

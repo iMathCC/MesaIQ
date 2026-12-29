@@ -68,6 +68,20 @@ You need Linux, macOS or WSL, with [uv](https://docs.astral.sh/uv/) and Docker w
 
 If port 5433 is in use, change `POSTGRES_PORT` and the port in `MESAIQ_DATABASE_URL` in `.env`, and also the port in step 2.
 
+### Web interface
+
+An optional page, in Portuguese, answers one question at a time and shows the sources next to the answer. It is off by default and **not part of v1.0.0**. With the demo database ready and `MESAIQ_GEMINI_API_KEY` in `.env`:
+
+```bash
+MESAIQ_UI_ENABLED=true \
+MESAIQ_DATABASE_URL=postgresql+asyncpg://mesaiq:local_password@localhost:5433/mesaiq_demo \
+  uv run --extra ui mesaiq
+```
+
+Open <http://127.0.0.1:8000/app/>. The question and the reviews found are sent to Google. Without the key, the page opens but does not answer.
+
+### Next steps
+
 To go further, in Portuguese: [use it from Claude Code](docs/MCP.md) and [all API routes](docs/API.md). Analysis and answers need a Gemini key and send text to Google. On the free tier, **do not send real customer data**.
 
 ## Limitations

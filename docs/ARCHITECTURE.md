@@ -11,9 +11,9 @@ O MesaIQ é um **monólito modular** com portas e adaptadores: um só processo e
 | Domínio | `src/mesaiq/domain/` | Entidades, enums, exceções e regras invariantes | Só da biblioteca padrão do Python |
 | Aplicação | `src/mesaiq/application/` | Casos de uso, DTOs, portas (`Protocol`) e serviços | Domínio e Pydantic |
 | Infraestrutura | `src/mesaiq/infrastructure/` | Banco, cliente do Gemini, modelo de embeddings e leitor de CSV | Aplicação, domínio e bibliotecas externas |
-| Apresentação | `src/mesaiq/api/` e `src/mesaiq/mcp/` | Rotas REST, servidor MCP e montagem das dependências | Aplicação |
+| Apresentação | `src/mesaiq/api/`, `src/mesaiq/mcp/` e `src/mesaiq/presentation/` | Rotas REST, servidor MCP, interface web e montagem das dependências | Aplicação |
 
-- Rotas não criam repositórios nem clientes. Só `api/dependencies.py` monta os adaptadores usados pelas rotas; `main.py` monta os da inicialização, e `mcp/cli.py`, os do servidor MCP.
+- Rotas não criam repositórios nem clientes. Só `api/dependencies.py` monta os adaptadores usados pelas rotas e pela interface; `main.py` monta os da inicialização, e `mcp/cli.py`, os do servidor MCP.
 - Os modelos SQLAlchemy ficam na infraestrutura e não têm regra de negócio. Os repositórios convertem entre eles e as entidades do domínio.
 - O `google-genai` só pode ser importado em `infrastructure/ai/gemini_adapter.py`; `fastembed` e `huggingface-hub`, em `infrastructure/ai/local_embedding_adapter.py`.
 
@@ -298,20 +298,33 @@ A marca `readOnlyHint` das ferramentas é só uma dica para o cliente. A conexã
 - As conferências do usuário são feitas ao iniciar. Uma permissão dada depois só é barrada pela transação `READ ONLY`.
 - O usuário pode se conectar a outros bancos do mesmo servidor PostgreSQL, como qualquer usuário, mas não recebe permissão nas tabelas deles.
 
+### 2.11 Interface web
+
+Página opcional em `/app`, com Gradio Blocks, no mesmo processo da API. Precisa do extra `ui` e de `MESAIQ_UI_ENABLED=true`; sem um dos dois, só a API é servida. Usa `ListRestaurantsUseCase` e `AnswerQuestionUseCase`, então a [conferência das respostas](#27-respostas-com-fontes) é a mesma.
+
+| Arquivo em `presentation/` | Papel |
+| --- | --- |
+| `formatting.py` | Transforma a resposta ou o erro em HTML. Funções puras, sem Gradio |
+| `app.py` | Monta a tela e os eventos |
+| `route_filter.py` | Responde 404 às rotas do Gradio que a tela não usa |
+
+- **Textos não confiáveis:** as avaliações e o texto do modelo passam por `escape` e aparecem como foram escritos, sem HTML nem Markdown.
+- **Privacidade:** sem telemetria, sem histórico de execuções no navegador e sem fontes baixadas da internet. A pergunta não é gravada nem vai para o log.
+- **Rotas abertas em `/app`:** `/`, `/theme.css`, `/assets/*`, `/static/js/iframeResizer.contentWindow.min.js`, `/gradio_api/queue/join` e `/gradio_api/queue/data`.
+
 ## 3. Fora da v1
 
 **Nada desta parte existe no código.** Não serão feitos na v1. As decisões ficam registradas para uma versão futura:
 
 - Chatbot com histórico, em `chat_sessions` e `chat_messages`.
 - Painel com métricas calculadas em SQL.
-- Interface Gradio Blocks em `src/mesaiq/presentation/`, montada no FastAPI em `/app`, sem regra de negócio.
 
 ## 4. Decisões registradas
 
 | ADR | Decisão | Situação no código |
 | --- | --- | --- |
 | [0001](adr/ADR-0001-modular-monolith.md) | Monólito modular | Implementado |
-| [0002](adr/ADR-0002-gradio-presentation.md) | Interface em Gradio | Fora da v1 |
+| [0002](adr/ADR-0002-gradio-presentation.md) | Interface em Gradio | Implementado, opcional e sem painel |
 | [0003](adr/ADR-0003-postgresql-pgvector.md) | PostgreSQL com pgvector | Implementado |
 | [0004](adr/ADR-0004-ai-provider-abstraction.md) | Provedores de IA atrás de portas | Implementado |
 | [0005](adr/ADR-0005-local-embeddings-fastembed.md) | Embeddings locais com fastembed | Implementado |

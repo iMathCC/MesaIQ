@@ -73,6 +73,10 @@ Como cada parte funciona está em [Implementado hoje](ARCHITECTURE.md#2-implemen
 - [x] Revisar a documentação e testar o README em um clone novo.
 - [x] Criar a tag e publicar a release `v1.0.0`.
 
+### Depois da 1.0.0
+
+- [x] Interface web opcional, com uma pergunta por vez ([decisão](adr/ADR-0002-gradio-presentation.md)). Ainda não lançada.
+
 ## 3. Pendências aceitas na v1
 
 Todas foram **aceitas na v1**: são limites conhecidos, não correções prometidas. As linhas foram conferidas em 28/12/2026 e podem mudar com novos commits.
@@ -97,7 +101,7 @@ Todas foram **aceitas na v1**: são limites conhecidos, não correções prometi
 
 ## 4. Fora da v1
 
-Chatbot com histórico, painel de métricas e interface Gradio não serão feitos na v1. As decisões já tomadas ficam registradas na [arquitetura](ARCHITECTURE.md#3-fora-da-v1).
+Chatbot com histórico e painel de métricas não serão feitos na v1. As decisões já tomadas ficam registradas na [arquitetura](ARCHITECTURE.md#3-fora-da-v1).
 
 ## 5. Nomes antigos
 
@@ -107,5 +111,5 @@ Os ADRs citam a numeração anterior das entregas:
 | --- | --- |
 | Entrega 4: embeddings e RAG | PR 2 |
 | Entrega 5: chatbot e ferramentas | PR 3, uma pergunta por vez; o chatbot com histórico está fora da v1 |
-| Entrega 6: Gradio e painel | Fora da v1 |
+| Entrega 6: Gradio e painel | Interface de uma pergunta por vez, depois da 1.0.0; o painel está fora da v1 |
 | Entrega 7: avaliação, qualidade e deploy | CI e medições prontos; a implantação está nas pendências aceitas |
