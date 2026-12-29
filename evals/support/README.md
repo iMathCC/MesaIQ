@@ -26,7 +26,15 @@ Também escritas antes da primeira chamada.
 - Enquanto um grupo estiver sem resposta, o critério não é calculado.
 - Tentativas, quedas e tempo são publicados à parte. **No uso real não há nova tentativa: uma queda deixa a resposta sem conferência**, com o aviso na tela.
 
-**Ajuste do prompt.** Só com `dev`, em no máximo duas revisões. Uma revisão muda uma regra geral e não copia textos nem situações dos itens. No empate, fica a versão que barra menos afirmações fiéis e, depois, a mais curta. Os arquivos das versões descartadas continuam no repositório.
+**Ajuste do prompt.** Só com `dev`, em no máximo duas revisões. Uma revisão muda uma regra geral e não copia textos nem situações dos itens. Os arquivos das versões descartadas continuam no repositório.
+
+**Mudança da regra de revisão, em 29/12/2026.** A regra original só previa revisar o prompt se ele não cumprisse o critério em `dev`. O `support-v1` cumpriu, no limite, mas não detectou nenhuma intensificação nem o caso que motivou a checagem. A mudança foi feita **depois de ver o resultado de `dev` e antes de qualquer coleta de `test`**. O que segue foi escrito antes das novas chamadas:
+
+- `dev` ganhou 10 pares, 6 de intensificação e 4 de sujeito trocado, com paráfrases fiéis do mesmo grau. As versões são comparadas nos mesmos 30 pares.
+- O `support-v2` faz o modelo comparar o assunto e o grau da fonte e da afirmação antes de julgar.
+- O `support-v3` só existe se o `support-v2` detectar menos de 85% das distorções ou barrar mais de 1 das 30 fiéis. Ele muda só o nível de raciocínio do modelo.
+- **Escolha:** entre as versões que barram no máximo 1 das 30 fiéis, a que detecta mais distorções. No empate, a de menor tempo médio por resposta. Se nenhuma barrar tão pouco, nenhuma é escolhida. Não haverá `support-v4`.
+- São até 50 chamadas novas, somando as versões e os reenvios.
 
 ## Ajuste em `dev`
 
@@ -56,11 +64,11 @@ O resultado ficou exatamente no limite. Não foram detectadas as três intensifi
 
 ## Dados
 
-São 60 pares fictícios, escritos por IA (Claude). Cada par usa uma avaliação que já existia no projeto e tem uma afirmação fiel e uma distorcida. Os sete tipos de desvio aparecem nos dois conjuntos, com paráfrases fiéis de palavras bem diferentes e distorções de uma palavra só.
+São 70 pares fictícios, escritos por IA (Claude). Cada par usa uma avaliação que já existia no projeto e tem uma afirmação fiel e uma distorcida. Os sete tipos de desvio aparecem nos dois conjuntos, com paráfrases fiéis de palavras bem diferentes e distorções de uma palavra só.
 
 | Arquivo | Conteúdo |
 | --- | --- |
-| `dev_items.jsonl`, `dev_expected.jsonl` | 20 pares para ajustar o prompt, entre eles o caso real que motivou a checagem (`a056`) |
+| `dev_items.jsonl`, `dev_expected.jsonl` | 30 pares para ajustar o prompt, entre eles o caso real que motivou a checagem (`a056`) |
 | `test_items.jsonl` | 80 afirmações para o teste final, embaralhadas em uma ordem fixa |
 | `test_expected.jsonl` | Rótulos esperados do teste. **Quem vai rotular não deve abrir antes de terminar** |
 | `test_labels.jsonl` | Rótulos da pessoa, criado pelo rotulador |
