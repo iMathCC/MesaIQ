@@ -22,9 +22,10 @@ Este documento descreve o produto desejado, não só o que já existe. Os PRs s�
 | RF-05 Embeddings | Implementado; busca medida em 20 perguntas fictícias ([relatório](../evals/search/REPORT.md)) |
 | RF-06 Assistente com ferramentas | Implementado, uma pergunta por vez; [qualidade medida em 40 perguntas fictícias](../evals/answers/REPORT.md); histórico de conversa fora da v1 |
 | RF-07 Conferência das citações | Implementado |
+| Checagem do sentido das respostas | Implementada na 1.1.0; [medida em 40 pares fictícios](../evals/support/REPORT.md) |
 | RF-08 Servidor MCP só de leitura | Implementado, por stdio ([como usar](MCP.md)) |
 
-Hoje o MesaIQ é usado pela API REST, por clientes MCP, só para leitura, e por uma interface web opcional, feita depois da 1.0.0, com uma pergunta por vez.
+Hoje o MesaIQ é usado pela API REST, por clientes MCP, só para leitura, e por uma interface web opcional, desde a 1.1.0, com uma pergunta por vez.
 
 ### 1.2 Produto
 
@@ -78,7 +79,7 @@ Todos os itens estão implementados.
 ### 4.2 Fora do Escopo da v1 (Não implementar no MVP)
 - Chatbot com histórico de conversas.
 - Painel de métricas.
-- Interface web. Uma versão pequena, sem histórico nem painel, foi feita depois da 1.0.0.
+- Interface web. Uma versão pequena, sem histórico nem painel, entrou na 1.1.0.
 - Infraestrutura de filas duráveis e mensageria distribuída (Celery, Redis, RabbitMQ, Kafka).
 - Integrações automáticas via scraping ou APIs privadas de terceiros (iFood, Rappi, Google Reviews, TripAdvisor).
 - Multi-tenancy com isolamento estrito de organizações e autenticação complexa (o MVP foca em um restaurante de demonstração).
