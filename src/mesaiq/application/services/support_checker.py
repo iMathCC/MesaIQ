@@ -1,4 +1,4 @@
-"""Check the meaning of verified statements in a separate call to a model, by default the same one."""
+"""Check the meaning of verified statements in a separate call to a model."""
 
 from collections.abc import Sequence
 
