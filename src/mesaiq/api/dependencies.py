@@ -8,7 +8,7 @@ and never instantiate repositories, parsers or SDK clients themselves.
 from collections.abc import AsyncIterator, Callable
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, Request, status
+from fastapi import Depends, FastAPI, HTTPException, Request, status
 from pydantic import SecretStr
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -187,3 +187,26 @@ def get_answer_question_use_case(
 ) -> AnswerQuestionUseCase:
     """Assemble the use case that answers questions with sources."""
     return AnswerQuestionUseCase(uow_factory, provider, embeddings, config)
+
+
+# The interface at /app is mounted, so its events do not go through ``Depends``.
+
+
+def build_list_restaurants_use_case(app: FastAPI) -> ListRestaurantsUseCase:
+    """Assemble the restaurant listing use case for the interface."""
+    return ListRestaurantsUseCase(lambda: SqlAlchemyUnitOfWork(app.state.session_factory))
+
+
+def build_answer_question_use_case(app: FastAPI) -> AnswerQuestionUseCase | None:
+    """Assemble the answering use case for the interface; None when there is no key."""
+    settings: Settings = app.state.settings
+    try:
+        provider = get_answer_provider(settings)
+    except HTTPException:
+        return None
+    return get_answer_question_use_case(
+        lambda: SqlAlchemyUnitOfWork(app.state.session_factory),
+        provider,
+        app.state.embedding_provider,
+        get_analysis_config(settings),
+    )

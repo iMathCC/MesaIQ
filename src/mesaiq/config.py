@@ -69,6 +69,7 @@ class Settings(CommonSettings):
     database_url: SecretStr
     max_upload_size_bytes: int = 10 * 1024 * 1024  # 10 MB limit for uploads
     import_processing_timeout_seconds: int = Field(default=900, gt=0)
+    ui_enabled: bool = False  # the page at /app, which also needs the "ui" extra
 
     # --- AI analysis ---
     gemini_api_key: SecretStr | None = None

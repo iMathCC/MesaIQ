@@ -59,6 +59,7 @@ flowchart LR
 | --- | --- |
 | `src/mesaiq/api` | Rotas e montagem das dependências |
 | `src/mesaiq/mcp` | Servidor MCP só de leitura e criação do seu usuário no banco |
+| `src/mesaiq/presentation` | Interface web opcional, com Gradio |
 | `src/mesaiq/application` | Casos de uso, DTOs e interfaces |
 | `src/mesaiq/domain` | Entidades, enums e exceções |
 | `src/mesaiq/infrastructure` | Banco, leitor de CSV, cliente do Gemini e modelo de embeddings |
@@ -115,6 +116,20 @@ Daqui em diante:
 - **Outras rotas:** os [exemplos da API](docs/API.md) mostram cadastro, importação de CSV, análise e respostas. A documentação interativa fica em <http://127.0.0.1:8000/docs>.
 - **Seus dados:** crie as tabelas do banco principal com `uv run alembic upgrade head` e suba a API com `uv run mesaiq`. A análise e as respostas precisam de `MESAIQ_GEMINI_API_KEY` no `.env` e enviam textos ao Google. No nível gratuito, **não envie dados reais de clientes**.
 
+## Interface web
+
+Uma página opcional, em português, que responde uma pergunta por vez e mostra as fontes ao lado. Ela vem desligada, e **não está na v1.0.0**.
+
+Com o banco de demonstração pronto e `MESAIQ_GEMINI_API_KEY` no `.env`:
+
+```bash
+MESAIQ_UI_ENABLED=true \
+MESAIQ_DATABASE_URL=postgresql+asyncpg://mesaiq:local_password@localhost:5433/mesaiq_demo \
+  uv run --extra ui mesaiq
+```
+
+Abra <http://127.0.0.1:8000/app/>. A lista já vem com o primeiro restaurante escolhido; na demonstração, é a cantina, para a qual os exemplos foram feitos. A pergunta e as avaliações encontradas são enviadas ao Google. Sem a chave, a página abre, mas não responde.
+
 ## Testes
 
 ```bash
@@ -123,6 +138,8 @@ uv run ruff format --check .
 uv run mypy .
 uv run pytest
 ```
+
+Antes, instale também a interface, que o `mypy` confere: `uv sync --extra ui`. Sem ela, os testes da tela são pulados.
 
 Sem banco configurado, os testes de integração são pulados. Para rodá-los, crie um banco separado. Eles só aceitam o nome `mesaiq_test`, para nunca tocar nos dados de desenvolvimento.
 

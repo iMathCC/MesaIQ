@@ -12,7 +12,8 @@ As regras abaixo valem para todo o projeto, inclusive para o que ainda não foi 
 | Embeddings locais e busca semântica | Existe |
 | Respostas com fontes, uma pergunta por vez, com ferramentas e `CitationVerifierService` | Existe |
 | Servidor MCP só de leitura, por stdio (`src/mesaiq/mcp/`) | Existe |
-| Chatbot com histórico, painel de métricas e interface Gradio (`src/mesaiq/presentation/`) | Fora da v1 |
+| Interface Gradio de uma pergunta por vez, opcional e desligada por padrão (`src/mesaiq/presentation/`) | Existe, ainda não lançada |
+| Chatbot com histórico e painel de métricas | Fora da v1 |
 
 A versão atual é a 1.0.0. O estado fica em `docs/ROADMAP.md`. Atualize esta tabela quando ele mudar.
 
@@ -59,8 +60,8 @@ A versão atual é a 1.0.0. O estado fica em `docs/ROADMAP.md`. Atualize esta ta
 - Todo acesso externo (I/O, rede, disco, banco) reside nesta camada.
 
 ### 2.4 Presentation (`src/mesaiq/api/` para REST, `src/mesaiq/mcp/` para MCP e `src/mesaiq/presentation/` para a UI Gradio)
-- Responsável pelos pontos de entrada da aplicação: FastAPI routers (APIs REST). A UI em Gradio Blocks está fora da v1.
-- Se a interface Gradio for criada, ela será montada no FastAPI sob a rota `/app` via `gr.mount_gradio_app`.
+- Responsável pelos pontos de entrada da aplicação: FastAPI routers (APIs REST). A UI em Gradio Blocks é opcional: extra `ui` e `MESAIQ_UI_ENABLED`.
+- A interface Gradio é montada no FastAPI em `/app`, via `gr.mount_gradio_app`. O texto das avaliações e o do modelo passam por `escape`, em `formatting.py`, antes de ir para a tela. As rotas do Gradio começam fechadas; só abre o que estiver em `route_filter.py`.
 - **Proibição**: Nenhuma regra de negócio deve ser implementada em rotas de API ou eventos de botões do Gradio. A camada de apresentação deve apenas delegar chamadas para os casos de uso da camada `application`.
 
 ---
