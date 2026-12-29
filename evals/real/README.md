@@ -1,6 +1,6 @@
 # Busca e volume com avaliações reais
 
-**Situação: dados preparados e plano escrito. Nada foi medido ainda.** O plano entrou no Git antes do sorteio dos restaurantes e de qualquer medição.
+**Situação: dados preparados, plano e método escritos. Nada foi medido ainda.** O plano entrou no Git antes do sorteio dos restaurantes e de qualquer medição.
 
 Até a 1.2.0, o MesaIQ só foi testado com avaliações fictícias. Aqui, a busca e o relatório são medidos com avaliações reais de restaurantes, em duas partes: tempo com muitas avaliações e qualidade da busca.
 
@@ -57,7 +57,7 @@ Feito com `uv run python -m evals.real.profile <arquivo>`:
 
 ### Notas quebradas
 
-São 132.431, ou 25,8% dos textos em português, e o MesaIQ só aceita notas inteiras. **Regra proposta, ainda sem decisão final: descartá-las.** Arredondar criaria notas que ninguém deu, e sobram avaliações para todos os tamanhos. O custo é perder um quarto dos textos, sobretudo de notas intermediárias. Por enquanto elas são só separadas e contadas; nenhuma nota é convertida.
+São 132.431, ou 25,8% dos textos em português, e o MesaIQ só aceita notas inteiras. **Decisão final: elas são descartadas.** Arredondar criaria notas que ninguém deu, e sobram avaliações para todos os tamanhos. O custo é perder um quarto dos textos, sobretudo de notas intermediárias.
 
 ## Como os dados são preparados
 
@@ -90,7 +90,7 @@ Não houve linha quebrada, id repetido, data inválida nem caractere que o banco
 - **Volume:** os quatro tamanhos foram gerados. Eles misturam 817, 2.747, 4.270 e 7.434 restaurantes.
 - **Custo:** 185 segundos e pico de 281 MiB de memória, com os testes do projeto rodando ao mesmo tempo.
 
-O arquivo de 30 mil avaliações tem 14,3 MiB e passa do limite padrão de envio, de 10 MiB. A medição de tempo terá de dividir o arquivo ou aumentar `MESAIQ_MAX_UPLOAD_SIZE_BYTES`, e dirá o que foi feito.
+O arquivo de 30 mil avaliações tem 14,3 MiB e passa do limite padrão de envio, de 10 MiB. Só na medição, o limite sobe para 32 MiB, com `MESAIQ_MAX_UPLOAD_SIZE_BYTES`. O padrão não muda.
 
 ## Plano: tempo
 
@@ -101,6 +101,44 @@ O arquivo de 30 mil avaliações tem 14,3 MiB e passa do limite padrão de envio
 - **Sem critério:** o tempo e a memória da importação e da geração dos vetores são só publicados.
 
 O relatório precisa de críticas já classificadas, e as avaliações reais não serão classificadas. Para medir o tempo, ele usa **aspectos inventados**, então nada pode ser concluído do conteúdo dele.
+
+### Método detalhado
+
+Escrito e enviado ao Git antes da medição. O script é [`volume.py`](volume.py), e o ensaio dele usou só avaliações fictícias.
+
+```bash
+MESAIQ_DATABASE_URL=postgresql+asyncpg://<usuário>:<senha>@localhost:5433/mesaiq_medicao \
+  uv run python -m evals.real.volume --data ~/dados/zomato/preparado
+```
+
+**Isolamento.** O banco `mesaiq_medicao` é criado vazio para cada tamanho e apagado no fim, mesmo se algo falhar. O script recusa qualquer outro nome. A API roda em outro processo, sem ler o `.env`, sem chave do Gemini e com a saída descartada. Das respostas, o script guarda só o tempo, o código HTTP e se elas vieram completas.
+
+**Para cada tamanho:**
+
+1. Importa o arquivo pela API, em uma chamada.
+2. Gera os vetores pela API, em chamadas de até 500 avaliações.
+3. Grava as críticas inventadas direto no banco: todas as avaliações ficam como analisadas, e 40% delas, sorteadas com semente e sem olhar o texto, recebem 1 ou 2 aspectos negativos.
+4. Reinicia a API e mede a primeira busca, que carrega o modelo. Ela é publicada à parte.
+5. Momento A: 100 buscas e depois 100 relatórios.
+6. Roda `ANALYZE`. Momento B: as mesmas 100 buscas e os mesmos 100 relatórios, na mesma ordem.
+
+**Momentos A e B.** O autovacuum é desligado só nas tabelas desse banco, para as estatísticas não mudarem no meio. Antes e depois de cada momento, o script lê do PostgreSQL quantas vezes o `ANALYZE` rodou, quantas colunas têm estatísticas e quantas avaliações ele estima, e para se não for o esperado. O B vem sempre depois do A, então pode encontrar mais dados já em memória.
+
+**Buscas.** São 100 perguntas inventadas e gerais, montadas com 25 assuntos e 4 formas de perguntar, com 5 resultados cada. Não serão usadas na medição de qualidade.
+
+**Relatórios.** Percorrem os meses com avaliações, do mais novo para o mais antigo, e recomeçam se acabarem.
+
+**Tempo.** Uma chamada por vez, por HTTP, do pedido até a resposta completa. Cada conjunto de 100 começa com a API reiniciada; antes das buscas, uma a mais carrega o modelo e fica fora da conta. A mediana é a média dos dois tempos do meio, e o p95 é o 95º dos 100 tempos em ordem.
+
+**Erros.** Uma resposta com erro, sem conexão ou incompleta continua na conta, com o seu tempo. O critério só é cumprido com as 100 chamadas feitas, nenhum erro e p95 de até 1 segundo.
+
+**Limite.** Um conjunto que passar de 40 minutos é parado, e o resultado diz quantas chamadas foram feitas.
+
+**Memória.** É o maior uso de memória do processo da API (`VmHWM`), medido em separado na importação, nos vetores e nas chamadas. Não inclui o PostgreSQL.
+
+**Repetição.** Se for preciso repetir, tudo é repetido, e as duas rodadas são publicadas.
+
+**Ponto do ROADMAP.** À parte, são importadas 30 mil avaliações **fictícias** em 11 meses, com palavras sorteadas e as mesmas regras para as críticas. São feitos 5 relatórios em cada momento, e o plano de execução de cada consulta é guardado. O script se recusa a guardar um plano se houver no banco alguma avaliação que não seja fictícia.
 
 ## Plano: qualidade da busca
 
