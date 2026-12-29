@@ -1,6 +1,8 @@
 # Teste da tela com pessoas
 
-**Situação: primeira rodada feita em 29/12/2026, com o critério cumprido e um erro em comum** ([resultado](REPORT.md)). A tela já foi corrigida. Houve uma [tentativa inválida](REPORT.md#segunda-rodada-tentativa-inválida-29122026) da segunda rodada, feita com o mês errado, e ela ainda precisa de uma pessoa nova, a "pessoa 4". O plano da primeira foi escrito antes dela, e o da segunda, antes de mudar a tela. Depois da tentativa inválida, só entrou a regra de conferir o mês: as perguntas e o critério não mudaram.
+**Situação: concluído em 29/12/2026** ([resultado](REPORT.md)). Na primeira rodada, duas pessoas cumpriram o critério, mas erraram a mesma pergunta, e a tela foi corrigida. Houve uma [tentativa inválida](REPORT.md#segunda-rodada-tentativa-inválida-29122026), feita com o mês errado. Na segunda rodada, uma pessoa nova acertou as cinco perguntas.
+
+O plano da primeira rodada foi escrito antes dela, e o da segunda, antes de mudar a tela. Depois da tentativa inválida, só entrou a regra de conferir o mês: as perguntas e o critério não mudaram.
 
 Verifica se quem não é da área de tecnologia entende o relatório "o que resolver primeiro" sem ajuda.
 
@@ -42,5 +44,5 @@ Ela mostra se a mudança ajudou uma pessoa, não que o problema acabou.
 
 ## Limites
 
-- Duas pessoas mostram problemas, mas não provam que a tela é clara para todos.
+- Poucas pessoas mostram problemas, mas não provam que a tela é clara para todos.
 - Nenhuma delas é dona de restaurante.

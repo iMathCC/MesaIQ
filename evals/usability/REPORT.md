@@ -64,9 +64,27 @@ Corrigir a tela antes de lançar, mesmo com o critério cumprido, e fazer uma [s
 
 As respostas são coerentes com setembro, e a 4 usa a ideia que as duas primeiras pessoas não perceberam. É um indício, não um resultado: o critério foi escrito para agosto e não será adaptado depois.
 
-A segunda rodada ainda precisa ser feita, com uma pessoa nova.
+## Segunda rodada (29/12/2026)
+
+Feita depois do commit `2dc042b`, com a tela corrigida e com Cantina em agosto conferida no título. A pessoa 4 é de fora da área de tecnologia e não conhecia o projeto nem as perguntas.
+
+**Resultado: 5 de 5. O critério, acertar as perguntas 1, 2, 3 e 4, foi cumprido.**
+
+### Respostas, como foram dadas
+
+**Pessoa 4**
+
+1. "atendimento, tem mais reclamações"
+2. "piorou, mostra 11 de 31 em agosto contra 3 de 31 em julho"
+3. "no topo do arquivo o painel é de agosto de 2026. e dentro de atendimento mostra em julho 3 de 31 e que piorou, mais críticas do que em julho"
+4. "não dá para dizer que melhorou, o próprio painel fala que não dá para dizer que melhorou e que a diferença é pequena e pode ser coincidência"
+5. "acho que sim, em outras críticas tem uma barata passeando pela parede e banheiro sem papel, chão molhado e cheiro que tira o apetite, que parecem problema de higiene e não aparecem entre os assuntos mais criticados"
+
+### O que isso mostra
+
+A correção ajudou essa pessoa na pergunta que as duas primeiras erraram. Não mostra que o problema acabou: é uma pessoa só.
 
 ## Limites
 
-- Duas pessoas mostram problemas, mas não provam que a tela é clara para todos.
+- São três pessoas com resultado válido, e só uma viu a tela corrigida em agosto. Isso mostra problemas, mas não prova que a tela é clara para todos.
 - Nenhuma delas é dona de restaurante.
