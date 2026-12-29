@@ -10,6 +10,10 @@
 
 - A interface web tem duas abas: "O que resolver primeiro", que abre primeiro e funciona sem a chave do Gemini, e "Perguntar", a tela que já existia. O restaurante vale para as duas, e trocá-lo limpa a resposta anterior.
 
+### O que foi corrigido
+
+- `MESAIQ_GEMINI_API_KEY` vazia ou só com espaços agora vale como chave ausente. Antes, a tela mostrava "Algo deu errado ao responder" em vez de dizer que faltava a chave.
+
 ## 1.1.0 — 29/12/2026
 
 Interface web e checagem do sentido das respostas. Continua sendo um projeto de portfólio, para uso local e com dados fictícios.

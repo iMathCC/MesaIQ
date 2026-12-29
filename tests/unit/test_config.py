@@ -101,3 +101,18 @@ def test_default_analysis_model_is_a_supported_one(monkeypatch: pytest.MonkeyPat
     )
 
     assert settings.analysis_model_name == "gemini-3.5-flash-lite"
+
+
+@pytest.mark.parametrize("key", ["", "   ", "\t\n"])
+def test_a_blank_gemini_key_is_the_same_as_none(monkeypatch: pytest.MonkeyPatch, key: str) -> None:
+    monkeypatch.setenv("MESAIQ_DATABASE_URL", "postgresql+asyncpg://u:p@localhost/db")
+    monkeypatch.setenv("MESAIQ_GEMINI_API_KEY", key)
+    assert Settings(_env_file=None).gemini_api_key is None  # type: ignore[call-arg]
+
+
+def test_a_gemini_key_is_kept_as_it_is(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("MESAIQ_DATABASE_URL", "postgresql+asyncpg://u:p@localhost/db")
+    monkeypatch.setenv("MESAIQ_GEMINI_API_KEY", "abc")
+    key = Settings(_env_file=None).gemini_api_key  # type: ignore[call-arg]
+    assert key is not None
+    assert key.get_secret_value() == "abc"
