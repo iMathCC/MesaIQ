@@ -41,6 +41,7 @@ from evals.support.records import (
 from evals.support.score import (
     agreed_report,
     answers_report,
+    build_report,
     decision,
     item_verdicts,
     pairs_report,
@@ -109,6 +110,10 @@ def test_the_chosen_prompt_is_the_one_that_was_run_on_dev() -> None:
     # Refuses if the instruction or an item has changed since the collection.
     runs = load_check_runs(runs_path("dev"))
     assert len(item_verdicts(load_batches("dev"), runs)) == 60
+
+
+def test_the_report_has_the_results_computed_from_the_files() -> None:
+    assert build_report() in Path("evals/support/REPORT.md").read_text(encoding="utf-8")
 
 
 def test_the_file_to_label_gives_no_hint() -> None:

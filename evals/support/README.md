@@ -1,8 +1,8 @@
 # Avaliação da checagem do sentido
 
-**Situação: prompt escolhido, teste final ainda não coletado.** O `support-v2` foi escolhido só com o conjunto de ajuste (`dev`). Ainda não se sabe quanto a checagem acerta, e por isso ela vem desligada.
+**Situação: concluída e aprovada.** No teste final, o `support-v2` detectou 85.0% (34/40) das distorções e não barrou nenhuma das 40 afirmações fiéis. A checagem passou a vir ligada. O resultado completo, com os erros, está no [relatório](REPORT.md).
 
-Mede se a [checagem opcional](../../docs/ARCHITECTURE.md#27-respostas-com-fontes) percebe quando uma afirmação distorce a avaliação que cita, e quantas afirmações corretas ela retira por engano.
+Mede se a [checagem do sentido](../../docs/ARCHITECTURE.md#27-respostas-com-fontes) percebe quando uma afirmação distorce a avaliação que cita, e quantas afirmações corretas ela retira por engano.
 
 ## Critério de aprovação
 
@@ -24,7 +24,7 @@ Também escritas antes da primeira chamada.
 - Uma queda sem resposta do modelo (HTTP 5xx, tempo esgotado ou falha de rede) pode ser reenviada até 3 vezes, em execuções separadas por pelo menos um minuto. Todas as tentativas ficam no arquivo.
 - Uma resposta em formato errado, ou com vereditos faltando, sobrando ou repetidos, não é reenviada. Conta como no uso real: nada foi detectado nem retirado.
 - Enquanto um grupo estiver sem resposta, o critério não é calculado.
-- Tentativas, quedas e tempo são publicados à parte. **No uso real não há nova tentativa: uma queda deixa a resposta sem conferência**, com o aviso na tela.
+- Tentativas, quedas e tempo são publicados à parte. **No uso real, uma queda deixa a resposta sem conferência**, com o aviso na tela. Depois da aprovação, a aplicação passou a tentar mais uma vez antes disso.
 
 **Ajuste do prompt.** Só com `dev`, em no máximo duas revisões. Uma revisão muda uma regra geral e não copia textos nem situações dos itens. Os arquivos das versões descartadas continuam no repositório.
 
@@ -38,7 +38,7 @@ Também escritas antes da primeira chamada.
 
 ## Ajuste em `dev`
 
-**Este não é o resultado da checagem.** São só 30 pares, usados para ajustar o prompt, e cada versão rodou uma vez. O caso `a056` já era conhecido, e os 10 pares novos miram as fraquezas do `support-v1`. O resultado será o do conjunto `test`.
+**Este não é o resultado da checagem.** São só 30 pares, usados para ajustar o prompt, e cada versão rodou uma vez. O caso `a056` já era conhecido, e os 10 pares novos miram as fraquezas do `support-v1`. O resultado é o do conjunto `test`, no [relatório](REPORT.md).
 
 Rodado em 29/12/2026, com o `gemini-3.5-flash-lite`, nos mesmos 30 pares:
 
@@ -77,8 +77,10 @@ São 70 pares fictícios, escritos por IA (Claude). Cada par usa uma avaliação
 | --- | --- |
 | `dev_items.jsonl`, `dev_expected.jsonl` | 30 pares para ajustar o prompt, entre eles o caso real que motivou a checagem (`a056`) |
 | `test_items.jsonl` | 80 afirmações para o teste final, embaralhadas em uma ordem fixa |
-| `test_expected.jsonl` | Rótulos esperados do teste. **Quem vai rotular não deve abrir antes de terminar** |
+| `test_expected.jsonl` | Rótulos esperados do teste. Ficaram sem ser vistos até o fim da rotulagem |
 | `test_labels.jsonl` | Rótulos da pessoa, criado pelo rotulador |
+| `usage_questions.jsonl`, `usage_runs.jsonl` | As 10 perguntas do uso completo e o que aconteceu com cada uma |
+| [`REPORT.md`](REPORT.md) | Resultado, erros e limites |
 | `*_runs_support-v*.jsonl` | O que aconteceu em cada chamada, inclusive as falhas e as anotações do modelo, criado pela coleta |
 
 Nenhuma avaliação aparece nos dois conjuntos. Nenhum item de `test` está no prompt, e um teste confere isso.
@@ -114,6 +116,12 @@ Nenhuma avaliação aparece nos dois conjuntos. Nenhum item de `test` está no p
    ```bash
    uv run python -m evals.support.score --dev
    uv run python -m evals.support.score
+   ```
+
+4. **Uso completo.** Faz 10 perguntas fixas ao Gemini real, no banco `mesaiq_demo`, com a checagem ligada. Não entra no critério:
+
+   ```bash
+   uv run python -m evals.support.usage --max-calls 45
    ```
 
 ## Medidas
