@@ -9,6 +9,7 @@
 ### O que mudou
 
 - A interface web tem duas abas: "O que resolver primeiro", que abre primeiro e funciona sem a chave do Gemini, e "Perguntar", a tela que já existia. O restaurante vale para as duas, e trocá-lo limpa a resposta anterior.
+- O relatório foi testado com duas pessoas de fora da área de tecnologia. O critério foi cumprido, mas as duas acharam que um assunto sem mudança clara tinha melhorado, e o texto da tela foi corrigido ([resultado](evals/usability/REPORT.md)). Falta conferir a correção com outra pessoa.
 
 ### O que foi corrigido
 

@@ -92,7 +92,7 @@ Como cada parte funciona está em [Implementado hoje](ARCHITECTURE.md#2-implemen
 
 - [x] Entrega 1: cálculo e API ([como funciona](ARCHITECTURE.md#212-relatório-o-que-resolver-primeiro)).
 - [x] Entrega 2: tela, em uma aba da interface web ([decisão](adr/ADR-0002-gradio-presentation.md#7-abas-e-nenhum-gráfico-120)).
-- [ ] Entrega 3: teste com pessoas e release.
+- [ ] Entrega 3: teste com pessoas ([primeira rodada](../evals/usability/REPORT.md) feita e tela corrigida; falta a segunda) e release.
 
 ## 3. Pendências aceitas na v1
 
@@ -119,6 +119,12 @@ Todas foram **aceitas na v1**: são limites conhecidos, não correções prometi
 ## 4. Fora da v1
 
 Chatbot com histórico e painel de métricas não serão feitos na v1. As decisões já tomadas ficam registradas na [arquitetura](ARCHITECTURE.md#3-fora-da-v1).
+
+### Ideias futuras
+
+Sem promessa nem data:
+
+- **Categoria própria para higiene e limpeza.** Hoje essas críticas ficam em "outros", fora da ordem do relatório, e as duas pessoas do [teste da tela](../evals/usability/REPORT.md) as acharam mais importantes do que a ordem sugere. Exige mudar o prompt da análise, criar uma migration e medir de novo.
 
 ## 5. Nomes antigos
 
