@@ -46,6 +46,26 @@ Feita depois de o plano entrar no Git. As duas pessoas são de fora da área de 
 
 Corrigir a tela antes de lançar, mesmo com o critério cumprido, e fazer uma [segunda rodada](README.md#segunda-rodada).
 
+## Segunda rodada: tentativa inválida (29/12/2026)
+
+**Não conta como acerto nem como erro.** A pessoa 3 viu Cantina em setembro, o mês em que a tela abre, e não em agosto, como o plano manda. O erro foi de quem preparou o teste, não da pessoa.
+
+### Respostas, como foram dadas
+
+**Pessoa 3**
+
+1. "comida, tem mais reclamações"
+2. "não dá para saber, mostra agosto e não julho"
+3. "no topo, o painel é de setembro de 2026.E dentro de comida, atendimento sempre é agosto. Nada mostra relação com julho"
+4. "não, não dá para afirmar que piorou como o painel tá mostrando"
+5. "acho que sim, ele indica problemas de higiene, "mesa engordurada", "ar-condicionado pingando""
+
+### O que dá para observar
+
+As respostas são coerentes com setembro, e a 4 usa a ideia que as duas primeiras pessoas não perceberam. É um indício, não um resultado: o critério foi escrito para agosto e não será adaptado depois.
+
+A segunda rodada ainda precisa ser feita, com uma pessoa nova.
+
 ## Limites
 
 - Duas pessoas mostram problemas, mas não provam que a tela é clara para todos.

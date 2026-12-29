@@ -1,6 +1,6 @@
 # Teste da tela com pessoas
 
-**Situação: primeira rodada feita em 29/12/2026, com o critério cumprido e um erro em comum** ([resultado](REPORT.md)). A tela será corrigida, e a segunda rodada ainda não foi feita. O plano da primeira foi escrito antes dela, e o da segunda, antes de mudar a tela.
+**Situação: primeira rodada feita em 29/12/2026, com o critério cumprido e um erro em comum** ([resultado](REPORT.md)). A tela já foi corrigida. Houve uma [tentativa inválida](REPORT.md#segunda-rodada-tentativa-inválida-29122026) da segunda rodada, feita com o mês errado, e ela ainda precisa de uma pessoa nova, a "pessoa 4". O plano da primeira foi escrito antes dela, e o da segunda, antes de mudar a tela. Depois da tentativa inválida, só entrou a regra de conferir o mês: as perguntas e o critério não mudaram.
 
 Verifica se quem não é da área de tecnologia entende o relatório "o que resolver primeiro" sem ajuda.
 
@@ -11,6 +11,7 @@ Duas pessoas de fora da área de tecnologia, que não conhecem o projeto. Elas a
 ## Como é feito
 
 - **Tela:** Cantina (fictícia), agosto de 2026, aba "O que resolver primeiro".
+- **Antes de chamar a pessoa:** conferir que o título diz "O que resolver primeiro em agosto de 2026" e não recarregar a página depois, porque a tela abre em setembro. Se o mês estiver errado, a rodada é inválida, e isso é registrado.
 - **Antes das perguntas:** a pessoa olha a tela por um minuto, sem explicação.
 - **Durante:** cinco perguntas, com a tela aberta e sem ajuda.
 
@@ -32,7 +33,7 @@ Se não passar, a tela é ajustada e o teste é repetido com uma pessoa nova. O 
 
 Mede se a correção ajudou na pergunta 4, que as duas pessoas erraram.
 
-- **Quem:** uma pessoa nova, também de fora da área de tecnologia e que não conhece o projeto. Ela aparece como "pessoa 3".
+- **Quem:** uma pessoa nova, também de fora da área de tecnologia e que não conhece o projeto. Ela aparece como "pessoa 4": a pessoa 3 participou da tentativa inválida.
 - **Como:** a mesma tela, com a correção, e as mesmas regras e perguntas.
 - **Critério:** passa se acertar as perguntas 1, 2, 3 e 4.
 - **O que conta na 4:** "diminuiu, mas não dá para ter certeza" está certo. "Melhorou", sem ressalva, não.
