@@ -13,7 +13,8 @@
 | Busca semântica com modelo local, dentro de um restaurante | Concluída |
 | Respostas com fontes conferidas, uma pergunta por vez | Concluída; [resultado publicado](../evals/answers/REPORT.md) |
 | Servidor MCP só de leitura, por stdio ([como usar](MCP.md)) | Concluída |
-| Interface web opcional, com uma pergunta por vez ([como abrir](../README.md#interface-web)) | Concluída |
+| Interface web opcional, com o relatório e uma pergunta por vez ([como abrir](../README.md#interface-web)) | Concluída |
+| Relatório "o que resolver primeiro" ([como funciona](ARCHITECTURE.md#212-relatório-o-que-resolver-primeiro)) | Concluída |
 | Checagem do sentido das respostas ([relatório](../evals/support/REPORT.md)) | Concluída |
 | Medição da busca em 20 perguntas fictícias ([relatório](../evals/search/REPORT.md)) | Concluída |
 | Medição da qualidade da análise em 50 avaliações fictícias ([relatório](../evals/REPORT.md)) | Concluída |
@@ -92,7 +93,12 @@ Como cada parte funciona está em [Implementado hoje](ARCHITECTURE.md#2-implemen
 
 - [x] Entrega 1: cálculo e API ([como funciona](ARCHITECTURE.md#212-relatório-o-que-resolver-primeiro)).
 - [x] Entrega 2: tela, em uma aba da interface web ([decisão](adr/ADR-0002-gradio-presentation.md#7-abas-e-nenhum-gráfico-120)).
-- [ ] Entrega 3: teste com pessoas e release.
+- [x] Entrega 3: [teste com pessoas](../evals/usability/REPORT.md), tela corrigida, documentação, imagens e números de versão.
+- [x] Criar a tag e publicar a release `v1.2.0`.
+
+### 1.3.0: ponto a reproduzir
+
+- [ ] **Relatório lento logo depois de uma carga grande.** Em um teste com 30 mil avaliações fictícias inseridas de uma vez, o relatório levou cerca de 20 segundos antes de o PostgreSQL atualizar as estatísticas das tabelas, e menos de 0,1 segundo depois. É uma observação, ainda não uma medição publicada: falta reproduzir.
 
 ## 3. Pendências aceitas na v1
 
@@ -110,7 +116,7 @@ Todas foram **aceitas na v1**: são limites conhecidos, não correções prometi
 | A importação roda dentro da requisição e carrega o arquivo inteiro na memória, até o limite configurado | [`review_imports.py:90`](../src/mesaiq/api/routes/review_imports.py#L90) | O limite de tamanho protege a memória no uso local | Arquivos acima do limite ou várias importações ao mesmo tempo |
 | Os erros por linha do CSV só aparecem na resposta, até 50, e não ficam gravados | [`import_reviews.py:212`](../src/mesaiq/application/use_cases/import_reviews.py#L212), [`models.py:85`](../src/mesaiq/infrastructure/database/models.py#L85) | Quem importa vê os erros na hora, e os totais ficam gravados | Precisar consultar os erros depois; exige uma migration |
 | O tamanho do pool de conexões não é configurável | [`session.py:15`](../src/mesaiq/infrastructure/database/session.py#L15) | O padrão do SQLAlchemy basta para uma pessoa | Uso simultâneo que esgote as conexões |
-| Os logs são texto simples, sem identificador da requisição | [`main.py:37`](../src/mesaiq/main.py#L37) | Com uma pessoa e um processo, a ordem dos logs basta | Rodar em um servidor ou com várias pessoas ao mesmo tempo |
+| Os logs são texto simples, sem identificador da requisição | [`main.py:46`](../src/mesaiq/main.py#L46) | Com uma pessoa e um processo, a ordem dos logs basta | Rodar em um servidor ou com várias pessoas ao mesmo tempo |
 | O endereço do banco de teste está fixo na configuração dos testes | [`conftest.py:10`](../tests/conftest.py#L10) | É um endereço local com senha pública de exemplo, e os testes de integração usam `MESAIQ_TEST_DATABASE_URL` | Testes que precisem conectar a outro endereço por essa constante |
 | Não há `Dockerfile` da aplicação; o Compose sobe só o PostgreSQL | [`docker-compose.yml:1`](../docker-compose.yml#L1) | O uv já prepara o ambiente, e não há implantação prevista | Publicar em um servidor |
 | Só dá para editar ou apagar um restaurante pelo banco | [`restaurants.py`](../src/mesaiq/api/routes/restaurants.py) | Não faz falta para importar, analisar e consultar | Uso contínuo com dados que mudam ou precisam ser apagados |
@@ -119,6 +125,12 @@ Todas foram **aceitas na v1**: são limites conhecidos, não correções prometi
 ## 4. Fora da v1
 
 Chatbot com histórico e painel de métricas não serão feitos na v1. As decisões já tomadas ficam registradas na [arquitetura](ARCHITECTURE.md#3-fora-da-v1).
+
+### Ideias futuras
+
+Sem promessa nem data:
+
+- **Categoria própria para higiene e limpeza.** Hoje essas críticas ficam em "outros", fora da ordem do relatório, e as duas primeiras pessoas do [teste da tela](../evals/usability/REPORT.md) as acharam mais importantes do que a ordem sugere. Exige mudar o prompt da análise, criar uma migration e medir de novo.
 
 ## 5. Nomes antigos
 

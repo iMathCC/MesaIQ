@@ -333,6 +333,8 @@ Página opcional em `/app`, com Gradio Blocks, no mesmo processo da API. Precisa
 - **Textos não confiáveis:** as avaliações e o texto do modelo passam por `escape` e aparecem como foram escritos, sem HTML nem Markdown.
 - **Privacidade:** sem telemetria, sem histórico de execuções no navegador e sem fontes baixadas da internet. A pergunta não é gravada nem vai para o log.
 - **Trocas rápidas:** os relatórios podem chegar fora de ordem. Cada um volta com o restaurante e o mês pedidos, e o navegador só o mostra se eles ainda forem os escolhidos. Trocar o restaurante limpa a resposta da aba Perguntar, e ele fica travado enquanto uma pergunta é respondida.
+- **Tendência em palavras simples:** a conclusão vem antes dos números do mês anterior: "Piorou", "Melhorou" ou, sem mudança clara, "Não dá para dizer que melhorou", com o motivo. A comparação é de porcentagens. Se a contagem não for para o mesmo lado, o texto fala em "parcela de críticas". No [teste com pessoas](../evals/usability/REPORT.md), as duas viram os números e concluíram que a comida tinha melhorado.
+- **Outras críticas:** ficam sem comparação na tela, porque os assuntos mudam de um mês para o outro; a API continua devolvendo os dois meses. Um link logo depois da frase de abertura leva até elas.
 - **Números da medição:** a aba do relatório só cita o teste de `evals/REPORT.md` se a configuração ativa for a que foi medida. Um teste compara os dois.
 - **Rotas abertas em `/app`:** `/`, `/theme.css`, `/assets/*`, `/static/js/iframeResizer.contentWindow.min.js`, `/gradio_api/queue/join` e `/gradio_api/queue/data`.
 

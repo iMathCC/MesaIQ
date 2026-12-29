@@ -349,6 +349,15 @@ def test_privacy_options(open_page: Callable[..., TestClient]) -> None:
     assert "fonts.googleapis.com" not in html
 
 
+def test_links_inside_the_page_do_not_load_it_again(open_page: Callable[..., TestClient]) -> None:
+    html = open_page(lambda: None).get("/app/").text
+    config, _ = json.JSONDecoder().raw_decode(html.split("window.gradio_config = ")[1])
+    # With this <base>, they would, if the address had a query: the choices would be lost.
+    assert '<base href="./" />' in html
+    assert """closest?.('.mq a[href^="#"]')""" in config["head"]
+    assert 'location.pathname + location.search + link.getAttribute("href")' in config["head"]
+
+
 def test_the_interface_is_off_by_default(settings: Settings) -> None:
     assert settings.ui_enabled is False
     with TestClient(create_app(settings)) as client:
@@ -397,3 +406,24 @@ def test_without_gradio_only_the_api_is_served(
         assert client.get("/app/").status_code == 404
         assert client.get("/api/v1/health").status_code == 200
     assert "uv sync --extra ui" in caplog.text
+
+
+@pytest.mark.parametrize("key", ["", "   "])
+def test_a_blank_key_is_a_missing_key(
+    settings: Settings, caplog: pytest.LogCaptureFixture, key: str
+) -> None:
+    pytest.importorskip("gradio")
+    blank = Settings(
+        _env_file=None,  # type: ignore[call-arg]
+        environment="test",
+        database_url=settings.database_url,
+        gemini_api_key=SecretStr(key),
+        ui_enabled=True,
+    )
+    with TestClient(create_app(blank)) as client:
+        assert NO_KEY_MESSAGE in str(_run(client, "ask", ASK))
+        for path, body in (("answers", {"question": QUESTION}), ("analyses/process", None)):
+            response = client.post(f"/api/v1/restaurants/{RESTAURANT.id}/{path}", json=body)
+            assert response.status_code == 503
+            assert response.json() == {"detail": "LLM provider is not configured."}
+    assert "could not answer" not in caplog.text

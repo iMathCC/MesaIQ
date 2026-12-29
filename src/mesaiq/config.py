@@ -93,6 +93,12 @@ class Settings(CommonSettings):
         """Ensure the async PostgreSQL driver is used."""
         return _async_url(value, "MESAIQ_DATABASE_URL")
 
+    @field_validator("gemini_api_key")
+    @classmethod
+    def blank_key_is_no_key(cls, value: SecretStr | None) -> SecretStr | None:
+        """``MESAIQ_GEMINI_API_KEY=`` in the ``.env`` means that there is no key."""
+        return value if value and value.get_secret_value().strip() else None
+
     @model_validator(mode="after")
     def validate_analysis_timeouts(self) -> "Settings":
         """The abandonment timeout must exceed the LLM request timeout with margin."""
