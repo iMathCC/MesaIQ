@@ -1,6 +1,8 @@
 # Mudanças
 
-## Não lançado
+## 1.2.0 — 29/12/2026
+
+Relatório "o que resolver primeiro", que mostra o que os clientes mais criticaram em cada mês, com as avaliações que comprovam. Continua sendo um projeto de portfólio, para uso local e com dados fictícios.
 
 ### O que entrou
 
@@ -9,11 +11,18 @@
 ### O que mudou
 
 - A interface web tem duas abas: "O que resolver primeiro", que abre primeiro e funciona sem a chave do Gemini, e "Perguntar", a tela que já existia. O restaurante vale para as duas, e trocá-lo limpa a resposta anterior.
-- O relatório foi testado com duas pessoas de fora da área de tecnologia. O critério foi cumprido, mas as duas acharam que um assunto sem mudança clara tinha melhorado, e o texto da tela foi corrigido ([resultado](evals/usability/REPORT.md)). Falta conferir a correção com outra pessoa.
+- O relatório foi testado com duas pessoas de fora da área de tecnologia. O critério foi cumprido, mas as duas acharam que um assunto sem mudança clara tinha melhorado, e o texto da tela foi corrigido ([resultado](evals/usability/REPORT.md)). Depois, uma pessoa nova acertou as cinco perguntas. São poucas pessoas.
 
 ### O que foi corrigido
 
 - `MESAIQ_GEMINI_API_KEY` vazia ou só com espaços agora vale como chave ausente. Antes, a tela mostrava "Algo deu errado ao responder" em vez de dizer que faltava a chave.
+- Os links dentro da página não a recarregam mais quando o endereço tem parâmetros, como `?__theme=dark`. Antes, a resposta exibida se perdia.
+
+### Limites conhecidos
+
+- A ordem do relatório é por frequência, não por gravidade, e a classificação das críticas, feita antes pela IA, pode errar.
+- Higiene e limpeza não têm categoria própria: ficam em "Outras críticas", fora da ordem.
+- Não há autenticação. Não exponha a API nem a interface na internet.
 
 ## 1.1.0 — 29/12/2026
 

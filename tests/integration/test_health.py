@@ -21,6 +21,6 @@ def test_openapi_metadata(settings: Settings) -> None:
     assert response.status_code == 200
     payload = response.json()
     assert payload["info"]["title"] == "MesaIQ"
-    assert payload["info"]["version"] == "1.1.0"
+    assert payload["info"]["version"] == "1.2.0"
     assert "/api/v1/health" in payload["paths"]
     assert "/api/v1/health/ready" in payload["paths"]

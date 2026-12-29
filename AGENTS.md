@@ -14,10 +14,10 @@ As regras abaixo valem para todo o projeto, inclusive para o que ainda não foi 
 | Servidor MCP só de leitura, por stdio (`src/mesaiq/mcp/`) | Existe |
 | Interface Gradio com duas abas, relatório e uma pergunta por vez, opcional e desligada por padrão (`src/mesaiq/presentation/`) | Existe |
 | Checagem do sentido das respostas (`SupportCheckerService`), ligada por padrão e opcional | Existe e foi [medida](evals/support/REPORT.md) |
-| Relatório "o que resolver primeiro": cálculo, API e tela, sem chamar o Gemini | Existe, ainda não lançado |
+| Relatório "o que resolver primeiro": cálculo, API e tela, sem chamar o Gemini | Existe; a tela foi [testada com poucas pessoas](evals/usability/REPORT.md) |
 | Chatbot com histórico e painel de métricas | Fora da v1 |
 
-A versão atual é a 1.1.0. O estado fica em `docs/ROADMAP.md`. Atualize esta tabela quando ele mudar.
+A versão atual é a 1.2.0. O estado fica em `docs/ROADMAP.md`. Atualize esta tabela quando ele mudar.
 
 ---
 
