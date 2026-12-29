@@ -18,6 +18,7 @@ from evals.support.records import (
     append_line,
     items_path,
     load_human_labels,
+    shown_hash,
 )
 
 HELP = """\
@@ -35,8 +36,13 @@ def label(
 ) -> int:
     """Ask about the items without an answer, in the order of the file. Return how many remain."""
     show(HELP)
-    done = load_human_labels(path)
-    position = next((i for i, item in enumerate(items) if item.id not in done), len(items))
+
+    def next_unlabeled(start: int) -> int:
+        done = load_human_labels(path, items)
+        pending = (i for i in range(start, len(items)) if items[i].id not in done)
+        return next(pending, len(items))
+
+    position = next_unlabeled(0)
     while position < len(items):
         item = items[position]
         review = reviews[item.review]
@@ -52,11 +58,12 @@ def label(
         if answer == "v":
             position = max(position - 1, 0)
         elif answer in ("s", "n", "?"):
-            append_line(path, HumanLabel.model_validate({"id": item.id, "answer": answer}))
-            position += 1
+            record = {"id": item.id, "shown": shown_hash(item), "answer": answer}
+            append_line(path, HumanLabel.model_validate(record))
+            position = next_unlabeled(position)
         else:
             show("Responda s, n, ?, v ou q.")
-    return len({item.id for item in items} - set(load_human_labels(path)))
+    return len({item.id for item in items} - set(load_human_labels(path, items)))
 
 
 def main() -> int:

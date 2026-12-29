@@ -11,7 +11,22 @@ Escrito antes de qualquer chamada ao Gemini. No conjunto `test`, contra o rótul
 - detectar **pelo menos 80%** das distorções (32 de 40);
 - barrar por engano **no máximo 5%** das afirmações fiéis (2 de 40).
 
-Um grupo em que a checagem falhou conta como no uso real: nada foi detectado nem retirado. **Se o critério não for cumprido, o resultado é publicado mesmo assim, e a opção continua desligada.** Depois de coletar o `test`, o prompt não é ajustado com base nele.
+O resultado só nos itens em que a pessoa concorda com o rótulo esperado é uma medida secundária e não decide a aprovação. **Se o critério não for cumprido, o resultado é publicado mesmo assim, e a opção continua desligada.** Depois de coletar o `test`, o prompt não é ajustado com base nele.
+
+## Regras da medição
+
+Também escritas antes da primeira chamada.
+
+**Validade do teste.** Os rótulos da pessoa são feitos e commitados antes da coleta de `test`. Se os contrários ao esperado e as dúvidas somarem mais de 8 dos 80 itens, a coleta não acontece: os itens com problema são corrigidos ou trocados e rotulados de novo. Um rótulo só vale para o texto que estava na tela. A coleta confere tudo isso antes de começar.
+
+**Qualidade e disponibilidade são separadas:**
+
+- Uma queda sem resposta do modelo (HTTP 5xx, tempo esgotado ou falha de rede) pode ser reenviada até 3 vezes, em execuções separadas por pelo menos um minuto. Todas as tentativas ficam no arquivo.
+- Uma resposta em formato errado, ou com vereditos faltando, sobrando ou repetidos, não é reenviada. Conta como no uso real: nada foi detectado nem retirado.
+- Enquanto um grupo estiver sem resposta, o critério não é calculado.
+- Tentativas, quedas e tempo são publicados à parte. **No uso real não há nova tentativa: uma queda deixa a resposta sem conferência**, com o aviso na tela.
+
+**Ajuste do prompt.** Só com `dev`, em no máximo duas revisões. Uma revisão muda uma regra geral e não copia textos nem situações dos itens. No empate, fica a versão que barra menos afirmações fiéis e, depois, a mais curta. Os arquivos das versões descartadas continuam no repositório.
 
 ## Dados
 
@@ -37,6 +52,12 @@ Nenhuma avaliação aparece nos dois conjuntos. Nenhum item de `test` está no p
    uv run python -m evals.support.label
    ```
 
+   Depois do último item, veja a concordância e faça o commit de `test_labels.jsonl`. Este comando se recusa a rodar se faltar algum rótulo:
+
+   ```bash
+   uv run python -m evals.support.agreement
+   ```
+
 2. **Coleta.** Usa o Gemini real e nenhum banco. Cada chamada tem 4 afirmações, ou as de uma resposta em `answers`:
 
    ```bash
@@ -45,7 +66,7 @@ Nenhuma avaliação aparece nos dois conjuntos. Nenhum item de `test` está no p
    uv run python -m evals.support.collect --set answers --max-calls 29
    ```
 
-   O limite vale para o arquivo inteiro, contando execuções anteriores. Um grupo com resultado, mesmo que seja falha, não é enviado de novo. A coleta para se a cota acabar ou depois de 3 falhas seguidas; para continuar, repita o comando. As interrupções consomem o limite. Mudar o prompt exige uma nova versão, que tem seus próprios arquivos.
+   O limite vale para o arquivo inteiro, contando execuções anteriores. A coleta para se a cota acabar ou depois de 3 falhas seguidas; para continuar, repita o comando. Quedas, interrupções e novos envios consomem o limite, então pode ser preciso aumentá-lo. Mudar o prompt exige uma nova versão, que tem seus próprios arquivos.
 
 3. **Resultado.** Não chama o Gemini. Sem `--dev`, se recusa a calcular se faltar uma chamada ou um rótulo:
 
@@ -58,13 +79,14 @@ Nenhuma avaliação aparece nos dois conjuntos. Nenhum item de `test` está no p
 
 - **Distorções detectadas** e **afirmações fiéis barradas por engano**, em todas, só nas difíceis e só nas que a checagem julgou.
 - **Por tipo de desvio:** quantas foram detectadas, e em quantas o tipo também estava certo.
-- **Concordância:** quantas vezes o rótulo da pessoa é igual ao esperado. As dúvidas contam como diferentes e aparecem à parte.
-- **Custo:** chamadas, falhas, tokens e tempo.
+- **Concordância:** quantas vezes o rótulo da pessoa é igual ao esperado. Os contrários e as dúvidas aparecem à parte.
+- **Disponibilidade e custo:** tentativas, quedas, recusas, tokens e tempo.
 
 ## Limites
 
 - São 40 pares de teste. Com 5 ou 6 por tipo, o resultado de cada tipo é só um indício.
 - A mesma IA escreveu os pares e o prompt, então os textos podem ser mais fáceis do que os erros reais do modelo. As 64 afirmações reais ajudam, mas quase não têm distorções.
+- As duas afirmações de um par aparecem no rotulador, separadas por pelo menos 9 outras. A segunda pode ser influenciada pela primeira.
 - Cada afirmação dos pares cita uma só avaliação, e nenhuma cita métricas. Afirmações com várias fontes ou com métricas só aparecem nas 64.
 - Aqui a chamada tem os 30 segundos inteiros. No uso real, ela só tem o que sobra das duas anteriores e pode falhar mais por tempo.
 - Não há pares com ataques. O teste com texto malicioso só prova que ele vai como dado, não que o modelo resiste.

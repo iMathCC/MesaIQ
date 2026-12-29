@@ -1,8 +1,10 @@
 """Support evaluation with invented data: files, labeler, collection and results by hand."""
 
 import json
+import subprocess
 from collections import Counter
 from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -11,7 +13,9 @@ from evals.answers.collect import CollectionStopped
 from evals.answers.dataset import load_reviews
 from evals.answers.records import LABELS_PATH, ClaimLabel
 from evals.search.records import SearchReview
-from evals.support.collect import collect
+from evals.support.agreement import agreement_report, compare
+from evals.support.agreement import main as agreement_main
+from evals.support.collect import collect, require_valid_labels
 from evals.support.label import label
 from evals.support.records import (
     CLAIMS_PER_CALL,
@@ -20,6 +24,7 @@ from evals.support.records import (
     CheckRun,
     ExpectedLabel,
     HumanAnswer,
+    HumanLabel,
     SetName,
     SupportItem,
     answer_batches,
@@ -31,9 +36,10 @@ from evals.support.records import (
     load_batches,
     load_check_runs,
     load_human_labels,
+    shown_hash,
 )
 from evals.support.score import (
-    agreement_report,
+    agreed_report,
     answers_report,
     decision,
     item_verdicts,
@@ -42,7 +48,11 @@ from evals.support.score import (
 
 from mesaiq.application.dtos.answers import Claim
 from mesaiq.application.dtos.support import ClaimVerdict, Deviation
-from mesaiq.application.ports.llm_provider import LLMProviderError
+from mesaiq.application.ports.llm_provider import (
+    LLMInvalidResponseError,
+    LLMProviderError,
+    LLMTimeoutError,
+)
 from mesaiq.infrastructure.ai.gemini_adapter import SUPPORT_PROMPT_VERSION
 from tests.answer_fakes import ScriptedSupport, verdict
 
@@ -80,12 +90,13 @@ def test_dev_and_test_share_no_review_and_the_known_case_is_in_dev() -> None:
     assert dev | test <= {review.id for review in load_reviews()}
 
 
-def test_the_prompt_has_no_test_item() -> None:
+@pytest.mark.parametrize("name", ["dev", "test"])
+def test_the_prompt_has_no_text_of_the_items(name: SetName) -> None:
     # Whole file, not only the instruction: examples could hide anywhere in it.
     code = Path("src/mesaiq/infrastructure/ai/gemini_adapter.py").read_text(encoding="utf-8")
     code = " ".join(code.replace("\\\n", "").split()).lower()
     reviews = {review.id: review.content for review in load_reviews()}
-    for item in SupportItem.load(items_path("test")):
+    for item in SupportItem.load(items_path(name)):
         for text in (item.claim, reviews[item.review]):
             words = text.lower().split()
             runs = [" ".join(words[i : i + 5]) for i in range(max(len(words) - 4, 1))]
@@ -137,18 +148,28 @@ def test_labels_are_saved_at_once_and_continue_later(tmp_path: Path) -> None:
     path = tmp_path / "labels.jsonl"
     shown: list[str] = []
     assert label(ITEMS, REVIEWS, path, _answers("S", "talvez"), shown.append) == 2
-    assert load_human_labels(path) == {"t1": "s"}
+    assert load_human_labels(path, ITEMS) == {"t1": "s"}
     assert "Responda s, n, ?, v ou q." in shown
 
     shown.clear()
     assert label(ITEMS, REVIEWS, path, _answers("n", "v", "?", "q"), shown.append) == 1
-    assert load_human_labels(path) == {"t1": "s", "t2": "?"}
+    assert load_human_labels(path, ITEMS) == {"t1": "s", "t2": "?"}
     text = "\n".join(shown)
     assert "Afirmação 1." not in text
     assert "Avaliação (nota 2): Pizza fria." in text
 
     assert label(ITEMS, REVIEWS, path, _answers("n"), shown.append) == 0
     assert label(ITEMS, REVIEWS, path, _answers(), shown.append) == 0
+
+
+def test_a_changed_item_is_labeled_again_and_the_others_are_kept(tmp_path: Path) -> None:
+    path = tmp_path / "labels.jsonl"
+    label(ITEMS, REVIEWS, path, _answers("s", "n", "s"), lambda _: None)
+    changed = [ITEMS[0], ITEMS[1].model_copy(update={"claim": "Outra."}), ITEMS[2]]
+    assert load_human_labels(path, changed) == {"t1": "s", "t3": "s"}
+    shown: list[str] = []
+    assert label(changed, REVIEWS, path, _answers("s"), shown.append) == 0
+    assert [text for text in shown if text.startswith("Afirmação")] == ["Afirmação: Outra."]
 
 
 def test_the_labeler_never_reads_the_expected_labels() -> None:
@@ -166,7 +187,12 @@ def _batch(number: int, claims: int = 2, text: str = "Boa.") -> Batch:
 
 
 async def _collect(
-    path: Path, support: Any, max_calls: int = 100, model: str = "m1", text: str = "Boa."
+    path: Path,
+    support: Any,
+    max_calls: int = 100,
+    model: str = "m1",
+    text: str = "Boa.",
+    minutes: int = 0,
 ) -> int:
     async def no_sleep(_: float) -> None:
         return None
@@ -179,6 +205,7 @@ async def _collect(
         max_calls=max_calls,
         pause_seconds=0,
         sleep=no_sleep,
+        now=lambda: datetime.now(UTC) + timedelta(minutes=minutes),
     )
 
 
@@ -215,13 +242,47 @@ async def test_quota_stops_and_the_interruption_stays_in_the_file(tmp_path: Path
     assert outcomes == {"started": 5, "interrupted": 1, "checked": 4}
 
 
-async def test_repeated_failures_stop_and_are_never_sent_again(tmp_path: Path) -> None:
+async def test_a_group_without_a_response_is_sent_again_in_another_run(tmp_path: Path) -> None:
+    path = tmp_path / "runs.jsonl"
+    down = _failing(LLMProviderError("Gemini API error (HTTP 503)"))
+    with pytest.raises(CollectionStopped, match="3 falhas seguidas"):
+        await _collect(path, down)
+    assert len(down.received) == 3  # one attempt for each group
+    with pytest.raises(CollectionStopped, match="espere um minuto"):
+        await _collect(path, down)
+    assert await _collect(path, ScriptedSupport(), minutes=2) == 4
+    runs = load_check_runs(path)
+    assert Counter(run.outcome for run in runs) == {"started": 7, "unavailable": 3, "checked": 4}
+    assert {run.outcome for run in final_checks(runs).values()} == {CheckOutcome.CHECKED}
+
+
+async def test_a_group_without_a_response_has_at_most_four_attempts(tmp_path: Path) -> None:
+    path = tmp_path / "runs.jsonl"
+    down = _failing(LLMTimeoutError("Gemini request failed: TimeoutError"))
+    for _ in range(4):
+        with pytest.raises(CollectionStopped, match="falhas seguidas"):
+            await _collect(path, down, minutes=2)
+    with pytest.raises(CollectionStopped, match="sem resposta em 4 tentativas: g1, g2, g3"):
+        await _collect(path, down, minutes=2)
+    assert len(down.received) == 12
+
+
+@pytest.mark.parametrize(
+    "support",
+    [
+        ScriptedSupport([verdict(1)]),  # one verdict is missing
+        _failing(LLMInvalidResponseError("Gemini returned an empty response")),
+    ],
+)
+async def test_an_invalid_response_is_never_sent_again(
+    tmp_path: Path, support: ScriptedSupport
+) -> None:
     path = tmp_path / "runs.jsonl"
     with pytest.raises(CollectionStopped, match="3 falhas seguidas"):
-        await _collect(path, _failing(LLMProviderError("HTTP 503")))
-    assert await _collect(path, ScriptedSupport([verdict(1)])) == 1  # one verdict is missing
-    final = final_checks(load_check_runs(path))
-    assert {run.outcome for run in final.values()} == {CheckOutcome.FAILED}
+        await _collect(path, support)
+    assert await _collect(path, ScriptedSupport()) == 1
+    outcomes = Counter(run.outcome for run in final_checks(load_check_runs(path)).values())
+    assert outcomes == {"failed": 3, "checked": 1}
 
 
 @pytest.mark.parametrize("change", [{"model": "m2"}, {"text": "Outra."}])
@@ -289,8 +350,20 @@ def test_a_failed_check_counts_as_nothing_detected() -> None:
     )
     assert "| Generalização | 33.3% (1/3) | 33.3% (1/3) |" in report
     assert "Distorções não detectadas: g2.2, g3.2. Fiéis barradas: g2.1." in report
-    assert "Chamadas: 3. Grupos em que a checagem falhou: 33.3% (1/3)." in report
-    assert "média de 100, máximo de 100" in report
+    assert "| Tentativas | 3 |" in report
+    assert "| Respostas em formato inválido | 33.3% (1/3) |" in report
+    assert "| Tokens por resposta | média de 100, total 300 |" in report
+
+
+def test_nothing_is_computed_while_a_group_has_no_response() -> None:
+    started, ended = _run(BATCHES[2], None)
+    down = ended.model_copy(update={"outcome": CheckOutcome.UNAVAILABLE, "latency_seconds": 30})
+    with pytest.raises(ValueError, match="faltam grupos na coleta: 1"):
+        pairs_report(BATCHES, EXPECTED, [*RUNS[:4], started, down])
+    report = pairs_report(BATCHES, EXPECTED, [*RUNS[:4], started, down, *RUNS[4:]])
+    assert "| Quedas, sem resposta do modelo | 25.0% (1/4) |" in report
+    assert "| Tempo até cada queda | média de 30.0 s |" in report
+    assert "deixa a resposta sem conferência" in report
 
 
 @pytest.mark.parametrize(
@@ -327,14 +400,59 @@ def test_agreement_between_the_person_and_the_expected_labels() -> None:
         "g3.1": "s",
         "g3.2": "n",
     }
-    verdicts = item_verdicts(BATCHES, RUNS)
-    report = agreement_report(EXPECTED, human, verdicts)
+    agreement = compare(EXPECTED, human)
+    report = agreement_report(agreement)
     assert "| Igual ao esperado | 66.7% (4/6) |" in report
     assert "| Contrário ao esperado | 16.7% (1/6) |" in report
     assert "| Dúvida | 16.7% (1/6) |" in report
-    assert "| Distorções detectadas, onde os dois concordam | 50.0% (1/2) |" in report
-    with pytest.raises(ValueError, match="faltam rótulos: 1"):
-        agreement_report(EXPECTED, {k: v for k, v in human.items() if k != "g1.1"}, verdicts)
+    assert "Contrários: g2.2. Dúvidas: g2.1." in report
+    secondary = agreed_report(EXPECTED, agreement, item_verdicts(BATCHES, RUNS))
+    assert "| Distorções detectadas | 50.0% (1/2) |" in secondary
+    with pytest.raises(ValueError, match="faltam 1 rótulos"):
+        compare(EXPECTED, {k: v for k, v in human.items() if k != "g1.1"})
+
+
+# --- the test set waits for the labels ---------------------------------------------------
+
+
+def _label_test_set(path: Path, wrong: int, doubts: int, missing: int = 0) -> None:
+    """Agree with everything except the first items."""
+    expected = {found.id: found.supported for found in ExpectedLabel.load(expected_path("test"))}
+    items = SupportItem.load(items_path("test"))
+    for n, item in enumerate(items[missing:]):
+        right = "s" if expected[item.id] else "n"
+        opposite = "n" if expected[item.id] else "s"
+        answer = opposite if n < wrong else "?" if n < wrong + doubts else right
+        record = {"id": item.id, "shown": shown_hash(item), "answer": answer}
+        append_line(path, HumanLabel.model_validate(record))
+
+
+@pytest.mark.parametrize(
+    ("wrong", "doubts", "missing", "error"),
+    [
+        (0, 0, 80, "faltam 80 rótulos"),
+        (0, 0, 1, "faltam 1 rótulos"),
+        (5, 4, 0, "mais de 8 rótulos"),
+        (5, 3, 0, "faça o commit"),  # within the limit, but not committed
+    ],
+)
+def test_the_test_set_is_only_collected_with_valid_labels(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    wrong: int,
+    doubts: int,
+    missing: int,
+    error: str,
+) -> None:
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    path = tmp_path / "labels.jsonl"
+    _label_test_set(path, wrong, doubts, missing)
+    monkeypatch.setattr("evals.support.agreement.HUMAN_LABELS_PATH", path)
+    monkeypatch.setattr("evals.support.collect.HUMAN_LABELS_PATH", path)
+    with pytest.raises(CollectionStopped, match=error):
+        require_valid_labels()
+    # The command shows the agreement without a collection, and fails when it is not valid.
+    assert agreement_main() == (0 if error == "faça o commit" else 1)
 
 
 def test_incomplete_or_foreign_results_are_refused() -> None:

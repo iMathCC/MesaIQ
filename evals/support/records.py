@@ -62,13 +62,15 @@ class HumanLabel(JsonRecord):
     """The answer of the person. The last one of each item counts."""
 
     id: str
+    shown: str  # what was on the screen: a label does not survive a change of the item
     answer: HumanAnswer
 
 
 class CheckOutcome(StrEnum):
     STARTED = "started"  # written before the call, so that a crash leaves a trace
     CHECKED = "checked"
-    FAILED = "failed"  # server error, timeout or invalid format: in use, nothing is removed
+    FAILED = "failed"  # invalid format or verdicts: final, counts as nothing detected
+    UNAVAILABLE = "unavailable"  # no response (HTTP 5xx, timeout, network): may be sent again
     INTERRUPTED = "interrupted"  # quota, key or model: any call would fail
 
 
@@ -212,5 +214,14 @@ def check_calls(runs: Sequence[CheckRun]) -> int:
     return sum(run.outcome == CheckOutcome.STARTED for run in runs)
 
 
-def load_human_labels(path: Path) -> dict[str, HumanAnswer]:
-    return {x.id: x.answer for x in HumanLabel.load(path)} if path.exists() else {}
+def shown_hash(item: SupportItem) -> str:
+    """Identifies the text of the statement and the review it is about."""
+    return hashlib.sha256(f"{item.review}\n{item.claim}".encode()).hexdigest()[:16]
+
+
+def load_human_labels(path: Path, items: Sequence[SupportItem]) -> dict[str, HumanAnswer]:
+    """The last label of each item, ignoring those of a text that has changed since."""
+    if not path.exists():
+        return {}
+    current = {item.id: shown_hash(item) for item in items}
+    return {x.id: x.answer for x in HumanLabel.load(path) if current.get(x.id) == x.shown}

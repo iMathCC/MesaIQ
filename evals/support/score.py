@@ -3,7 +3,8 @@
     uv run python -m evals.support.score --dev   # while the prompt is adjusted
     uv run python -m evals.support.score         # test set and the 64 answers already labeled
 
-A group whose check failed counts as in real use: nothing was detected nor removed.
+A group with an invalid response counts as in real use: nothing was detected nor removed.
+A group without a response has no result yet, so nothing is computed until it has one.
 """
 
 import argparse
@@ -12,13 +13,12 @@ from collections.abc import Mapping, Sequence
 
 from evals.answers.records import LABELS_PATH, ClaimLabel, Support
 from evals.report import ratio, table
+from evals.support.agreement import Agreement, agreement_report, load_agreement
 from evals.support.records import (
-    HUMAN_LABELS_PATH,
     Batch,
     CheckOutcome,
     CheckRun,
     ExpectedLabel,
-    HumanAnswer,
     SetName,
     SupportItem,
     answer_batches,
@@ -28,7 +28,6 @@ from evals.support.records import (
     items_path,
     load_batches,
     load_check_runs,
-    load_human_labels,
     runs_path,
 )
 from mesaiq.application.dtos.support import ClaimVerdict, Deviation
@@ -76,16 +75,38 @@ def _barred(ids: Sequence[str], verdicts: Verdicts) -> list[str]:
     return [i for i in ids if (verdict := verdicts[i]) is not None and not verdict.supported]
 
 
-def _costs(runs: Sequence[CheckRun]) -> str:
+def _mean(values: Sequence[float]) -> float:
+    return sum(values) / len(values) if values else 0
+
+
+def service_report(runs: Sequence[CheckRun]) -> str:
+    """Cost and availability, apart from the quality."""
     final = list(final_checks(runs).values())
     tokens = [run.input_tokens + run.output_tokens for run in final]
     seconds = [run.latency_seconds for run in final]
-    failed = sum(run.outcome == CheckOutcome.FAILED for run in final)
-    return (
-        f"Chamadas: {check_calls(runs)}. Grupos em que a checagem falhou: "
-        f"{ratio(failed, len(final))}. Tokens por chamada: média de "
-        f"{sum(tokens) / len(tokens):.0f}, máximo de {max(tokens)}. Tempo por chamada: média de "
-        f"{sum(seconds) / len(seconds):.1f} s, máximo de {max(seconds):.1f} s."
+    invalid = sum(run.outcome == CheckOutcome.FAILED for run in final)
+    down = [run.latency_seconds for run in runs if run.outcome == CheckOutcome.UNAVAILABLE]
+    refused = sum(run.outcome == CheckOutcome.INTERRUPTED for run in runs)
+    attempts = check_calls(runs)
+    return "\n\n".join(
+        [
+            table(
+                ["Disponibilidade e custo", "Resultado"],
+                [
+                    ["Tentativas", str(attempts)],
+                    ["Quedas, sem resposta do modelo", ratio(len(down), attempts)],
+                    ["Recusas por cota, chave ou modelo", ratio(refused, attempts)],
+                    ["Respostas em formato inválido", ratio(invalid, len(final))],
+                    ["Tokens por resposta", f"média de {_mean(tokens):.0f}, total {sum(tokens)}"],
+                    [
+                        "Tempo por resposta",
+                        f"média de {_mean(seconds):.1f} s, máximo de {max(seconds):.1f} s",
+                    ],
+                    ["Tempo até cada queda", f"média de {_mean(down):.1f} s" if down else "-"],
+                ],
+            ),
+            "No uso real não há nova tentativa: uma queda deixa a resposta sem conferência.",
+        ]
     )
 
 
@@ -133,7 +154,7 @@ def pairs_report(
             table(["Tipo de desvio", "Detectadas", "Detectadas com o tipo certo"], by_kind),
             f"Distorções não detectadas: {', '.join(missed) or 'nenhuma'}. "
             f"Fiéis barradas: {', '.join(barred) or 'nenhuma'}.",
-            _costs(runs),
+            service_report(runs),
         ]
     )
 
@@ -152,41 +173,22 @@ def decision(expected: Sequence[ExpectedLabel], verdicts: Verdicts) -> str:
     )
 
 
-def agreement_report(
-    expected: Sequence[ExpectedLabel], human: Mapping[str, HumanAnswer], verdicts: Verdicts
+def agreed_report(
+    expected: Sequence[ExpectedLabel], agreement: Agreement, verdicts: Verdicts
 ) -> str:
-    """Compare the person with what was expected, and the check where both agree."""
-    labels = {label.id: label for label in expected}
-    if missing := [i for i in labels if i not in human]:
-        raise ValueError(f"faltam rótulos: {_some(missing)}")
-    if unknown := [i for i in human if i not in labels]:
-        raise ValueError(f"há rótulos de afirmações desconhecidas: {_some(unknown)}")
-    agreed = [i for i, label in labels.items() if human[i] == ("s" if label.supported else "n")]
-    doubts = [i for i in labels if human[i] == "?"]
-    opposite = [i for i in labels if i not in agreed and i not in doubts]
-    distorted = [i for i in agreed if not labels[i].supported]
-    faithful = [i for i in agreed if labels[i].supported]
-    return "\n\n".join(
+    """Secondary measure: only the items that the person labeled as expected."""
+    supported = {label.id: label.supported for label in expected}
+    distorted = [i for i in agreement.agreed if not supported[i]]
+    faithful = [i for i in agreement.agreed if supported[i]]
+    return table(
+        ["Medida secundária, só onde a pessoa concorda", "Resultado"],
         [
-            table(
-                ["Rótulo da pessoa", "Resultado"],
-                [
-                    ["Igual ao esperado", ratio(len(agreed), len(labels))],
-                    ["Contrário ao esperado", ratio(len(opposite), len(labels))],
-                    ["Dúvida", ratio(len(doubts), len(labels))],
-                    [
-                        "Distorções detectadas, onde os dois concordam",
-                        ratio(len(_barred(distorted, verdicts)), len(distorted)),
-                    ],
-                    [
-                        "Fiéis barradas por engano, onde os dois concordam",
-                        ratio(len(_barred(faithful, verdicts)), len(faithful)),
-                    ],
-                ],
-            ),
-            f"Contrários: {', '.join(opposite) or 'nenhum'}. "
-            f"Dúvidas: {', '.join(doubts) or 'nenhuma'}.",
-        ]
+            ["Distorções detectadas", ratio(len(_barred(distorted, verdicts)), len(distorted))],
+            [
+                "Afirmações fiéis barradas por engano",
+                ratio(len(_barred(faithful, verdicts)), len(faithful)),
+            ],
+        ],
     )
 
 
@@ -208,7 +210,11 @@ def answers_report(
     for value, name in groups.items():
         ids = [i for i, text in texts.items() if supported[text] == value]
         rows.append([name, ratio(len(_barred(ids, verdicts)), len(ids))])
-    return table(["Rótulo já existente", "Retiradas pela checagem"], rows) + "\n\n" + _costs(runs)
+    return (
+        table(["Rótulo já existente", "Retiradas pela checagem"], rows)
+        + "\n\n"
+        + service_report(runs)
+    )
 
 
 def _pairs(name: SetName) -> tuple[list[Batch], list[ExpectedLabel], list[CheckRun]]:
@@ -222,7 +228,9 @@ def _pairs(name: SetName) -> tuple[list[Batch], list[ExpectedLabel], list[CheckR
 def build_report() -> str:
     """The final result: refuses to run if any call or label is missing."""
     batches, expected, runs = _pairs("test")
-    human = load_human_labels(HUMAN_LABELS_PATH)
+    agreement = load_agreement()
+    if not agreement.valid:
+        raise ValueError("há rótulos contrários ou em dúvida demais")
     verdicts = item_verdicts(batches, runs)
     return "\n\n".join(
         [
@@ -230,7 +238,8 @@ def build_report() -> str:
             "### Pares de teste",
             pairs_report(batches, expected, runs),
             "### Rótulo da pessoa e rótulo esperado",
-            agreement_report(expected, human, verdicts),
+            agreement_report(agreement),
+            agreed_report(expected, agreement, verdicts),
             "### As 64 afirmações já rotuladas",
             answers_report(
                 answer_batches(),
