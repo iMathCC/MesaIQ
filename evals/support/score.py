@@ -10,6 +10,7 @@ A group without a response has no result yet, so nothing is computed until it ha
 import argparse
 import sys
 from collections.abc import Mapping, Sequence
+from math import sqrt
 
 from evals.answers.records import LABELS_PATH, ClaimLabel, Support
 from evals.report import ratio, table
@@ -71,6 +72,16 @@ def item_verdicts(batches: Sequence[Batch], runs: Sequence[CheckRun]) -> Verdict
     return found
 
 
+def wilson(part: int, whole: int) -> str:
+    """95% confidence interval of a proportion, by the Wilson method."""
+    z = 1.959964
+    share, spread = part / whole, z**2 / whole
+    middle = share + spread / 2
+    half = z * sqrt(share * (1 - share) / whole + spread / (4 * whole))
+    low, high = (max((middle + side * half) / (1 + spread), 0) for side in (-1, 1))
+    return f"{low:.1%} a {high:.1%}"
+
+
 def _barred(ids: Sequence[str], verdicts: Verdicts) -> list[str]:
     return [i for i in ids if (verdict := verdicts[i]) is not None and not verdict.supported]
 
@@ -105,7 +116,8 @@ def service_report(runs: Sequence[CheckRun]) -> str:
                     ["Tempo até cada queda", f"média de {_mean(down):.1f} s" if down else "-"],
                 ],
             ),
-            "No uso real não há nova tentativa: uma queda deixa a resposta sem conferência.",
+            "No uso real há só uma nova tentativa: se ela também cair, isso deixa a resposta sem "
+            "conferência.",
         ]
     )
 
@@ -149,6 +161,13 @@ def pairs_report(
                         ratio(len(set(barred) & set(hard_faithful)), len(hard_faithful)),
                         ratio(len(barred), len(judged_faithful)),
                     ],
+                ],
+            ),
+            table(
+                ["Medida", "Intervalo de confiança de 95% (Wilson)"],
+                [
+                    ["Distorções detectadas", wilson(len(detected), len(distorted))],
+                    ["Afirmações fiéis barradas por engano", wilson(len(barred), len(faithful))],
                 ],
             ),
             table(["Tipo de desvio", "Detectadas", "Detectadas com o tipo certo"], by_kind),

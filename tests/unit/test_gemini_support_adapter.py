@@ -148,23 +148,37 @@ async def test_the_comparison_comes_first_is_cut_and_is_never_printed(
 
 
 @pytest.mark.parametrize(
-    ("google", "error"),
+    ("google", "error", "no_response"),
     [
-        (FakeGoogle({"error": {"message": "x", "status": "UNAVAILABLE"}}, 503), LLMProviderError),
+        (
+            FakeGoogle({"error": {"message": "x", "status": "UNAVAILABLE"}}, 503),
+            LLMProviderError,
+            True,
+        ),
+        (FakeGoogle({"error": {"message": "x"}}, 504), LLMTimeoutError, True),
+        (FakeGoogle({}, error=httpx.ConnectError("x")), LLMProviderError, True),
+        (FakeGoogle({"error": {"message": "x"}}, 400), LLMProviderError, False),
+        (FakeGoogle(_body({"text": APPROVED}, model="m2")), LLMProviderError, False),
+        (FakeGoogle(_body({"text": "x"})), LLMInvalidResponseError, False),
         (
             FakeGoogle({"error": {"message": "x", "status": "RESOURCE_EXHAUSTED"}}, 429),
             LLMRefusedError,
+            False,
         ),
-        (FakeGoogle({}, error=httpx.ReadTimeout("x")), LLMTimeoutError),
+        (FakeGoogle({}, error=httpx.ReadTimeout("x")), LLMTimeoutError, False),
     ],
 )
 async def test_failures_are_not_retried_nor_logged_with_text(
-    google: FakeGoogle, error: type[Exception], caplog: pytest.LogCaptureFixture
+    google: FakeGoogle,
+    error: type[LLMProviderError],
+    no_response: bool,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     caplog.set_level(logging.DEBUG)
-    with pytest.raises(error):
+    with pytest.raises(error) as info:
         await _adapter(google).check_support([Claim("Frase sigilosa.", [review("Fonte")], [])])
-    assert len(google.requests) == 1
+    assert info.value.no_response == no_response
+    assert len(google.requests) == 1  # the adapter never retries
     for text in ("sigilosa", "Fonte", KEY):
         assert text not in caplog.text
 
@@ -177,7 +191,7 @@ def test_a_verdict_cannot_contradict_itself(supported: bool, deviation: Any) -> 
         ClaimVerdict(claim=1, supported=supported, deviation=deviation)
 
 
-def test_the_check_is_off_by_default_and_uses_the_model_of_the_answers(
+def test_the_check_is_on_by_default_can_be_turned_off_and_uses_the_model_of_the_answers(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     for name in ("SUPPORT_CHECK_ENABLED", "SUPPORT_CHECK_MODEL_NAME"):
@@ -188,10 +202,10 @@ def test_the_check_is_off_by_default_and_uses_the_model_of_the_answers(
         gemini_api_key=SecretStr(KEY),
         analysis_model_name="m1",
     )
-    assert get_support_provider(settings) is None
+    assert isinstance(get_support_provider(settings), GeminiSupportAdapter)
     assert settings.support_model_name == "m1"
 
-    enabled = settings.model_copy(update={"support_check_enabled": True})
-    assert isinstance(get_support_provider(enabled), GeminiSupportAdapter)
+    disabled = settings.model_copy(update={"support_check_enabled": False})
+    assert get_support_provider(disabled) is None
     other = settings.model_copy(update={"support_check_model_name": "m2"})
     assert other.support_model_name == "m2"

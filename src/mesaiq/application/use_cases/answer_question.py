@@ -36,6 +36,10 @@ logger = logging.getLogger(__name__)
 
 ANSWER_TIMEOUT_SECONDS = 30.0
 
+# The check is tried once more if the model did not respond and there is still time for it.
+CHECK_RETRY_PAUSE_SECONDS = 1.0
+MIN_CHECK_SECONDS = 2.0  # the fastest checks measured in evals/support took almost this long
+
 
 class _Trace:
     """What may be logged about one question: names, counts and codes, never text."""
@@ -65,11 +69,12 @@ class AnswerQuestionUseCase:
     2. The server validates and runs them, always within the restaurant of the route.
     3. The model writes the answer from the results, with no tool available.
     4. The server verifies every source and number, and refuses the whole answer otherwise.
-    5. When the check is on, a model says whether the sources of each statement support its
+    5. Unless the check is off, a model says whether the sources of each statement support its
        meaning. What they do not support is removed. If the check fails, the answer is shown
        with a warning that it was not checked.
 
-    No transaction is open during the calls to the model, and nothing is retried.
+    No transaction is open during the calls to the model. Only the check is tried again, once,
+    when the model did not respond.
     """
 
     def __init__(
@@ -164,19 +169,30 @@ class AnswerQuestionUseCase:
     ) -> Answer:
         """Remove what the sources do not support, or say that the check did not happen."""
         start = time.monotonic()
+        attempts = 1
         try:
             async with asyncio.timeout_at(deadline):
-                checked = await checker.check(answer.claims)
+                try:
+                    checked = await checker.check(answer.claims)
+                except LLMProviderError as exc:
+                    left = deadline - asyncio.get_running_loop().time()
+                    # A response, even an invalid one, is never asked for again.
+                    if not exc.no_response or left < CHECK_RETRY_PAUSE_SECONDS + MIN_CHECK_SECONDS:
+                        raise
+                    trace.usage += exc.usage
+                    await asyncio.sleep(CHECK_RETRY_PAUSE_SECONDS)
+                    attempts = 2
+                    checked = await checker.check(answer.claims)
         except Exception as exc:
             usage = exc.usage if isinstance(exc, LLMProviderError) else TokenUsage()
             trace.usage += usage
             # Messages of LLMProviderError are controlled by the application.
             error = str(exc) if isinstance(exc, LLMProviderError) else type(exc).__name__
-            _log_check(answer, None, usage, start, error)
+            _log_check(answer, None, usage, start, attempts, error)
             return replace(answer, support_check_failed=True, usage=trace.usage)
 
         trace.usage += checked.usage
-        _log_check(answer, checked, checked.usage, start)
+        _log_check(answer, checked, checked.usage, start, attempts)
         claims = [
             claim
             for claim, verdict in zip(answer.claims, checked.verdicts, strict=True)
@@ -197,15 +213,17 @@ def _log_check(
     checked: CheckedSupport | None,
     usage: TokenUsage,
     start: float,
+    attempts: int,
     error: str = "-",
 ) -> None:
     """Counts, kinds of deviation and cost: never text of a statement or of a review."""
     deviations = count_deviations(checked.verdicts) if checked else {}
     logger.info(
-        "Support check finished: status=%s error=%s claims=%d unsupported=%d deviations=%s "
-        "duration_ms=%d input_tokens=%d output_tokens=%d",
+        "Support check finished: status=%s error=%s attempts=%d claims=%d unsupported=%d "
+        "deviations=%s duration_ms=%d input_tokens=%d output_tokens=%d",
         "checked" if checked else "failed",
         error,
+        attempts,
         len(answer.claims),
         sum(deviations.values()),
         ",".join(f"{kind}:{count}" for kind, count in deviations.items()) or "-",

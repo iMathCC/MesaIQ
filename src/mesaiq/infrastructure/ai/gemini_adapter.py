@@ -247,11 +247,14 @@ class _GeminiModel:
             if reason := _refusal_reason(exc, description):
                 raise LLMRefusedError(description, reason) from exc
             error = LLMTimeoutError if exc.code in (408, 504) else LLMProviderError
-            raise error(description) from exc
+            raise error(description, no_response=exc.code >= 500) from exc
         except (TimeoutError, httpx.TimeoutException) as exc:
             raise LLMTimeoutError(f"Gemini request failed: {type(exc).__name__}") from exc
         except Exception as exc:
-            raise LLMProviderError(f"Gemini request failed: {type(exc).__name__}") from exc
+            raise LLMProviderError(
+                f"Gemini request failed: {type(exc).__name__}",
+                no_response=isinstance(exc, httpx.TransportError | OSError),
+            ) from exc
 
         usage = _usage_of(response)
         # Google may route a retired model to another one. Storing that answer would

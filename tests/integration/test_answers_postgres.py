@@ -729,6 +729,56 @@ async def test_a_failed_check_keeps_the_answer_with_a_warning(
     assert "segredo" not in caplog.text
 
 
+def _down() -> LLMProviderError:
+    return LLMProviderError("Gemini API error (HTTP 503, UNAVAILABLE)", no_response=True)
+
+
+def _in_order(*errors: Exception | None) -> Callable[[], Awaitable[None]]:
+    pending = list(errors)
+
+    async def hook() -> None:
+        if error := pending.pop(0):
+            raise error
+
+    return hook
+
+
+@pytest.mark.parametrize(
+    ("errors", "seconds", "calls", "checked"),
+    [
+        ([_down(), None], 30, 2, True),  # down, then it works
+        ([_down(), _down()], 30, 2, False),  # down twice: never a third call
+        ([_down()], 2.5, 1, False),  # not enough time for another call
+        ([LLMInvalidResponseError("Gemini returned an empty response")], 30, 1, False),
+        ([LLMTimeoutError("Gemini request failed: ReadTimeout")], 30, 1, False),
+    ],
+)
+async def test_only_a_check_without_a_response_is_tried_once_more(
+    env: Env,
+    caplog: pytest.LogCaptureFixture,
+    errors: list[Exception | None],
+    seconds: float,
+    calls: int,
+    checked: bool,
+) -> None:
+    caplog.set_level(logging.INFO)
+    support = ScriptedSupport([verdict(1), verdict(2, CHANGED)], during=_in_order(*errors))
+    response = await env.ask(_two_claims(env), timeout_seconds=seconds, support=support)
+    assert response.status_code == 200
+    assert len(support.received) == calls
+    assert len(response.json()["claims"]) == (1 if checked else 2)
+    assert (NOT_CHECKED in response.json()["warnings"]) != checked
+    (line,) = _support_log(caplog)
+    assert f"attempts={calls} " in line
+
+
+async def test_missing_verdicts_are_not_asked_for_again(env: Env) -> None:
+    support = ScriptedSupport([verdict(1)])
+    body = (await env.ask(_two_claims(env), support=support)).json()
+    assert NOT_CHECKED in body["warnings"]
+    assert len(support.received) == 1
+
+
 async def test_the_check_ends_at_the_time_limit_and_the_answer_is_kept(env: Env) -> None:
     async def slow() -> None:
         await asyncio.sleep(10)
@@ -787,7 +837,10 @@ async def test_the_check_logs_only_counts_and_costs(
     support = ScriptedSupport([verdict(1), verdict(2, CHANGED)])
     assert (await env.ask(_two_claims(env), support=support)).status_code == 200
     (line,) = _support_log(caplog)
-    assert "status=checked error=- claims=2 unsupported=1 deviations=changed_subject:1 " in line
+    assert (
+        "status=checked error=- attempts=1 claims=2 unsupported=1 deviations=changed_subject:1 "
+        in line
+    )
     assert "input_tokens=50 output_tokens=5" in line
     for text in ("segredo", "pizza", "garçom", "demorou"):
         assert text not in caplog.text

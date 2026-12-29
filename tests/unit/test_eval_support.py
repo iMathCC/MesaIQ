@@ -44,6 +44,7 @@ from evals.support.score import (
     decision,
     item_verdicts,
     pairs_report,
+    wilson,
 )
 
 from mesaiq.application.dtos.answers import Claim
@@ -369,7 +370,15 @@ def test_nothing_is_computed_while_a_group_has_no_response() -> None:
     report = pairs_report(BATCHES, EXPECTED, [*RUNS[:4], started, down, *RUNS[4:]])
     assert "| Quedas, sem resposta do modelo | 25.0% (1/4) |" in report
     assert "| Tempo até cada queda | média de 30.0 s |" in report
-    assert "deixa a resposta sem conferência" in report
+    assert "isso deixa a resposta sem conferência" in report
+
+
+@pytest.mark.parametrize(
+    ("part", "whole", "interval"),
+    [(34, 40, "70.9% a 92.9%"), (0, 40, "0.0% a 8.8%"), (40, 40, "91.2% a 100.0%")],
+)
+def test_confidence_interval(part: int, whole: int, interval: str) -> None:
+    assert wilson(part, whole) == interval
 
 
 @pytest.mark.parametrize(
