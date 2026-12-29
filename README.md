@@ -4,13 +4,21 @@
 
 [![CI](https://github.com/iMathCC/MesaIQ/actions/workflows/ci.yml/badge.svg)](https://github.com/iMathCC/MesaIQ/actions/workflows/ci.yml)
 
-O MesaIQ importa avaliações de restaurantes por CSV e usa um LLM (Google Gemini) para extrair o sentimento, um resumo e os aspectos citados. Depois responde perguntas sobre elas, com os números calculados em SQL e as avaliações originais como fonte. As consultas também podem ser feitas por um cliente MCP, como o Claude Code.
+O MesaIQ mostra o que os clientes de um restaurante mais criticaram em cada mês, com as avaliações que comprovam.
 
-![Página do MesaIQ com três perguntas sobre a Cantina (fictícia). Sobre o atendimento dos garçons, quatro afirmações numeradas, cada uma ligada à avaliação citada. Sobre a nota média de agosto de 2026, 2,77, com 31 avaliações. Sobre vale-refeição, a mensagem de que não há dados.](docs/demo-ui.gif)
+![Relatório da Cantina (fictícia) em agosto de 2026. O atendimento aparece em primeiro, com 11 de 31 avaliações, e piorou em relação a julho. Na comida, a tela diz "Não dá para dizer que melhorou". Um link leva às outras críticas, como a de uma barata na parede. Em setembro, o atendimento melhorou.](docs/demo-report.gif)
 
-*Interface web com o Gemini real e dados fictícios. A espera pelas respostas foi encurtada.*
+*Relatório "o que resolver primeiro", com dados fictícios.*
 
-**Situação:** v1.1.0. É um projeto de portfólio, para uso local e com dados fictícios. A API não tem autenticação.
+- **Sem IA no relatório.** Os números vêm de consultas SQL, e cada problema mostra as avaliações originais.
+- **Cautela com as mudanças.** A tela só diz que algo piorou ou melhorou quando a diferença em relação ao mês anterior é clara.
+- **Limites.** A ordem é por frequência, não por gravidade. A classificação das críticas é feita antes, por uma IA que pode errar: no teste, 6 das 9 críticas que ela apontou no atendimento [estavam certas](evals/REPORT.md).
+
+No [teste da tela](evals/usability/REPORT.md), duas pessoas de fora da área cumpriram o critério, mas erraram a mesma pergunta, e a tela foi corrigida. Depois de uma tentativa inválida, feita com o mês errado, uma pessoa nova acertou as cinco perguntas. São poucas pessoas: isso não prova que a tela é clara para todos.
+
+O projeto também importa avaliações por CSV, usa um LLM (Google Gemini) para extrair o sentimento, um resumo e os aspectos citados, e [responde perguntas](#perguntas) com fontes. Um cliente MCP, como o Claude Code, pode fazer as mesmas consultas usadas nas respostas.
+
+**Situação:** v1.2.0. É um projeto de portfólio, para uso local e com dados fictícios. A API não tem autenticação.
 
 ## Resultados
 
@@ -31,11 +39,12 @@ Como ler estes números:
 
 ## Destaques técnicos
 
+- **Diferença pequena não vira conclusão.** A tendência usa o intervalo de 95% de Newcombe para a diferença entre as porcentagens dos dois meses. Se ele inclui o zero, não há mudança clara, e com menos de 20 avaliações em um dos meses não há comparação. [`trend.py`](src/mesaiq/application/services/trend.py)
+- **O relatório é um retrato único do banco.** Totais, comparação e avaliações saem da mesma transação `REPEATABLE READ`, então uma importação no meio não mistura números. [`priority_repository.py`](src/mesaiq/infrastructure/database/repositories/priority_repository.py)
 - **O LLM nunca segura o banco.** Uma transação curta reserva a avaliação, a chamada ao modelo acontece fora de qualquer transação, e outra transação curta grava o resultado. [`process_pending_reviews.py`](src/mesaiq/application/use_cases/process_pending_reviews.py)
 - **Processos simultâneos não repetem trabalho.** A reserva usa `FOR UPDATE SKIP LOCKED`, e cada tentativa tem um `attempt_id`. Um resultado que chega atrasado, depois de a reserva mudar de dono, é descartado. [`analysis_repository.py`](src/mesaiq/infrastructure/database/repositories/analysis_repository.py)
 - **A avaliação é dado, não instrução.** O texto do cliente vai separado das instruções do sistema, e a resposta só é aceita se respeitar o schema Pydantic. Isso reduz o risco de prompt injection, mas não o elimina. [`gemini_adapter.py`](src/mesaiq/infrastructure/ai/gemini_adapter.py)
 - **Evidência inventada não é gravada.** O servidor confere se cada trecho citado pelo modelo existe na avaliação, ignorando só maiúsculas, espaços e a forma Unicode. Se algum não existir, a análise inteira é marcada como falha. [`evidence_verifier.py`](src/mesaiq/application/services/evidence_verifier.py)
-- **Importação que pode ser repetida.** Linhas inválidas são rejeitadas sem derrubar o arquivo, e avaliações já importadas são ignoradas. Cada importação registra quantas linhas entraram, foram ignoradas e foram rejeitadas. [`import_reviews.py`](src/mesaiq/application/use_cases/import_reviews.py)
 - **A busca não mistura restaurantes.** O filtro por restaurante acontece no SQL, antes de ordenar e limitar. [`embedding_repository.py`](src/mesaiq/infrastructure/database/repositories/embedding_repository.py)
 - **Resposta sem fonte não sai.** O modelo escolhe entre quatro consultas de leitura e escreve a resposta. O servidor confere se cada fonte foi recuperada naquela pergunta e se os números estão nela. Se algo falhar, a resposta inteira é recusada. [`citation_verifier.py`](src/mesaiq/application/services/citation_verifier.py)
 - **O sentido também é checado, em uma chamada separada.** Ela compara cada afirmação com as fontes que cita, sem receber a pergunta, e o servidor retira as que elas não sustentam. É uma opinião, não uma prova: erra nos dois sentidos e, por padrão, vem do mesmo modelo que escreveu a resposta. Só foi ligada depois de cumprir um critério escrito antes da medição. [`support_checker.py`](src/mesaiq/application/services/support_checker.py)
@@ -115,15 +124,14 @@ Se a porta 5433 estiver ocupada, troque `POSTGRES_PORT` e a porta de `MESAIQ_DAT
 
 Daqui em diante:
 
+- **Relatório na tela:** abra a [interface web](#interface-web), também sem chave.
 - **Claude Code:** o [guia do MCP](docs/MCP.md) usa esse mesmo banco.
 - **Outras rotas:** os [exemplos da API](docs/API.md) mostram cadastro, importação de CSV, análise e respostas. A documentação interativa fica em <http://127.0.0.1:8000/docs>.
 - **Seus dados:** crie as tabelas do banco principal com `uv run alembic upgrade head` e suba a API com `uv run mesaiq`. A análise e as respostas precisam de `MESAIQ_GEMINI_API_KEY` no `.env` e enviam textos ao Google. No nível gratuito, **não envie dados reais de clientes**.
 
 ## Interface web
 
-Uma página opcional, em português, que responde uma pergunta por vez e mostra as fontes ao lado. Ela vem desligada.
-
-Com o banco de demonstração pronto e `MESAIQ_GEMINI_API_KEY` no `.env`:
+Uma página opcional, em português, com o relatório e as perguntas em duas abas. Ela vem desligada. Com o banco de demonstração pronto e a API do passo 2 fechada (Ctrl+C):
 
 ```bash
 MESAIQ_UI_ENABLED=true \
@@ -131,7 +139,15 @@ MESAIQ_DATABASE_URL=postgresql+asyncpg://mesaiq:local_password@localhost:5433/me
   uv run --extra ui mesaiq
 ```
 
-Abra <http://127.0.0.1:8000/app/>. A lista já vem com o primeiro restaurante escolhido; na demonstração, é a cantina, para a qual os exemplos foram feitos. A pergunta e as avaliações encontradas são enviadas ao Google. Sem a chave, a página abre, mas não responde.
+Abra <http://127.0.0.1:8000/app/>. O relatório da cantina já aparece, sem precisar de chave. Ele abre em setembro; para ver o do GIF, escolha agosto.
+
+### Perguntas
+
+A aba "Perguntar" responde uma pergunta por vez e mostra as fontes ao lado. Ela precisa de `MESAIQ_GEMINI_API_KEY` no `.env`, e a pergunta e as avaliações encontradas são enviadas ao Google.
+
+![Página do MesaIQ com três perguntas sobre a Cantina (fictícia). Sobre o atendimento dos garçons, quatro afirmações numeradas, cada uma ligada à avaliação citada. Sobre a nota média de agosto de 2026, 2,77, com 31 avaliações. Sobre vale-refeição, a mensagem de que não há dados.](docs/demo-ui.gif)
+
+*Gravado na 1.1.0, com o Gemini real e dados fictícios; hoje essa tela é a aba "Perguntar". A espera pelas respostas foi encurtada.*
 
 ## Servidor MCP
 
