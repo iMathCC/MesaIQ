@@ -1,6 +1,6 @@
 # Busca e volume com avaliações reais
 
-**Situação: dados descritos e plano escrito. Nada foi medido ainda.** O plano entrou no Git antes do sorteio dos restaurantes e de qualquer medição.
+**Situação: dados preparados e plano escrito. Nada foi medido ainda.** O plano entrou no Git antes do sorteio dos restaurantes e de qualquer medição.
 
 Até a 1.2.0, o MesaIQ só foi testado com avaliações fictícias. Aqui, a busca e o relatório são medidos com avaliações reais de restaurantes, em duas partes: tempo com muitas avaliações e qualidade da busca.
 
@@ -71,6 +71,26 @@ O sorteio usa a semente `mesaiq-1.3` e o segredo local: cada item recebe um núm
 
 - **Qualidade:** 3 restaurantes, sorteados entre os que têm de 500 a 2.000 textos depois dos descartes. Viram "Restaurante 01", "02" e "03".
 - **Volume:** 1.000, 5.000, 10.000 e 30.000 avaliações, sorteadas entre todos os restaurantes e reunidas em um só, artificial. Cada conjunto começa com o anterior.
+
+### Resultado do preparo (29/12/2026)
+
+Rodado depois de a regra e a semente entrarem no Git, no commit `809a154`.
+
+| Motivo do descarte | Registros |
+| --- | --- |
+| Sem texto | 652.873 |
+| Nota quebrada | 132.431 |
+| Outro idioma ou idioma não detectado | 25.719 |
+| Texto repetido | 239 |
+| **Aproveitadas** | **380.911** |
+
+Não houve linha quebrada, id repetido, data inválida nem caractere que o banco não aceita.
+
+- **Qualidade:** 3 restaurantes, sorteados entre 51, com 1.924 avaliações ao todo. O total de cada um não é publicado, porque ajudaria a descobrir qual é.
+- **Volume:** os quatro tamanhos foram gerados. Eles misturam 817, 2.747, 4.270 e 7.434 restaurantes.
+- **Custo:** 185 segundos e pico de 281 MiB de memória, com os testes do projeto rodando ao mesmo tempo.
+
+O arquivo de 30 mil avaliações tem 14,3 MiB e passa do limite padrão de envio, de 10 MiB. A medição de tempo terá de dividir o arquivo ou aumentar `MESAIQ_MAX_UPLOAD_SIZE_BYTES`, e dirá o que foi feito.
 
 ## Plano: tempo
 
