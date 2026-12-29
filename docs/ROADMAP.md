@@ -96,7 +96,14 @@ Como cada parte funciona está em [Implementado hoje](ARCHITECTURE.md#2-implemen
 - [x] Entrega 3: [teste com pessoas](../evals/usability/REPORT.md), tela corrigida, documentação, imagens e números de versão.
 - [x] Criar a tag e publicar a release `v1.2.0`.
 
-### 1.3.0: ponto a reproduzir
+### 1.3.0: busca e volume com avaliações reais
+
+- [x] Entrega 1: preparo dos dados e [plano das medições](../evals/real/README.md), escrito antes de medir.
+- [ ] Entrega 2: tempo e memória com até 30 mil avaliações.
+- [ ] Entrega 3: qualidade da busca em 30 perguntas.
+- [ ] Entrega 4: documentação e release.
+
+Ponto a reproduzir na entrega 2:
 
 - [ ] **Relatório lento logo depois de uma carga grande.** Em um teste com 30 mil avaliações fictícias inseridas de uma vez, o relatório levou cerca de 20 segundos antes de o PostgreSQL atualizar as estatísticas das tabelas, e menos de 0,1 segundo depois. É uma observação, ainda não uma medição publicada: falta reproduzir.
 
