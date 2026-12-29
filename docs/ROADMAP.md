@@ -13,6 +13,8 @@
 | Busca semântica com modelo local, dentro de um restaurante | Concluída |
 | Respostas com fontes conferidas, uma pergunta por vez | Concluída; [resultado publicado](../evals/answers/REPORT.md) |
 | Servidor MCP só de leitura, por stdio ([como usar](MCP.md)) | Concluída |
+| Interface web opcional, com uma pergunta por vez ([como abrir](../README.md#interface-web)) | Concluída |
+| Checagem do sentido das respostas ([relatório](../evals/support/REPORT.md)) | Concluída |
 | Medição da busca em 20 perguntas fictícias ([relatório](../evals/search/REPORT.md)) | Concluída |
 | Medição da qualidade da análise em 50 avaliações fictícias ([relatório](../evals/REPORT.md)) | Concluída |
 
@@ -73,19 +75,18 @@ Como cada parte funciona está em [Implementado hoje](ARCHITECTURE.md#2-implemen
 - [x] Revisar a documentação e testar o README em um clone novo.
 - [x] Criar a tag e publicar a release `v1.0.0`.
 
-### Depois da 1.0.0
+### 1.1.0: interface web e checagem do sentido
 
-- [x] Interface web opcional, com uma pergunta por vez ([decisão](adr/ADR-0002-gradio-presentation.md)). Ainda não lançada.
-
-### 1.1: conferir o sentido das afirmações
-
+- [x] Criar a interface web opcional, com uma pergunta por vez ([decisão](adr/ADR-0002-gradio-presentation.md)).
 - [x] Criar a checagem ([como funciona](ARCHITECTURE.md#checagem-do-sentido)).
 - [x] Criar os pares de afirmações e escrever o [critério de aprovação](../evals/support/README.md) antes de qualquer chamada ao Gemini.
 - [x] Rotular os 80 itens de teste sem ver o rótulo esperado.
 - [x] Rodar o prompt nos itens de ajuste e [escolher uma versão](../evals/support/README.md#ajuste-em-dev).
 - [x] Coletar o teste final uma vez, depois dos rótulos.
 - [x] Publicar o [resultado](../evals/support/REPORT.md) e ligar a checagem por padrão, porque ela cumpriu o critério.
-- [ ] Lançar a versão.
+- [x] Tentar mais uma vez cada chamada das respostas que ficar sem resposta do Gemini.
+- [x] Preparar a versão: GIF da interface, documentação e números de versão.
+- [x] Criar a tag e publicar a release `v1.1.0`.
 
 ## 3. Pendências aceitas na v1
 
@@ -121,5 +122,5 @@ Os ADRs citam a numeração anterior das entregas:
 | --- | --- |
 | Entrega 4: embeddings e RAG | PR 2 |
 | Entrega 5: chatbot e ferramentas | PR 3, uma pergunta por vez; o chatbot com histórico está fora da v1 |
-| Entrega 6: Gradio e painel | Interface de uma pergunta por vez, depois da 1.0.0; o painel está fora da v1 |
+| Entrega 6: Gradio e painel | Interface de uma pergunta por vez, na 1.1.0; o painel está fora da v1 |
 | Entrega 7: avaliação, qualidade e deploy | CI e medições prontos; a implantação está nas pendências aceitas |

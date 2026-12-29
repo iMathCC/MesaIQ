@@ -1,13 +1,27 @@
 # Mudanças
 
-## Não lançado
+## 1.1.0 — 29/12/2026
 
-- Checagem do sentido das respostas: uma chamada separada ao Gemini, sem a pergunta, julga se as fontes citadas sustentam cada afirmação, e o servidor retira as que não são sustentadas, com um aviso. No teste, detectou 85.0% (34/40) das distorções e não barrou nenhuma das 40 afirmações fiéis ([relatório](evals/support/REPORT.md)). É a opinião de um modelo, por padrão o mesmo que escreve a resposta, e pode errar. Vem ligada; `MESAIQ_SUPPORT_CHECK_ENABLED=false` desliga.
-- Cada resposta usa agora três chamadas ao Gemini, ou quatro se ele não responder à checagem, e demora mais.
+Interface web e checagem do sentido das respostas. Continua sendo um projeto de portfólio, para uso local e com dados fictícios.
+
+### O que entrou
+
 - Interface web opcional em `/app`, com Gradio: uma pergunta por vez, com a resposta e as fontes lado a lado. Vem desligada; [como abrir](README.md#interface-web).
+- Checagem do sentido das respostas: uma chamada separada ao Gemini, sem a pergunta, julga se as fontes citadas sustentam cada afirmação, e o servidor retira as que não são sustentadas, com um aviso. No teste, detectou 85.0% (34/40) das distorções e não barrou nenhuma das 40 afirmações fiéis ([relatório](evals/support/REPORT.md)). É a opinião de um modelo, por padrão o mesmo que escreve a resposta, e pode errar. Vem ligada; `MESAIQ_SUPPORT_CHECK_ENABLED=false` desliga.
+- Se o Gemini não responder a uma chamada (HTTP 5xx ou falha de rede), ela é tentada mais uma vez, dentro dos mesmos 30 segundos. Recusas por cota ou chave e respostas inválidas não são repetidas.
 - Demonstração: os restaurantes ganharam nomes de exibição, como "Cantina (fictícia)". Rodar `evals.demo` de novo corrige os nomes em um banco já criado, sem recriar os dados.
+
+### O que mudou
+
+- Cada resposta usa agora três chamadas ao Gemini e demora mais.
 - Importação de CSV: a validação de cada linha e a gravação saíram do método principal. O comportamento é o mesmo, e novos testes conferem as mensagens, a ordem das checagens e as falhas.
 - Dependabot: atualizações semanais das bibliotecas e das GitHub Actions, com as pequenas agrupadas.
+
+### Limites conhecidos
+
+- A checagem deixa passar parte das distorções: 6 de 40 no teste. Em outra medida, retirou 1 de 61 afirmações corretas. Ela não foi medida com ataques.
+- Os 95.3% de afirmações sustentadas foram medidos na 1.0.0, sem a checagem.
+- Não há autenticação. Não exponha a API nem a interface na internet.
 
 ## 1.0.0 — 27/12/2026
 

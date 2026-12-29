@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "mesaiq"
-version = "1.0.0"
+version = "1.1.0"
 description = "MesaIQ — Restaurant Feedback Intelligence"
 readme = "README.md"
 license = "MIT"

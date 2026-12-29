@@ -187,7 +187,7 @@ A resposta traz as avaliações mais próximas em `items`, com o texto original 
 
 ## Perguntar e receber fontes
 
-Precisa da chave do Gemini e usa três chamadas por pergunta, ou quatro se o Gemini não responder à checagem do sentido. Com ela desligada, são duas. Gere antes as análises, para os números de sentimento, e os vetores, para a busca.
+Precisa da chave do Gemini e usa três chamadas por pergunta, ou duas com a checagem do sentido desligada. Cada chamada que ficar sem resposta é tentada mais uma vez, então o máximo é seis. Gere antes as análises, para os números de sentimento, e os vetores, para a busca.
 
 > A pergunta e as avaliações recuperadas são enviadas ao Google. No nível gratuito, ele pode usar esse conteúdo para melhorar produtos, com leitura por pessoas. **Não envie dados reais de clientes.**
 

@@ -161,15 +161,15 @@ async def test_quota_stops_and_is_resumed_without_hiding_the_interruption(tmp_pa
 
 async def test_the_limit_counts_earlier_runs_and_crashes(tmp_path: Path) -> None:
     path = tmp_path / "runs.jsonl"
-    # A crash left a start without an end: it may have made two calls.
+    # A crash left a start without an end: it may have made four calls.
     append_run(path, _run("q0", Outcome.STARTED, calls=0))
-    assert calls_used(load_runs(path)) == 2
+    assert calls_used(load_runs(path)) == 4
     script = Script(None, None, None)
-    with pytest.raises(CollectionStopped, match="4 usadas de 5"):
-        await script.collect(path, max_calls=5)
-    assert script.asked == ["q0", "q1"]  # 2 of the crash, then 1 of each question
+    with pytest.raises(CollectionStopped, match="6 usadas de 9"):
+        await script.collect(path, max_calls=9)
+    assert script.asked == ["q0", "q1"]  # 4 of the crash, then 1 of each question
     with pytest.raises(CollectionStopped, match="limite"):
-        await Script().collect(path, max_calls=5)
+        await Script().collect(path, max_calls=9)
 
 
 async def test_repeated_failures_stop_the_collection(tmp_path: Path) -> None:
