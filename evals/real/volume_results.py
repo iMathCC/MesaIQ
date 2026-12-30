@@ -138,7 +138,7 @@ class RoadmapResult(Numbers):
     # Time of each query of one report, by EXPLAIN ANALYZE.
     query_seconds: dict[Literal["A", "B"], dict[Label, float]]
     # Since the second run. The first one is stored without it, and must stay as it is.
-    statistics: dict[Literal["A", "B"], dict[Label, QueryTimes]] | None = Field(
+    repository_queries: dict[Literal["A", "B"], dict[Label, QueryTimes]] | None = Field(
         default=None, exclude_if=lambda value: value is None
     )
 

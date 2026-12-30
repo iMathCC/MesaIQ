@@ -393,7 +393,7 @@ class Measurement:
         asyncio.run(database.store_criticisms(self._url, restaurant, SEED))
         moments: dict[Literal["A", "B"], Moment] = {}
         seconds: dict[Literal["A", "B"], dict[str, float]] = {}
-        statistics: dict[Literal["A", "B"], dict[str, QueryTimes]] = {}
+        queries: dict[Literal["A", "B"], dict[str, QueryTimes]] = {}
         plans = {}
         year, month = map(int, months[0].split("-"))
         for moment in ("A", "B"):
@@ -404,18 +404,18 @@ class Measurement:
                 database.explain_report(self._url, restaurant, Month(year, month))
             )
             seconds[moment] = {name: plan_seconds(lines) for name, lines in plans[moment].items()}
-            statistics[moment] = {
+            queries[moment] = {
                 name: QueryTimes(
                     done=len(times),
                     median=round(median(times), 4),
                     maximum=round(max(times), 4),
                 )
                 for name, times in asyncio.run(
-                    database.time_statistics(self._url, restaurant, ROADMAP_REPORTS)
+                    database.time_queries(self._url, restaurant, count, ROADMAP_REPORTS)
                 ).items()
             }
-            slowest = max(item.maximum for item in statistics[moment].values())
-            self._say(f"fictícias, {moment}: estatísticas, máximo {slowest} s")
+            slowest = max(item.maximum for item in queries[moment].values())
+            self._say(f"fictícias, {moment}: consultas diretas, máximo {slowest} s")
             self._say(f"fictícias, {moment}: planos em {sum(seconds[moment].values()):.2f} s")
         result = RoadmapResult(
             size=count,
@@ -423,7 +423,7 @@ class Measurement:
             imported=imported,
             moments=moments,
             query_seconds=seconds,
-            statistics=statistics,
+            repository_queries=queries,
         )
         return result, plans
 

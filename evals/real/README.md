@@ -144,9 +144,10 @@ MESAIQ_DATABASE_URL=postgresql+asyncpg://<usuário>:<senha>@localhost:5433/mesai
 
 Escrito em 30/12/2026, antes de medir de novo. **O método com avaliações reais não muda**, nem o critério, os tamanhos ou as perguntas. A rodada 1 continua publicada como está.
 
-- **O que muda no MesaIQ:** a [correção](volume_notes.md) da junção entre avaliações e análises.
-- **O que entra na medição:** só no ponto do ROADMAP, com as 30 mil avaliações **fictícias**, as três consultas de estatísticas (`review_statistics`, `top_issues` e `coverage`), sem filtro de data. São 5 chamadas de cada uma em cada momento, depois dos relatórios e dos planos, direto no repositório, sem a API. Cada chamada tem a sua transação, e o tempo não inclui abrir a conexão. São publicadas a mediana e o máximo, sem critério.
-- **Sem comparação direta:** a rodada 1 não mediu essas três consultas.
+- **O que muda no MesaIQ:** a [correção](volume_notes.md) da junção entre avaliações e análises, no relatório, nas estatísticas, na lista de avaliações e na fila de análise.
+- **O que entra na medição:** só no ponto do ROADMAP, com as 30 mil avaliações **fictícias**, as três consultas de estatísticas (`review_statistics`, `top_issues` e `coverage`), sem filtro de data, e a última página da lista de avaliações (`list_with_analysis`, com 20 por página). São 5 chamadas de cada uma em cada momento, depois dos relatórios e dos planos, direto no repositório, sem a API. Cada chamada tem a sua transação, e o tempo não inclui abrir a conexão. São publicadas a mediana e o máximo, sem critério.
+- **O que fica de fora:** a fila de análise (`reserve_next`), porque ela grava.
+- **Sem comparação direta:** a rodada 1 não mediu essas quatro consultas.
 - **Planos:** os da rodada 2 vão para um arquivo próprio, `volume_plans_2.md`. Os da rodada 1 mostram a causa e são mantidos.
 
 ## Plano: qualidade da busca
