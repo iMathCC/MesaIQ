@@ -122,3 +122,135 @@ Tempo de cada consulta de um relatório, pelo `EXPLAIN ANALYZE`:
 | fastembed | 0.10.0, onnxruntime 1.32.0 |
 | MesaIQ | 1.2.0, commit `f0d28333a6a6` |
 | Limite de envio | 32 MiB só na medição; o padrão é 10 MiB |
+
+## Rodada 2 (30/12/2026)
+
+### Critérios: p95 de até 1 segundo com 10.000 avaliações
+
+| O que | Momento | p95 | Erros | Critério |
+| --- | --- | --- | --- | --- |
+| Busca | A, logo depois da carga | 108 ms | 0 | **cumprido** |
+| Relatório | A, logo depois da carga | 72 ms | 0 | **cumprido** |
+| Busca | B, com estatísticas | 61 ms | 0 | **cumprido** |
+| Relatório | B, com estatísticas | 62 ms | 0 | **cumprido** |
+
+### Buscas
+
+| Avaliações | Momento | Mediana | p95 | Máximo | Feitos | Erros |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1.000 | A | 28 ms | 34 ms | 63 ms | 100 de 100 | 0 |
+| 1.000 | B | 24 ms | 27 ms | 35 ms | 100 de 100 | 0 |
+| 5.000 | A | 56 ms | 64 ms | 100 ms | 100 de 100 | 0 |
+| 5.000 | B | 35 ms | 38 ms | 52 ms | 100 de 100 | 0 |
+| 10.000 | A | 93 ms | 108 ms | 156 ms | 100 de 100 | 0 |
+| 10.000 | B | 53 ms | 61 ms | 91 ms | 100 de 100 | 0 |
+| 30.000 | A | 223 ms | 232 ms | 373 ms | 100 de 100 | 0 |
+| 30.000 | B | 148 ms | 166 ms | 191 ms | 100 de 100 | 0 |
+
+### Relatórios
+
+| Avaliações | Momento | Mediana | p95 | Máximo | Feitos | Erros |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1.000 | A | 26 ms | 27 ms | 88 ms | 100 de 100 | 0 |
+| 1.000 | B | 24 ms | 26 ms | 87 ms | 100 de 100 | 0 |
+| 5.000 | A | 44 ms | 47 ms | 106 ms | 100 de 100 | 0 |
+| 5.000 | B | 41 ms | 46 ms | 104 ms | 100 de 100 | 0 |
+| 10.000 | A | 67 ms | 72 ms | 129 ms | 100 de 100 | 0 |
+| 10.000 | B | 60 ms | 62 ms | 122 ms | 100 de 100 | 0 |
+| 30.000 | A | 152 ms | 157 ms | 210 ms | 100 de 100 | 0 |
+| 30.000 | B | 138 ms | 143 ms | 196 ms | 100 de 100 | 0 |
+
+### Primeira busca e memória
+
+A primeira busca carrega o modelo e fica fora das 100. O pico de memória é o do processo da API durante as buscas e os relatórios.
+
+| Avaliações | Primeira busca | Pico de memória | Meses | Com crítica inventada |
+| --- | --- | --- | --- | --- |
+| 1.000 | 2,55 s | 976 MiB | 92 | 400 |
+| 5.000 | 2,61 s | 976 MiB | 101 | 2.000 |
+| 10.000 | 2,62 s | 976 MiB | 101 | 4.000 |
+| 30.000 | 2,74 s | 976 MiB | 102 | 12.000 |
+
+### Importação e vetores
+
+| Avaliações | Etapa | Tempo | Chamadas | Pico de memória | Por segundo |
+| --- | --- | --- | --- | --- | --- |
+| 1.000 | Importação | 520 ms | 1 | 112 MiB | 1.923 |
+| 1.000 | Vetores | 2,5 min | 2 | 1.041 MiB | 6,8 |
+| 5.000 | Importação | 1,89 s | 1 | 134 MiB | 2.646 |
+| 5.000 | Vetores | 9,7 min | 10 | 1.105 MiB | 8,6 |
+| 10.000 | Importação | 3,58 s | 1 | 161 MiB | 2.793 |
+| 10.000 | Vetores | 19,6 min | 20 | 1.104 MiB | 8,5 |
+| 30.000 | Importação | 10,84 s | 1 | 276 MiB | 2.768 |
+| 30.000 | Vetores | 62,5 min | 60 | 1.087 MiB | 8,0 |
+
+### Ponto do ROADMAP: relatório logo depois de uma carga grande
+
+São 30.000 avaliações **fictícias** em 11 meses.
+
+| Momento | Relatórios | Mediana | Máximo | Erros |
+| --- | --- | --- | --- | --- |
+| A, logo depois da carga | 5 de 5 | 169 ms | 205 ms | 0 |
+| B, com estatísticas | 5 de 5 | 181 ms | 229 ms | 0 |
+
+Tempo de cada consulta de um relatório, pelo `EXPLAIN ANALYZE`:
+
+| Consulta | A, logo depois da carga | B, com estatísticas |
+| --- | --- | --- |
+| Contagem por mês | 66 ms | 67 ms |
+| Críticas do mês | 31 ms | 26 ms |
+| Críticas do mês anterior | 31 ms | 26 ms |
+| Avaliações do mês | 52 ms | 76 ms |
+
+Consultas de estatísticas, usadas nas respostas e no servidor MCP, e a última página da lista de avaliações, chamadas direto no repositório, sem a API:
+
+| Consulta | Momento | Mediana | Máximo | Feitas |
+| --- | --- | --- | --- | --- |
+| Métricas (review_statistics) | A, logo depois da carga | 53 ms | 55 ms | 5 |
+| Críticas (top_issues) | A, logo depois da carga | 104 ms | 104 ms | 5 |
+| Cobertura (coverage) | A, logo depois da carga | 40 ms | 40 ms | 5 |
+| Última página (list_with_analysis) | A, logo depois da carga | 126 ms | 128 ms | 5 |
+| Métricas (review_statistics) | B, com estatísticas | 53 ms | 53 ms | 5 |
+| Críticas (top_issues) | B, com estatísticas | 106 ms | 110 ms | 5 |
+| Cobertura (coverage) | B, com estatísticas | 41 ms | 42 ms | 5 |
+| Última página (list_with_analysis) | B, com estatísticas | 100 ms | 131 ms | 5 |
+
+### Como cada momento foi confirmado
+
+| Avaliações | Momento | Leitura | Tabelas sem autovacuum | Vezes que o ANALYZE rodou | Colunas com estatísticas | Avaliações estimadas |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1.000 | A | antes | 7 de 7 | 0 | 0 | nunca contou |
+| 1.000 | A | depois | 7 de 7 | 0 | 0 | nunca contou |
+| 1.000 | B | antes | 7 de 7 | 7 | 46 | 1.000 |
+| 1.000 | B | depois | 7 de 7 | 7 | 46 | 1.000 |
+| 5.000 | A | antes | 7 de 7 | 0 | 0 | nunca contou |
+| 5.000 | A | depois | 7 de 7 | 0 | 0 | nunca contou |
+| 5.000 | B | antes | 7 de 7 | 7 | 46 | 5.000 |
+| 5.000 | B | depois | 7 de 7 | 7 | 46 | 5.000 |
+| 10.000 | A | antes | 7 de 7 | 0 | 0 | nunca contou |
+| 10.000 | A | depois | 7 de 7 | 0 | 0 | nunca contou |
+| 10.000 | B | antes | 7 de 7 | 7 | 46 | 10.000 |
+| 10.000 | B | depois | 7 de 7 | 7 | 46 | 10.000 |
+| 30.000 | A | antes | 7 de 7 | 0 | 0 | nunca contou |
+| 30.000 | A | depois | 7 de 7 | 0 | 0 | nunca contou |
+| 30.000 | B | antes | 7 de 7 | 7 | 46 | 30.000 |
+| 30.000 | B | depois | 7 de 7 | 7 | 46 | 30.000 |
+| 30.000 fictícias | A | antes | 7 de 7 | 0 | 0 | nunca contou |
+| 30.000 fictícias | A | depois | 7 de 7 | 0 | 0 | nunca contou |
+| 30.000 fictícias | B | antes | 7 de 7 | 7 | 41 | 30.000 |
+| 30.000 fictícias | B | depois | 7 de 7 | 7 | 41 | 30.000 |
+
+### Computador e versões
+
+| O que | Valor |
+| --- | --- |
+| Processador | Intel(R) Celeron(R) 6305 @ 1.80GHz, 2 núcleos |
+| Memória | 11,4 GiB, 7,9 livres |
+| Carga do sistema antes | 0,43 |
+| Sistema | Linux Mint 22.3, Linux 7.0.0-56-generic |
+| PostgreSQL | 16.15 (Debian 16.15-1.pgdg12+2), pgvector 0.8.7 |
+| `shared_buffers` | 128MB |
+| Python | 3.12.3 |
+| fastembed | 0.10.0, onnxruntime 1.32.0 |
+| MesaIQ | 1.2.0, commit `845a8317ef57` |
+| Limite de envio | 32 MiB só na medição; o padrão é 10 MiB |
