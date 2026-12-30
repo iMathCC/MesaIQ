@@ -2,7 +2,7 @@
 
 O método e os critérios foram escritos antes, no [README](README.md). As críticas são **inventadas**, então nada pode ser concluído do conteúdo do relatório. Aqui só há tempos e contagens: nenhum texto real é publicado.
 
-A causa do que ficou lento e a correção proposta estão nas [notas](volume_notes.md).
+A causa do que ficou lento e a correção estão nas [notas](volume_notes.md).
 
 ## Rodada 1 (29/12/2026)
 
