@@ -27,6 +27,7 @@ from evals.real.volume_results import (
     Environment,
     Load,
     Moment,
+    QueryTimes,
     RequestSet,
     Results,
     RoadmapResult,
@@ -318,6 +319,33 @@ def test_the_numbers_survive_being_stored(tmp_path: Path) -> None:
     example().save(tmp_path / "numeros.json")
     assert Results.load(tmp_path / "numeros.json") == example()
     assert Results.load(tmp_path / "nenhum.json") == Results()
+
+
+def test_the_first_run_is_stored_again_exactly_as_it_was(tmp_path: Path) -> None:
+    """A new run rewrites the file: a new field may not appear in the old numbers."""
+    first = Results(runs=Results.load(RESULTS_PATH).runs[:1])
+    first.save(tmp_path / "numeros.json")
+    stored = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))["runs"][0]
+    assert json.loads((tmp_path / "numeros.json").read_text(encoding="utf-8"))["runs"] == [stored]
+    assert "statistics" not in stored["roadmap"]
+
+
+def test_each_run_keeps_its_plans() -> None:
+    assert volume.plans_path(1).name == "volume_plans.md"
+    assert volume.plans_path(1).exists()
+    assert volume.plans_path(2).name == "volume_plans_2.md"
+
+
+def test_the_statistics_are_in_the_report_only_when_measured() -> None:
+    run = example().runs[0]
+    assert run.roadmap is not None
+    times = {"Cobertura (coverage)": QueryTimes(done=5, median=0.02, maximum=1.5)}
+    roadmap = run.roadmap.model_copy(update={"statistics": {"A": times, "B": times}})
+    results = Results(runs=[run.model_copy(update={"roadmap": roadmap})])
+    row = "| Cobertura (coverage) | A, logo depois da carga | 20 ms | 1,50 s | 5 |"
+    assert row in render(results)
+    assert "Cobertura" not in render(example())
+    assert Results.model_validate_json(results.model_dump_json()) == results
 
 
 def _with_text(data: dict[str, Any]) -> None:

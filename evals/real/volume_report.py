@@ -169,6 +169,20 @@ def _roadmap(run: Run) -> list[str]:
             ],
         ),
     ]
+    if found.statistics:
+        lines += [
+            "Consultas de estatísticas, usadas nas respostas e no servidor MCP, chamadas direto no "
+            "repositório, sem a API:",
+            "",
+            *_table(
+                ("Consulta", "Momento", "Mediana", "Máximo", "Feitas"),
+                [
+                    _row(name, _MOMENTS[key], _time(t.median), _time(t.maximum), str(t.done))
+                    for key, queries in found.statistics.items()
+                    for name, t in queries.items()
+                ],
+            ),
+        ]
     return lines
 
 
@@ -258,7 +272,7 @@ def render(results: Results) -> str:
         "**inventadas**, então nada pode ser concluído do conteúdo do relatório. Aqui só há "
         "tempos e contagens: nenhum texto real é publicado.",
         "",
-        "A causa do que ficou lento e a correção proposta estão nas [notas](volume_notes.md).",
+        "A causa do que ficou lento e a correção estão nas [notas](volume_notes.md).",
         "",
     ]
     for number, run in enumerate(results.runs, start=1):

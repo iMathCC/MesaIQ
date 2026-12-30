@@ -1,6 +1,6 @@
 # Busca e volume com avaliações reais
 
-**Situação: o tempo foi [medido](REPORT.md); a qualidade da busca, ainda não.** A busca cumpriu o critério. O relatório só cumpriu com as estatísticas do PostgreSQL atualizadas: logo depois da carga, não ([causa e correção proposta](volume_notes.md)). O plano entrou no Git antes do sorteio dos restaurantes e de qualquer medição.
+**Situação: o tempo foi [medido](REPORT.md) uma vez; a qualidade da busca, ainda não.** Nessa rodada, a busca cumpriu o critério. O relatório só cumpriu com as estatísticas do PostgreSQL atualizadas: logo depois da carga, não. A [causa foi corrigida](volume_notes.md), e a medição inteira ainda será repetida. O plano entrou no Git antes do sorteio dos restaurantes e de qualquer medição.
 
 Até a 1.2.0, o MesaIQ só foi testado com avaliações fictícias. Aqui, a busca e o relatório são medidos com avaliações reais de restaurantes, em duas partes: tempo com muitas avaliações e qualidade da busca.
 
@@ -139,6 +139,15 @@ MESAIQ_DATABASE_URL=postgresql+asyncpg://<usuário>:<senha>@localhost:5433/mesai
 **Repetição.** Se for preciso repetir, tudo é repetido, e as duas rodadas são publicadas.
 
 **Ponto do ROADMAP.** À parte, são importadas 30 mil avaliações **fictícias** em 11 meses, com palavras sorteadas e as mesmas regras para as críticas. São feitos 5 relatórios em cada momento, e o plano de execução de cada consulta é guardado. O script se recusa a guardar um plano se houver no banco alguma avaliação que não seja fictícia.
+
+### Acréscimo para a rodada 2
+
+Escrito em 30/12/2026, antes de medir de novo. **O método com avaliações reais não muda**, nem o critério, os tamanhos ou as perguntas. A rodada 1 continua publicada como está.
+
+- **O que muda no MesaIQ:** a [correção](volume_notes.md) da junção entre avaliações e análises.
+- **O que entra na medição:** só no ponto do ROADMAP, com as 30 mil avaliações **fictícias**, as três consultas de estatísticas (`review_statistics`, `top_issues` e `coverage`), sem filtro de data. São 5 chamadas de cada uma em cada momento, depois dos relatórios e dos planos, direto no repositório, sem a API. Cada chamada tem a sua transação, e o tempo não inclui abrir a conexão. São publicadas a mediana e o máximo, sem critério.
+- **Sem comparação direta:** a rodada 1 não mediu essas três consultas.
+- **Planos:** os da rodada 2 vão para um arquivo próprio, `volume_plans_2.md`. Os da rodada 1 mostram a causa e são mantidos.
 
 ## Plano: qualidade da busca
 
