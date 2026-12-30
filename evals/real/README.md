@@ -159,6 +159,31 @@ Escrito em 30/12/2026, antes de medir de novo. **O método com avaliações reai
 
 Se um critério não for cumprido, o resultado é publicado do mesmo jeito.
 
+### Regras da medição de qualidade
+
+Escritas em 30/12/2026, no mesmo commit das [perguntas](quality_questions.md) e antes de qualquer busca nas avaliações reais.
+
+**Buscas.** São a do MesaIQ, pelo caso de uso de verdade, e a por palavras que já existe em [`evals/search/pool.py`](../search/pool.py). Nenhuma das duas é ajustada. Cada uma traz até 5 resultados, só do restaurante da pergunta.
+
+**O que é "útil".** A avaliação ajuda a responder à pergunta, com opinião boa ou ruim. Falar do assunto sem ajudar a responder não basta.
+
+**Dúvida.** Conta como **não útil** no critério. O resultado que haveria se ela contasse como útil também é publicado.
+
+**Critério.** O que já estava escrito: ao menos uma útil entre as 5 primeiras da busca do MesaIQ em 24 das 30 perguntas. Se o assunto não existir naquele restaurante, conta como erro do mesmo jeito.
+
+**Rotulagem.** Os resultados das duas buscas são reunidos sem repetição, e a fila inteira é embaralhada com semente, com as perguntas misturadas. No fim, 20 itens já vistos reaparecem, para medir se a pessoa responde igual. Eles são sorteados da primeira metade da fila, para não reaparecerem logo depois. **Vale a primeira resposta.** Voltar para corrigir um engano é permitido e troca a resposta daquele item.
+
+**O que é publicado, para as duas buscas:**
+
+- **Acerto@5:** perguntas com ao menos uma útil entre as 5 primeiras, com o intervalo de 95% de Wilson.
+- **MRR@5:** média de 1 dividido pela posição da primeira útil; zero se não houver.
+- **Precisão@5:** média da parte útil das 5 posições. Posição sem resultado conta como não útil.
+- **Par a par:** em quantas perguntas só uma das buscas acertou, as duas ou nenhuma.
+
+**Comparação.** Só se diz que uma busca acertou mais do que a outra se o teste exato de McNemar, bicaudal, sobre as perguntas em que só uma acertou, der p menor que 0,05. Se não, o texto diz que a diferença não permite escolher.
+
+**Limites.** São 3 restaurantes e 1 pessoa rotulando. As perguntas estão em português do Brasil, e quase todas as avaliações são de Portugal. Os assuntos são comuns: o resultado não vale para perguntas raras.
+
 ## O que não será medido
 
 - Se o Gemini classifica bem avaliações reais. Nenhuma é enviada a ele.
