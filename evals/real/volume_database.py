@@ -10,14 +10,15 @@ import os
 import random
 import subprocess
 import sys
-from collections.abc import Iterator, Sequence
+import time
+from collections.abc import Awaitable, Callable, Iterator, Sequence
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 from uuid import UUID, uuid4
 
-from sqlalchemy import Executable, insert, select, text
+from sqlalchemy import Executable, Select, insert, select, text
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession, create_async_engine
 from sqlalchemy.ext.compiler import compiles
@@ -27,12 +28,17 @@ from sqlalchemy.sql.expression import ClauseElement
 from evals.real.source import SourceError
 from evals.real.volume_results import StatisticsState
 from mesaiq.application.dtos.analysis import AnalysisConfig
+from mesaiq.application.dtos.answers import Period
+from mesaiq.application.dtos.embeddings import EmbeddingModel
 from mesaiq.application.dtos.priorities import MonthCount
 from mesaiq.domain.enums import AnalysisStatus, AspectCategory, Sentiment
 from mesaiq.domain.month import Month
 from mesaiq.infrastructure.database.models import Review, ReviewAnalysis, ReviewAspect
 from mesaiq.infrastructure.database.repositories.priority_repository import (
     SqlAlchemyPriorityRepository,
+)
+from mesaiq.infrastructure.database.repositories.statistics_repository import (
+    SqlAlchemyStatisticsRepository,
 )
 
 if TYPE_CHECKING:
@@ -269,15 +275,21 @@ class _Recorder:
 
     def __init__(self) -> None:
         self.statements: list[ClauseElement] = []
+        self.settings: list[Executable] = []  # what the repository adjusts before its queries
 
-    async def execute(self, statement: ClauseElement) -> Sequence[Any]:
-        self.statements.append(statement)
+    async def execute(self, statement: Executable) -> Sequence[Any]:
+        if isinstance(statement, Select):
+            self.statements.append(statement)
+        else:
+            self.settings.append(statement)
         return []
 
 
-async def report_queries(restaurant_id: UUID, month: Month, analyzed: int) -> Iterator[Any]:
+async def report_queries(
+    restaurant_id: UUID, month: Month, analyzed: int, recorder: _Recorder | None = None
+) -> Iterator[Any]:
     """The queries of GetPrioritiesUseCase, taken from the repository that it uses."""
-    recorder = _Recorder()
+    recorder = recorder or _Recorder()
     repository = SqlAlchemyPriorityRepository(cast(AsyncSession, recorder))
     names = ["Contagem por mês", "Críticas do mês", "Críticas do mês anterior", "Avaliações do mês"]
     await repository.months(restaurant_id=restaurant_id, config=CONFIG)
@@ -303,6 +315,38 @@ async def explain_report(url: URL, restaurant_id: UUID, month: Month) -> dict[st
         if others:
             raise SourceError("o plano só pode ser guardado com avaliações fictícias")
         plans = {}
-        for name, statement in await report_queries(restaurant_id, month, 1000):
+        recorder = _Recorder()
+        queries = await report_queries(restaurant_id, month, 1000, recorder)
+        for setting in recorder.settings:  # they last until the end of this transaction
+            await connection.execute(setting)
+        for name, statement in queries:
             plans[name] = list((await connection.execute(_Explain(statement))).scalars())
     return plans
+
+
+# --- Statistics, straight from the repository -------------------------------------------------
+
+_STATISTICS: dict[str, Callable[[SqlAlchemyStatisticsRepository, UUID], Awaitable[object]]] = {
+    "Métricas (review_statistics)": lambda repository, restaurant_id: repository.review_statistics(
+        restaurant_id=restaurant_id, config=CONFIG, period=Period()
+    ),
+    "Críticas (top_issues)": lambda repository, restaurant_id: repository.top_issues(
+        restaurant_id=restaurant_id, config=CONFIG, period=Period(), limit=5
+    ),
+    "Cobertura (coverage)": lambda repository, restaurant_id: repository.coverage(
+        restaurant_id=restaurant_id, config=CONFIG, model=EmbeddingModel("inventado", "v0")
+    ),
+}
+
+
+async def time_statistics(url: URL, restaurant_id: UUID, times: int) -> dict[str, list[float]]:
+    """Seconds of each call. Each one has its own transaction, as in the product."""
+    found: dict[str, list[float]] = {}
+    for name, call in _STATISTICS.items():
+        found[name] = []
+        for _ in range(times):
+            async with connect(url) as connection, AsyncSession(connection) as session:
+                start = time.perf_counter()
+                await call(SqlAlchemyStatisticsRepository(session), restaurant_id)
+                found[name].append(time.perf_counter() - start)
+    return found

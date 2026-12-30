@@ -4,7 +4,7 @@ from datetime import UTC, datetime, time, timedelta
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, Numeric, and_, cast, func, select
+from sqlalchemy import ColumnElement, Numeric, Result, Select, and_, cast, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from mesaiq.application.dtos.analysis import AnalysisConfig
@@ -34,6 +34,16 @@ def current_analysis(config: AnalysisConfig) -> ColumnElement[bool]:
         AnalysisModel.prompt_version == config.prompt_version,
         AnalysisModel.status == AnalysisStatus.COMPLETED.value,
     )
+
+
+async def execute_with_analyses[*Columns](
+    session: AsyncSession, statement: Select[*Columns]
+) -> Result[*Columns]:
+    """Run a query that uses ``current_analysis``. Every one of them must come through here."""
+    # Until PostgreSQL has statistics of the tables, it expects one analysis and compares every
+    # review with every analysis. LOCAL ends with the transaction. See evals/real/volume_notes.md.
+    await session.execute(text("SET LOCAL enable_nestloop = off"))
+    return await session.execute(statement)
 
 
 def percentage(count: ColumnElement[int], total: ColumnElement[int] | int) -> ColumnElement[Any]:
@@ -84,7 +94,7 @@ class SqlAlchemyStatisticsRepository:
             .outerjoin(AnalysisModel, current_analysis(config))
             .where(_reviews_of(restaurant_id, period))
         )
-        row = (await self._session.execute(stmt)).one()._mapping
+        row = (await execute_with_analyses(self._session, stmt)).one()._mapping
         return ReviewStatistics(
             reviews=row["reviews"],
             average_rating=None if row["average"] is None else float(row["average"]),
@@ -99,11 +109,12 @@ class SqlAlchemyStatisticsRepository:
     ) -> IssueStatistics:
         """Count each review once per category, even with several negative aspects in it."""
         analyzed: int = (
-            await self._session.execute(
+            await execute_with_analyses(
+                self._session,
                 select(func.count())
                 .select_from(ReviewModel)
                 .join(AnalysisModel, current_analysis(config))
-                .where(_reviews_of(restaurant_id, period))
+                .where(_reviews_of(restaurant_id, period)),
             )
         ).scalar_one()
         count = func.count(ReviewModel.id.distinct())
@@ -124,7 +135,7 @@ class SqlAlchemyStatisticsRepository:
             .order_by(count.desc(), AspectModel.category)
             .limit(limit)
         )
-        rows = (await self._session.execute(stmt)).all()
+        rows = (await execute_with_analyses(self._session, stmt)).all()
         return IssueStatistics(
             analyzed=analyzed,
             issues=[
@@ -159,7 +170,7 @@ class SqlAlchemyStatisticsRepository:
             )
             .where(ReviewModel.restaurant_id == restaurant_id)
         )
-        row = (await self._session.execute(stmt)).one()
+        row = (await execute_with_analyses(self._session, stmt)).one()
         return Coverage(
             reviews=row.reviews,
             without_analysis=row.without_analysis,

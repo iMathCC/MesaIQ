@@ -1,6 +1,17 @@
-# Por que o relatório fica lento logo depois de uma carga grande
+# Por que o relatório ficava lento logo depois de uma carga grande
 
-Leitura do [resultado](REPORT.md). **Nada foi corrigido ainda:** a medição é do sistema como ele está na 1.2.0, e a correção abaixo é só uma proposta.
+Leitura da rodada 1 do [resultado](REPORT.md), feita com o MesaIQ 1.2.0. **A causa foi corrigida depois dela.** O efeito da correção ainda não foi medido com avaliações reais: falta a rodada 2.
+
+## O problema era maior do que o relatório
+
+A primeira versão destas notas falava só do relatório, que era o que a medição cobria. Na **revisão**, foi percebido que as estatísticas usam a mesma junção. Consultas afetadas:
+
+| Onde | Consultas | Quem usa |
+| --- | --- | --- |
+| Relatório | `months`, `criticisms` e `evidence` | A aba "O que resolver primeiro", inclusive a lista de meses, e a API |
+| Estatísticas | `review_statistics`, `top_issues` e `coverage` | A aba "Perguntar", a API de respostas e o servidor MCP |
+
+No teste à parte da revisão, com 10 mil avaliações fictícias e sem estatísticas, `review_statistics` levou 1,9 s e `coverage`, 1,8 s. Sem *nested loop*, cerca de 10 ms, com o mesmo resultado. O servidor MCP cancela consultas acima de 10 segundos, então com mais avaliações ele poderia falhar em vez de só demorar.
 
 ## Causa
 
@@ -31,7 +42,7 @@ Esse intervalo não foi medido: vem da configuração padrão do PostgreSQL.
 
 ## Candidatas comparadas
 
-Comparação à parte, feita em 30/12/2026, depois da medição e sem mudar o código do MesaIQ. Usou só avaliações **fictícias**, em 11 meses, com as quatro consultas de um relatório direto no banco, sem a API. Cada valor é a mediana de 3 repetições, menos o "como está" do momento A, feito uma vez. O script foi descartável e não está no repositório.
+Comparação à parte, só do relatório, feita em 30/12/2026, depois da rodada 1 e antes da correção. Usou só avaliações **fictícias**, em 11 meses, com as quatro consultas de um relatório direto no banco, sem a API. Cada valor é a mediana de 3 repetições, menos o "como está" do momento A, feito uma vez. O script foi descartável e não está no repositório.
 
 | Candidata | 10 mil, A | 10 mil, B | 30 mil, A | 30 mil, B |
 | --- | --- | --- | --- | --- |
@@ -40,13 +51,17 @@ Comparação à parte, feita em 30/12/2026, depois da medição e sem mudar o c�
 | Remover o índice `idx_review_analyses_lookup` | 3,13 s | 55 ms | 28,37 s | 139 ms |
 | `ANALYZE` só em `review_analyses` depois da carga | 66 ms | — | 183 ms | — |
 
-## Correção proposta
+## Correção feita
 
-Desligar o *nested loop* só na transação do relatório, com `SET LOCAL enable_nestloop = off` em `use_snapshot`, no [repositório do relatório](../../src/mesaiq/infrastructure/database/repositories/priority_repository.py).
+`SET LOCAL enable_nestloop = off` antes de cada consulta que junta avaliações e análises. Fica em um só lugar, `execute_with_analyses`, no [repositório das estatísticas](../../src/mesaiq/infrastructure/database/repositories/statistics_repository.py), e o relatório usa a mesma função.
 
-- **A favor:** é um comando, sem migration nem dependência, vale só para o relatório e funciona mesmo sem estatísticas.
-- **Contra:** tira uma opção do PostgreSQL. Com 30 mil avaliações e estatísticas em dia, custou cerca de 25 ms a mais.
+A proposta inicial era colocar o ajuste em `use_snapshot`. Isso deixaria de fora as estatísticas e a lista de meses da tela, que não passa por ali.
+
+- **A favor:** é um comando, sem migration nem dependência, e funciona mesmo sem estatísticas. Vale só até o fim da transação: a busca, a importação e a análise das avaliações não mudam.
+- **Contra:** tira uma opção do PostgreSQL. Na comparação acima, com 30 mil avaliações e estatísticas em dia, custou cerca de 25 ms a mais no relatório.
 
 O `ANALYZE` depois da carga também resolve, mas precisa ser lembrado em cada caminho que grava muitas análises. Remover o índice não resolve.
 
-Se a correção for feita, a medição inteira precisa ser repetida, e as duas rodadas ficam publicadas.
+Um [teste](../../tests/integration/test_missing_statistics_postgres.py) confere, em tabelas sem estatísticas, que o plano dessas consultas não compara as listas item a item e que o resultado é o mesmo com e sem o ajuste.
+
+Falta repetir a medição inteira. As duas rodadas ficam publicadas.

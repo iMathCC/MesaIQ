@@ -120,6 +120,14 @@ class SizeResult(Numbers):
     moments: dict[Literal["A", "B"], Moment]
 
 
+class QueryTimes(Numbers):
+    """One method of a repository, called straight, without the API."""
+
+    done: int
+    median: float
+    maximum: float
+
+
 class RoadmapResult(Numbers):
     """The slow report noted in the roadmap, with fictional reviews only."""
 
@@ -129,6 +137,10 @@ class RoadmapResult(Numbers):
     moments: dict[Literal["A", "B"], Moment]
     # Time of each query of one report, by EXPLAIN ANALYZE.
     query_seconds: dict[Literal["A", "B"], dict[Label, float]]
+    # Since the second run. The first one is stored without it, and must stay as it is.
+    statistics: dict[Literal["A", "B"], dict[Label, QueryTimes]] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
 
 class Environment(Numbers):

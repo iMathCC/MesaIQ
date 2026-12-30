@@ -22,6 +22,7 @@ from collections.abc import Callable, Iterable, Sequence
 from datetime import datetime
 from importlib.metadata import version
 from pathlib import Path
+from statistics import median
 from typing import Any, Literal
 from uuid import UUID
 
@@ -39,6 +40,7 @@ from evals.real.volume_results import (
     Environment,
     Load,
     Moment,
+    QueryTimes,
     RequestSet,
     Results,
     RoadmapResult,
@@ -57,7 +59,6 @@ VECTORS_PER_CALL = 500
 UPLOAD_LIMIT_MIB = 32
 SEARCH_LIMIT = 5
 ROADMAP_SIZE, ROADMAP_MONTHS, ROADMAP_REPORTS = 30_000, 11, 5
-PLANS_PATH = Path(__file__).with_name("volume_plans.md")
 _REPOSITORY = Path(__file__).resolve().parents[2]
 _MIB = 2**20
 
@@ -392,6 +393,7 @@ class Measurement:
         asyncio.run(database.store_criticisms(self._url, restaurant, SEED))
         moments: dict[Literal["A", "B"], Moment] = {}
         seconds: dict[Literal["A", "B"], dict[str, float]] = {}
+        statistics: dict[Literal["A", "B"], dict[str, QueryTimes]] = {}
         plans = {}
         year, month = map(int, months[0].split("-"))
         for moment in ("A", "B"):
@@ -402,6 +404,18 @@ class Measurement:
                 database.explain_report(self._url, restaurant, Month(year, month))
             )
             seconds[moment] = {name: plan_seconds(lines) for name, lines in plans[moment].items()}
+            statistics[moment] = {
+                name: QueryTimes(
+                    done=len(times),
+                    median=round(median(times), 4),
+                    maximum=round(max(times), 4),
+                )
+                for name, times in asyncio.run(
+                    database.time_statistics(self._url, restaurant, ROADMAP_REPORTS)
+                ).items()
+            }
+            slowest = max(item.maximum for item in statistics[moment].values())
+            self._say(f"fictícias, {moment}: estatísticas, máximo {slowest} s")
             self._say(f"fictícias, {moment}: planos em {sum(seconds[moment].values()):.2f} s")
         result = RoadmapResult(
             size=count,
@@ -409,6 +423,7 @@ class Measurement:
             imported=imported,
             moments=moments,
             query_seconds=seconds,
+            statistics=statistics,
         )
         return result, plans
 
@@ -421,6 +436,11 @@ def plan_seconds(lines: Sequence[str]) -> float:
         if line.startswith(("Planning Time:", "Execution Time:"))
     ]
     return round(sum(times) / 1000, 4)
+
+
+def plans_path(run: int) -> Path:
+    """Each run has its own file: the plans of the first one explain why it was slow."""
+    return Path(__file__).with_name("volume_plans.md" if run == 1 else f"volume_plans_{run}.md")
 
 
 def render_plans(plans: dict[str, dict[str, list[str]]]) -> str:
@@ -531,7 +551,7 @@ def measure(url: URL, data: Path | None, rehearsal: int, say: Callable[[str], No
             asyncio.run(database.drop(url))
             say("banco mesaiq_medicao apagado")
     if data:
-        PLANS_PATH.write_text(render_plans(plans), encoding="utf-8")
+        plans_path(len(earlier) + 1).write_text(render_plans(plans), encoding="utf-8")
     else:
         print(render(Results(runs=[run])))
     say(f"terminou em {minutes} minutos")

@@ -103,9 +103,9 @@ Como cada parte funciona está em [Implementado hoje](ARCHITECTURE.md#2-implemen
 - [ ] Entrega 3: qualidade da busca em 30 perguntas.
 - [ ] Entrega 4: documentação e release.
 
-Ponto reproduzido na entrega 2, ainda sem correção:
+Ponto reproduzido na entrega 2 e corrigido depois:
 
-- [ ] **Relatório lento logo depois de uma carga grande.** Com 30 mil avaliações fictícias, a mediana foi de 50,65 segundos antes de o PostgreSQL atualizar as estatísticas das tabelas e de 0,15 segundo depois. A [causa e a correção proposta](../evals/real/volume_notes.md) estão escritas; falta decidir.
+- [ ] **Relatório lento logo depois de uma carga grande.** Com 30 mil avaliações fictícias, a mediana foi de 50,65 segundos antes de o PostgreSQL atualizar as estatísticas das tabelas e de 0,15 segundo depois. A mesma causa afetava as estatísticas usadas nas respostas e no servidor MCP. A [correção](../evals/real/volume_notes.md) está feita; falta repetir a medição inteira.
 
 ## 3. Pendências aceitas na v1
 

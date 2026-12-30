@@ -29,6 +29,7 @@ from mesaiq.infrastructure.database.models import ReviewAspect as AspectModel
 from mesaiq.infrastructure.database.repositories.review_repository import to_review_entity
 from mesaiq.infrastructure.database.repositories.statistics_repository import (
     current_analysis,
+    execute_with_analyses,
     percentage,
 )
 
@@ -96,7 +97,7 @@ class SqlAlchemyPriorityRepository:
         )
         return [
             MonthCount(Month(row.year, row.month), row.reviews, row.analyzed)
-            for row in await self._session.execute(stmt)
+            for row in await execute_with_analyses(self._session, stmt)
         ]
 
     async def criticisms(
@@ -123,7 +124,7 @@ class SqlAlchemyPriorityRepository:
                 percentage=float(row.percentage),
                 average_rating=float(row.average_rating),
             )
-            for row in await self._session.execute(stmt)
+            for row in await execute_with_analyses(self._session, stmt)
         ]
 
     async def evidence(
@@ -151,7 +152,7 @@ class SqlAlchemyPriorityRepository:
             .order_by(ranked.c.category, ranked.c.position)
         )
         found: dict[AspectCategory, list[CriticismEvidence]] = defaultdict(list)
-        for review, category, excerpts in await self._session.execute(stmt):
+        for review, category, excerpts in await execute_with_analyses(self._session, stmt):
             found[AspectCategory(category)].append(
                 CriticismEvidence(to_review_entity(review), list(excerpts))
             )
