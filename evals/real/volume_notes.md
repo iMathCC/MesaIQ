@@ -1,6 +1,6 @@
 # Por que o relatório ficava lento logo depois de uma carga grande
 
-Leitura da rodada 1 do [resultado](REPORT.md), feita com o MesaIQ 1.2.0. **A causa foi corrigida depois dela.** O efeito da correção ainda não foi medido com avaliações reais: falta a rodada 2.
+A causa foi achada na rodada 1 do [resultado](REPORT.md), feita com o MesaIQ 1.2.0. **Ela foi corrigida, e a rodada 2 mediu o efeito com avaliações reais**: está [no fim](#o-que-a-rodada-2-mostrou).
 
 ## O problema era maior do que o relatório
 
@@ -85,4 +85,19 @@ O `ANALYZE` depois da carga também resolve, mas precisa ser lembrado em cada ca
 
 Os testes do [relatório e das estatísticas](../../tests/integration/test_missing_statistics_postgres.py) e os da [fila e da lista](../../tests/integration/test_queue_statistics_postgres.py) conferem, em tabelas sem estatísticas, que o plano não compara as listas item a item e que o resultado é o mesmo com e sem o ajuste. As [disputas pela mesma avaliação](../../tests/integration/test_reservation_race_postgres.py) também são testadas nessas tabelas.
 
-Falta repetir a medição inteira. As duas rodadas ficam publicadas.
+## O que a rodada 2 mostrou
+
+A medição inteira foi repetida em 30/12/2026, já com a correção. As duas rodadas estão no [resultado](REPORT.md).
+
+| p95 do relatório | Rodada 1 | Rodada 2 |
+| --- | --- | --- |
+| 10 mil, logo depois da carga (A) | 3,64 s | **72 ms** |
+| 30 mil, logo depois da carga (A) | 33,32 s, só 77 de 100 | **157 ms** |
+| 10 mil, com estatísticas (B) | 55 ms | 62 ms |
+| 30 mil, com estatísticas (B) | 124 ms | 143 ms |
+
+- **O problema sumiu.** Os [planos da rodada 2](volume_plans_2.md), com avaliações fictícias, não têm nenhum *nested loop*, nos dois momentos.
+- **O relatório com estatísticas ficou mais lento.** A mediana com 30 mil subiu de 91 para 138 ms, mais do que os 25 ms da comparação com avaliações fictícias. As rodadas não separam o custo da correção da variação do computador.
+- **As consultas fora do relatório também ficaram rápidas.** Com 30 mil avaliações fictícias e sem estatísticas, as três de estatísticas e a última página da lista levaram no máximo 128 ms. A rodada 1 não as mediu.
+- **A fila de análise não foi medida na rodada 2**, porque ela grava.
+- **O computador estava mais livre na rodada 2.** As buscas, que a correção não muda, também tiveram p95 menor em quase todos os casos. Por isso, diferenças pequenas não devem ser atribuídas à correção.

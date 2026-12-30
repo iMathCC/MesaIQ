@@ -1,6 +1,6 @@
 # Busca e volume com avaliações reais
 
-**Situação: o tempo foi [medido](REPORT.md) uma vez; a qualidade da busca, ainda não.** Nessa rodada, a busca cumpriu o critério. O relatório só cumpriu com as estatísticas do PostgreSQL atualizadas: logo depois da carga, não. A [causa foi corrigida](volume_notes.md), e a medição inteira ainda será repetida. O plano entrou no Git antes do sorteio dos restaurantes e de qualquer medição.
+**Situação: o tempo foi [medido](REPORT.md) duas vezes; a qualidade da busca, ainda não.** A busca cumpriu o critério nas duas rodadas. O relatório não cumpriu na rodada 1, logo depois da carga. A [causa foi corrigida](volume_notes.md), a medição inteira foi repetida e, na rodada 2, todos os critérios foram cumpridos. O plano entrou no Git antes do sorteio dos restaurantes e de qualquer medição.
 
 Até a 1.2.0, o MesaIQ só foi testado com avaliações fictícias. Aqui, a busca e o relatório são medidos com avaliações reais de restaurantes, em duas partes: tempo com muitas avaliações e qualidade da busca.
 
