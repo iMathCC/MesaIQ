@@ -2,8 +2,9 @@
 
     uv run python -m evals.real.quality_label
 
-It shows real texts, so it refuses to run inside Claude Code or the terminal of VS Code. Every
-answer is saved at once. Run the same command to continue.
+Each list of results is read from the first position until its first useful review, in the order
+of quality_reading.py. It shows real texts, so it refuses to run inside Claude Code or the
+terminal of VS Code. Every answer is saved at once. Run the same command to continue.
 """
 
 import argparse
@@ -15,7 +16,7 @@ import sys
 import termios
 import tty
 import unicodedata
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
 from typing import cast
@@ -23,18 +24,25 @@ from typing import cast
 from evals.real.quality_files import (
     ANSWERS,
     FOLDER,
+    MAX_NEW_ANSWERS,
+    ORIGIN,
     QUEUE,
     Answer,
     Answers,
     Given,
+    Origin,
     Queue,
     QueueItem,
+    check_unchanged,
+    keep_earlier_answers,
     open_folder,
     read_answers,
+    read_earlier_answers,
     read_private,
     run_quietly,
     write_private,
 )
+from evals.real.quality_reading import Reading, new_answers
 from evals.real.source import SourceError
 
 RULE = (
@@ -42,6 +50,7 @@ RULE = (
 )
 KEYS = "s = útil | n = não útil | ? = dúvida | v = voltar | q = sair"
 MORE = "espaço = próxima página"
+UNREAD_PAGE = "Falta ler a próxima página: aperte espaço"
 MAX_WIDTH = 100
 # The alternate screen has no history, and the text is gone when it is closed.
 _ENTER, _LEAVE, _CLEAR = "\x1b[?1049h", "\x1b[?1049l", "\x1b[2J\x1b[H"
@@ -96,12 +105,12 @@ def wrap(text: str, width: int) -> list[str]:
 
 
 def pages(
-    item: QueueItem, position: int, total: int, current: str | None, size: os.terminal_size
+    item: QueueItem, title: str, current: str | None, size: os.terminal_size, notice: str = ""
 ) -> list[str]:
-    """The screens of one item. Most texts fit in one."""
+    """The screens of one item. Most texts fit in one, and only the others can have a notice."""
     width = max(min(size.columns - 1, MAX_WIDTH), 20)
     head = [
-        f"[{position + 1} de {total}]",
+        title,
         "",
         *wrap(f"Pergunta: {clean(item.question)}", width),
         *wrap(RULE, width),
@@ -111,13 +120,16 @@ def pages(
     answered = f"\nresposta atual: {current}" if current else ""
     foot = ["", *wrap(KEYS + answered, width)]
     body = wrap(clean(item.text), width)
-    # One line for the number of the page, and the last one of the screen stays free.
-    room = max(size.lines - len(head) - len(foot) - 2, 1)
-    parts = [body[start : start + room] for start in range(0, len(body), room)]
-    if len(parts) == 1:
+    # The last line of the screen stays free.
+    if len(head) + len(body) + len(foot) < size.lines:
         return ["\n".join([*head, *body, *foot])]
+    # The notice has its lines even when it is empty, so that it does not change the pages.
+    warned = wrap(UNREAD_PAGE, width)
+    room = max(size.lines - len(head) - len(foot) - len(warned) - 2, 1)
+    parts = [body[start : start + room] for start in range(0, len(body), room)]
+    bottom = [*foot, *(wrap(notice, width) if notice else [""] * len(warned))]
     return [
-        "\n".join([*head, *part, f"-- página {number} de {len(parts)}; {MORE} --", *foot])
+        "\n".join([*head, *part, f"-- página {number} de {len(parts)}; {MORE} --", *bottom])
         for number, part in enumerate(parts, start=1)
     ]
 
@@ -126,48 +138,56 @@ def pages(
 
 
 def label(
-    items: Sequence[QueueItem],
+    items: Mapping[int, QueueItem],
+    reading: Reading,
     given: Mapping[int, Given],
+    earlier: Mapping[int, Given],
     save: Callable[[Mapping[int, Given]], None],
     key: Callable[[], str],
     show: Callable[[str], None],
     size: Callable[[], os.terminal_size] = shutil.get_terminal_size,
-) -> int:
-    """Ask about the items without an answer, in order. Return how many remain."""
+) -> dict[int, Given]:
+    """Ask until nothing is left to read, the limit is reached or the person leaves."""
     answers = dict(given)
+    before = new_answers(answers, earlier)
+    session: list[int] = []  # answered now, in order: only these can be corrected
+    back = 0  # how many answers of the session the person went back
 
-    def next_unanswered(start: int) -> int:
-        order = [*range(start, len(items)), *range(start)]
-        return next((i for i in order if items[i].id not in answers), len(items))
-
-    position, page = next_unanswered(0), 0
-    seen_all = False
     while True:
-        if position == len(items):
-            show("Todos os itens têm resposta.\n\nv = voltar ao último | q = sair")
-            screens = [""]
+        done = new_answers(answers, earlier)
+        if not back:
+            following = reading.next_item(answers)
+            if following is None or done >= MAX_NEW_ANSWERS:
+                return answers
+            item, number = items[following], done + 1
         else:
-            item = items[position]
-            current = answers[item.id].answer if item.id in answers else None
-            screens = pages(item, position, len(items), current, size())
+            item, number = items[session[-back]], before + len(session) - back + 1
+        current = answers[item.id].answer if item.id in answers else None
+        title = f"[resposta {number} de no máximo {MAX_NEW_ANSWERS}]"
+        page, seen_all, notice = 0, False, ""
+        while True:
+            screens = pages(item, title, current, size(), notice)
             page %= len(screens)
             seen_all = seen_all or page == len(screens) - 1
             show(screens[page])
-        pressed = key().lower()
-        if pressed == "q":
-            break
-        if pressed == "v":
-            position, page, seen_all = max(position - 1, 0), 0, False
-        elif position == len(items):
-            continue
-        elif pressed == " ":
-            page += 1
-        # A text of more than one page has to be seen until the end.
-        elif pressed in ("s", "n", "?") and seen_all:
-            answers[item.id] = Given(shown=item.fingerprint(), answer=cast(Answer, pressed))
-            save(answers)
-            position, page, seen_all = next_unanswered(position), 0, False
-    return sum(item.id not in answers for item in items)
+            pressed, notice = key().lower(), ""
+            if pressed == "q":
+                return answers
+            if pressed == "v":
+                back = min(back + 1, len(session))
+                break
+            if pressed == " ":
+                page += 1
+            elif pressed in ("s", "n", "?"):
+                if not seen_all:
+                    notice = UNREAD_PAGE
+                    continue
+                answers[item.id] = Given(shown=item.fingerprint(), answer=cast(Answer, pressed))
+                save(answers)
+                if not back:
+                    session.append(item.id)
+                back = 0  # what is left to read is found again with the corrected answer
+                break
 
 
 # --- Terminal -------------------------------------------------------------------------------
@@ -236,24 +256,37 @@ def run(folder: Path) -> None:
     reason = assistant_reason(os.environ, _ancestors())
     if reason and not queue.fictional:
         raise SourceError(f"{reason}, e os textos são reais: use um terminal separado")
+    origin = read_private(folder / ORIGIN, Origin)
+    check_unchanged(queue, origin)
+    keep_earlier_answers(folder)
     given = read_answers(folder)
-    shown = {item.id: item.fingerprint() for item in queue.items}
-    if any(shown.get(number) != answer.shown for number, answer in given.items()):
+    earlier = read_earlier_answers(folder, given)
+    if any(origin.fingerprints.get(item) != answer.shown for item, answer in given.items()):
         raise SourceError("um item já respondido mudou")
 
-    remaining = len(queue.items) - len(given)
+    reading = Reading(origin.found)
     try:
         with private_screen():
-            remaining = label(
-                queue.items,
+            label(
+                {item.id: item for item in queue.items},
+                reading,
                 given,
+                earlier,
                 lambda answers: write_private(folder / ANSWERS, Answers(given=dict(answers))),
                 _key,
                 _show,
             )
     except KeyboardInterrupt:
-        remaining = len(queue.items) - len(read_answers(folder))
-    print(f"Faltam {remaining} de {len(queue.items)}. As respostas estão salvas.")
+        pass  # every answer is already in the file
+    given = read_answers(folder)
+    done = new_answers(given, earlier)
+    if reading.next_item(given) is None:
+        state = "Terminou: não falta ler nada"
+    elif done >= MAX_NEW_ANSWERS:
+        state = "Terminou: o limite foi atingido"
+    else:
+        state = "Ainda não terminou: repita o comando para continuar"
+    print(f"{state}. {done} respostas novas, de no máximo {MAX_NEW_ANSWERS}. Todas estão salvas.")
 
 
 def main() -> int:

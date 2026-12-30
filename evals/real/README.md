@@ -222,13 +222,13 @@ MESAIQ_DATABASE_URL=postgresql+asyncpg://<usuário>:<senha>@localhost:5433/mesai
   uv run python -m evals.real.quality_search --data ~/dados/zomato/preparado
 ```
 
-**2. Rotular.** Mostra textos reais, então precisa de um terminal separado: o comando se recusa a rodar se perceber o Claude Code ou o terminal do VS Code. Cada resposta é salva na hora. Para continuar depois, basta repetir o comando.
+**2. Rotular.** Mostra textos reais, então precisa de um terminal separado: o comando se recusa a rodar se perceber o Claude Code ou o terminal do VS Code. Cada resposta é salva na hora, e as de antes da mudança das regras são copiadas uma vez para `respostas-antes-da-mudanca.json`, na mesma pasta. Para continuar depois, basta repetir o comando. Ele termina sozinho quando não falta ler nada ou no limite de 100 respostas novas.
 
 ```bash
 uv run python -m evals.real.quality_label
 ```
 
-**3. Calcular.** Recusa se faltar resposta ou se um texto tiver mudado. Grava `quality_results.json`, só com perguntas, contagens e respostas por posição, e o relatório `QUALITY_REPORT.md`.
+**3. Calcular.** Recusa se ainda houver o que ler sem o limite ter chegado, ou se um texto tiver mudado. Grava `quality_results.json`, só com perguntas, contagens e respostas por posição, e o relatório `QUALITY_REPORT.md`.
 
 ```bash
 uv run python -m evals.real.quality_score

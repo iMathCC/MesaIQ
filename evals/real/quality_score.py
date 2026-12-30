@@ -3,18 +3,20 @@
     uv run python -m evals.real.quality_score
     uv run python -m evals.real.quality_score --stored   (only writes the report again)
 
-Refuses to run while any answer is missing or if a text has changed. Prints only counts.
+Refuses to run while there is something to read, unless the limit was reached, or if a
+text has changed. Prints only counts.
 """
 
 import argparse
 import os
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from math import comb
 from pathlib import Path
 
 from evals.real.quality_files import (
     FOLDER,
+    MAX_NEW_ANSWERS,
     ORIGIN,
     QUEUE,
     RESULTS_PATH,
@@ -24,14 +26,17 @@ from evals.real.quality_files import (
     QuestionResult,
     Queue,
     Results,
+    Unread,
     check_unchanged,
     open_folder,
     read_answers,
+    read_earlier_answers,
     read_private,
     read_questions,
     run_quietly,
     write_private,
 )
+from evals.real.quality_reading import Reading, lists_of, new_answers
 from evals.real.source import SourceError
 from evals.report import table
 from evals.search.records import METHODS, TOP, Method
@@ -41,7 +46,9 @@ REPORT_PATH = Path(__file__).with_name("QUALITY_REPORT.md")
 CRITERION = 24
 SIGNIFICANCE = 0.05
 NAMES: dict[Method, str] = {"semantic": "MesaIQ", "text": "Por palavras"}
-SEEN = {"s": "útil", "n": "não", "?": "dúvida"}
+SEEN = {"s": "útil", "n": "não", "?": "dúvida", "-": "não lida"}
+
+type Ranking = Sequence[Answer | Unread]
 
 
 # --- Numbers --------------------------------------------------------------------------------
@@ -51,24 +58,38 @@ SEEN = {"s": "útil", "n": "não", "?": "dúvida"}
 class Score:
     questions: int
     hits: int
-    mrr: float
-    precision: float
+    # Only of the lists where the position of the first useful review is certain.
+    mrr: float | None
+    mrr_lists: int
 
 
-def first_useful(answers: Sequence[Answer], useful: str) -> int | None:
+def is_hit(ranking: Ranking, useful: str) -> bool:
     """``useful`` has the answers that count as useful: "s", or "s?" to include the doubts."""
-    return next((rank for rank, a in enumerate(answers[:TOP], start=1) if a in useful), None)
+    return any(answer in useful for answer in ranking)
 
 
-def score(rankings: Sequence[Sequence[Answer]], useful: str) -> Score:
-    """A position without a result counts as not useful."""
-    ranks = [first_useful(ranking, useful) for ranking in rankings]
-    total = len(rankings)
+def reciprocal_rank(ranking: Ranking, useful: str) -> float | None:
+    """None when a position not read could have an earlier useful review."""
+    for rank, answer in enumerate(ranking, start=1):
+        if answer == "-":
+            return None
+        if answer in useful:
+            return 1 / rank
+    return 0.0
+
+
+def is_unfinished(ranking: Ranking) -> bool:
+    """The limit came before a useful review or the end of the list."""
+    return "s" not in ranking and "-" in ranking
+
+
+def score(rankings: Sequence[Ranking], useful: str) -> Score:
+    known = [r for ranking in rankings if (r := reciprocal_rank(ranking, useful)) is not None]
     return Score(
-        questions=total,
-        hits=sum(rank is not None for rank in ranks),
-        mrr=sum(1 / rank for rank in ranks if rank) / total,
-        precision=sum(a in useful for ranking in rankings for a in ranking[:TOP]) / (TOP * total),
+        questions=len(rankings),
+        hits=sum(is_hit(ranking, useful) for ranking in rankings),
+        mrr=sum(known) / len(known) if known else None,
+        mrr_lists=len(known),
     )
 
 
@@ -79,12 +100,12 @@ def mcnemar(only_first: int, only_second: int) -> float:
     return min(2 * tail / 2**total, 1.0)
 
 
-def collect(queue: Queue, origin: Origin, given: dict[int, Given]) -> Results:
+def collect(
+    queue: Queue, origin: Origin, given: Mapping[int, Given], earlier: Mapping[int, Given]
+) -> Results:
     """Join the answers to where each item came from. No text goes to the results."""
     check_unchanged(queue, origin)
-    if missing := sum(item.id not in given for item in queue.items):
-        raise SourceError(f"faltam {missing} respostas de {len(queue.items)}")
-    if {number: answer.shown for number, answer in given.items()} != origin.fingerprints:
+    if any(origin.fingerprints.get(item) != answer.shown for item, answer in given.items()):
         raise SourceError("uma resposta é de um texto que mudou")
     questions = read_questions()
     if any(
@@ -92,22 +113,34 @@ def collect(queue: Queue, origin: Origin, given: dict[int, Given]) -> Results:
         for found in origin.found
     ):
         raise SourceError("as perguntas mudaram depois das buscas")
+    done = new_answers(given, earlier)
+    if Reading(origin.found).next_item(given) is not None and done < MAX_NEW_ANSWERS:
+        raise SourceError(
+            f"ainda há o que ler, com {done} respostas novas de no máximo {MAX_NEW_ANSWERS}"
+        )
 
-    answers: list[dict[Method, list[Answer]]] = [{m: [] for m in METHODS} for _ in questions]
-    for found in sorted(origin.found, key=lambda found: found.rank):
-        answers[found.question][found.method].append(given[found.item].answer)
-    pairs = [(given[first].answer, given[again].answer) for again, first in origin.repeats.items()]
+    lists = lists_of(origin.found)
     return Results(
         date=origin.date,
         commit=origin.commit,
         reviews=origin.reviews,
         items=len(queue.items) - len(origin.repeats),
-        repeated=len(pairs),
-        repeated_equal=sum(first == again for first, again in pairs),
-        repeated_equal_for_criterion=sum((a == "s") == (b == "s") for a, b in pairs),
+        earlier_answers=len(earlier),
+        new_answers=done,
         questions=[
-            QuestionResult(restaurant=q.restaurant, number=q.number, text=q.text, answers=found)
-            for q, found in zip(questions, answers, strict=True)
+            QuestionResult(
+                restaurant=question.restaurant,
+                number=question.number,
+                text=question.text,
+                answers={
+                    method: [
+                        given[item].answer if item in given else "-"
+                        for item in lists.get((position, method), ())
+                    ]
+                    for method in METHODS
+                },
+            )
+            for position, question in enumerate(questions)
         ],
     )
 
@@ -132,19 +165,18 @@ def _scores(results: Results, useful: str) -> str:
                 NAMES[method],
                 f"{found.hits} de {found.questions} ({_percent(found.hits / found.questions)})",
                 wilson(found.hits, found.questions).replace(".", ","),
-                _number(found.mrr),
-                _percent(found.precision),
+                "—" if found.mrr is None else _number(found.mrr),
+                f"{found.mrr_lists} de {found.questions}",
             ]
         )
-    header = ["Busca", f"Acerto@{TOP}", "Intervalo de 95%", f"MRR@{TOP}", f"Precisão@{TOP}"]
+    header = ["Busca", f"Acerto@{TOP}", "Intervalo de 95%", f"MRR@{TOP}", "Listas do MRR"]
     return table(header, rows)
 
 
 def _pairs(results: Results, useful: str) -> tuple[int, int, int, int]:
     """Questions that both searches got right, only MesaIQ, only the words, and neither."""
     hits = [
-        tuple(first_useful(q.answers[method], useful) is not None for method in METHODS)
-        for q in results.questions
+        tuple(is_hit(q.answers[method], useful) for method in METHODS) for q in results.questions
     ]
     both, mesaiq, words, neither = (
         hits.count(kind) for kind in ((True, True), (True, False), (False, True), (False, False))
@@ -164,7 +196,7 @@ def _conclusion(mesaiq: int, words: int) -> str:
     return f"Nestas perguntas, a busca {better} acertou mais do que o acaso explicaria ({test})."
 
 
-def _positions(answers: Sequence[Answer]) -> str:
+def _positions(answers: Ranking) -> str:
     return " · ".join(SEEN[answer] for answer in answers) or "nenhum resultado"
 
 
@@ -172,6 +204,20 @@ def render(results: Results, *, fictional: bool = False) -> str:
     hits = score([q.answers["semantic"] for q in results.questions], "s").hits
     verdict = "cumprido" if hits >= CRITERION else "não cumprido"
     both, mesaiq, words, neither = _pairs(results, "s")
+    unfinished = {m: sum(is_unfinished(q.answers[m]) for q in results.questions) for m in METHODS}
+    if any(unfinished.values()):
+        limit = (
+            f"**O limite de {MAX_NEW_ANSWERS} respostas novas chegou antes do fim.** Ficaram "
+            f"sem útil encontrada e sem leitura completa "
+            f"{unfinished['semantic']} listas do MesaIQ e "
+            f"{unfinished['text']} da busca por palavras. Elas contam como erro, então os "
+            "acertos podem ser maiores do que os mostrados."
+        )
+    else:
+        limit = (
+            f"O limite de {MAX_NEW_ANSWERS} respostas novas não interrompeu nenhuma lista, então o "
+            f"acerto@{TOP} é o mesmo que a leitura de todos os itens daria."
+        )
     details = [
         [f"{q.restaurant:02}.{q.number}", q.text, *(_positions(q.answers[m]) for m in METHODS)]
         for q in results.questions
@@ -190,11 +236,15 @@ def render(results: Results, *, fictional: bool = False) -> str:
                 f"A busca do MesaIQ trouxe ao menos uma avaliação útil entre as {TOP} primeiras em "
                 f"**{hits} de {len(results.questions)}** perguntas. O critério era {CRITERION}: "
                 f"**{verdict}**.",
+                limit,
                 "## As duas buscas",
                 "Dúvida conta como não útil:",
                 _scores(results, "s"),
                 "Se a dúvida contasse como útil:",
                 _scores(results, "s?"),
+                f"O MRR@{TOP} usa só as listas em que a posição da primeira útil é conhecida com "
+                "certeza. As que ficam de fora não são um sorteio, então ele **não serve para "
+                "comparar as duas buscas**.",
                 "## Pergunta a pergunta",
                 table(
                     ["As duas acertaram", "Só o MesaIQ", "Só a por palavras", "Nenhuma"],
@@ -203,14 +253,24 @@ def render(results: Results, *, fictional: bool = False) -> str:
                 _conclusion(mesaiq, words),
                 "Resposta para cada posição, da primeira à quinta:",
                 table(["Pergunta", "Texto", NAMES["semantic"], NAMES["text"]], details),
-                "## A mesma pessoa respondeu igual?",
-                f"De {results.repeated} itens mostrados de novo, {results.repeated_equal} tiveram "
-                f"a mesma resposta. No que importa para o critério, útil ou não, foram "
-                f"{results.repeated_equal_for_criterion}. Valeu sempre a primeira resposta.",
+                "## Leitura até a primeira útil",
+                f"Cada busca de cada pergunta é uma lista de até {TOP} resultados, lida da "
+                "primeira posição em diante e só até a primeira avaliação útil. Um item que está "
+                "nas duas buscas foi lido uma vez e vale para as duas. Por isso há posições não "
+                "lidas na tabela acima.",
+                "**Esta não era a regra original.** O plano era ler todos os itens, e isso era "
+                "trabalho demais para uma pessoa. A regra "
+                "[mudou](README.md#mudança-nas-regras-leitura-até-a-primeira-útil) quando "
+                f"{results.earlier_answers} itens já tinham resposta e nenhum resultado tinha "
+                "sido calculado nem visto. As perguntas, as buscas e o critério não mudaram. "
+                f"Deixaram de ser medidos a precisão@{TOP} e se a pessoa responde igual a itens "
+                "repetidos.",
                 "## Como foi feito",
                 f"- **Data das buscas:** {results.date}, no commit `{results.commit}`.\n"
                 f"- **Avaliações:** {results.reviews}, de 3 restaurantes.\n"
-                f"- **Itens rotulados:** {results.items}, sem contar os repetidos.",
+                f"- **Itens trazidos pelas buscas:** {results.items}.\n"
+                f"- **Respostas:** {results.earlier_answers} de antes da mudança e "
+                f"{results.new_answers} novas.",
                 "## Limites",
                 "- São 3 restaurantes e 30 perguntas, e uma só pessoa rotulou.\n"
                 "- As perguntas estão em português do Brasil, e quase todas as avaliações são de "
@@ -226,15 +286,21 @@ def render(results: Results, *, fictional: bool = False) -> str:
 def run(folder: Path) -> None:
     folder = open_folder(folder)
     queue, origin = read_private(folder / QUEUE, Queue), read_private(folder / ORIGIN, Origin)
-    results = collect(queue, origin, read_answers(folder))
+    given = read_answers(folder)
+    results = collect(queue, origin, given, read_earlier_answers(folder, given))
     if origin.fictional:  # a rehearsal never reaches the repository
         write_private(folder / RESULTS_PATH.name, results)
         (folder / REPORT_PATH.name).write_text(render(results, fictional=True), encoding="utf-8")
-        print(f"Ensaio: {results.items} itens. O relatório ficou na pasta do ensaio.")
+        print(
+            f"Ensaio: {results.new_answers} respostas novas. O relatório ficou na pasta do ensaio."
+        )
         return
     RESULTS_PATH.write_text(results.model_dump_json(indent=1) + "\n", encoding="utf-8")
     REPORT_PATH.write_text(render(results), encoding="utf-8")
-    print(f"{results.items} itens. Escritos: {RESULTS_PATH.name} e {REPORT_PATH.name}.")
+    print(
+        f"{results.new_answers} respostas novas. "
+        f"Escritos: {RESULTS_PATH.name} e {REPORT_PATH.name}."
+    )
 
 
 def rewrite() -> None:
