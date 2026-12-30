@@ -16,6 +16,7 @@ from mesaiq.domain.enums import AnalysisStatus, AspectCategory, Sentiment
 from mesaiq.infrastructure.database.models import Review as ReviewModel
 from mesaiq.infrastructure.database.models import ReviewAnalysis as AnalysisModel
 from mesaiq.infrastructure.database.models import ReviewAspect as AspectModel
+from mesaiq.infrastructure.database.repositories.analysis_join import execute_with_analyses
 
 _PROCESSING = AnalysisStatus.PROCESSING.value
 # SQLSTATE classes caused by the data itself: data exception and integrity violation.
@@ -101,7 +102,7 @@ class SqlAlchemyAnalysisRepository:
                 .limit(1)
                 .with_for_update(of=ReviewModel, skip_locked=True)
             )
-            chosen = (await self._session.execute(choice)).first()
+            chosen = (await execute_with_analyses(self._session, choice)).first()
             if chosen is None:
                 return None
             review_id, content = chosen

@@ -26,10 +26,10 @@ from mesaiq.domain.month import Month
 from mesaiq.infrastructure.database.models import Review as ReviewModel
 from mesaiq.infrastructure.database.models import ReviewAnalysis as AnalysisModel
 from mesaiq.infrastructure.database.models import ReviewAspect as AspectModel
+from mesaiq.infrastructure.database.repositories.analysis_join import execute_with_analyses
 from mesaiq.infrastructure.database.repositories.review_repository import to_review_entity
 from mesaiq.infrastructure.database.repositories.statistics_repository import (
     current_analysis,
-    execute_with_analyses,
     percentage,
 )
 
