@@ -500,6 +500,553 @@
         }
       },
       "minutes": 154.9
+    },
+    {
+      "date": "30/12/2026",
+      "environment": {
+        "processor": "Intel(R) Celeron(R) 6305 @ 1.80GHz",
+        "cores": 2,
+        "memory_gib": 11.4,
+        "system": "Linux Mint 22.3",
+        "kernel": "7.0.0-56-generic",
+        "python": "3.12.3",
+        "postgresql": "16.15 (Debian 16.15-1.pgdg12+2)",
+        "pgvector": "0.8.7",
+        "shared_buffers": "128MB",
+        "fastembed": "0.10.0",
+        "onnxruntime": "1.32.0",
+        "mesaiq": "1.2.0",
+        "commit": "845a8317ef57",
+        "load_before": 0.43,
+        "free_memory_gib": 7.9,
+        "upload_limit_mib": 32
+      },
+      "sizes": [
+        {
+          "size": 1000,
+          "file_mib": 0.5,
+          "imported": {
+            "seconds": 0.52,
+            "calls": 1,
+            "peak_mib": 112
+          },
+          "vectors": {
+            "seconds": 147.3,
+            "calls": 2,
+            "peak_mib": 1041,
+            "slowest_call": 85.0,
+            "fastest_full_call": 62.2
+          },
+          "reviews_with_criticism": 400,
+          "criticisms": 606,
+          "months": 92,
+          "first_search": 2.55,
+          "requests_peak_mib": 976,
+          "moments": {
+            "A": {
+              "before": {
+                "tables": 7,
+                "tables_without_autovacuum": 7,
+                "analyze_runs": 0,
+                "columns_with_statistics": 0,
+                "estimated_reviews": -1
+              },
+              "searches": {
+                "planned": 100,
+                "done": 100,
+                "statuses": {
+                  "200": 100
+                },
+                "median": 0.028,
+                "p95": 0.0341,
+                "maximum": 0.0631,
+                "cut_after": null
+              },
+              "reports": {
+                "planned": 100,
+                "done": 100,
+                "statuses": {
+                  "200": 100
+                },
+                "median": 0.0259,
+                "p95": 0.0271,
+                "maximum": 0.0882,
+                "cut_after": null
+              },
+              "after": {
+                "tables": 7,
+                "tables_without_autovacuum": 7,
+                "analyze_runs": 0,
+                "columns_with_statistics": 0,
+                "estimated_reviews": -1
+              }
+            },
+            "B": {
+              "before": {
+                "tables": 7,
+                "tables_without_autovacuum": 7,
+                "analyze_runs": 7,
+                "columns_with_statistics": 46,
+                "estimated_reviews": 1000
+              },
+              "searches": {
+                "planned": 100,
+                "done": 100,
+                "statuses": {
+                  "200": 100
+                },
+                "median": 0.0243,
+                "p95": 0.027,
+                "maximum": 0.0348,
+                "cut_after": null
+              },
+              "reports": {
+                "planned": 100,
+                "done": 100,
+                "statuses": {
+                  "200": 100
+                },
+                "median": 0.0244,
+                "p95": 0.0262,
+                "maximum": 0.0871,
+                "cut_after": null
+              },
+              "after": {
+                "tables": 7,
+                "tables_without_autovacuum": 7,
+                "analyze_runs": 7,
+                "columns_with_statistics": 46,
+                "estimated_reviews": 1000
+              }
+            }
+          }
+        },
+        {
+          "size": 5000,
+          "file_mib": 2.4,
+          "imported": {
+            "seconds": 1.89,
+            "calls": 1,
+            "peak_mib": 134
+          },
+          "vectors": {
+            "seconds": 581.7,
+            "calls": 10,
+            "peak_mib": 1105,
+            "slowest_call": 65.2,
+            "fastest_full_call": 53.6
+          },
+          "reviews_with_criticism": 2000,
+          "criticisms": 2967,
+          "months": 101,
+          "first_search": 2.61,
+          "requests_peak_mib": 976,
+          "moments": {
+            "A": {
+              "before": {
+                "tables": 7,
+                "tables_without_autovacuum": 7,
+                "analyze_runs": 0,
+                "columns_with_statistics": 0,
+                "estimated_reviews": -1
+              },
+              "searches": {
+                "planned": 100,
+                "done": 100,
+                "statuses": {
+                  "200": 100
+                },
+                "median": 0.0562,
+                "p95": 0.0638,
+                "maximum": 0.0997,
+                "cut_after": null
+              },
+              "reports": {
+                "planned": 100,
+                "done": 100,
+                "statuses": {
+                  "200": 100
+                },
+                "median": 0.0444,
+                "p95": 0.0466,
+                "maximum": 0.1058,
+                "cut_after": null
+              },
+              "after": {
+                "tables": 7,
+                "tables_without_autovacuum": 7,
+                "analyze_runs": 0,
+                "columns_with_statistics": 0,
+                "estimated_reviews": -1
+              }
+            },
+            "B": {
+              "before": {
+                "tables": 7,
+                "tables_without_autovacuum": 7,
+                "analyze_runs": 7,
+                "columns_with_statistics": 46,
+                "estimated_reviews": 5000
+              },
+              "searches": {
+                "planned": 100,
+                "done": 100,
+                "statuses": {
+                  "200": 100
+                },
+                "median": 0.0354,
+                "p95": 0.0384,
+                "maximum": 0.0516,
+                "cut_after": null
+              },
+              "reports": {
+                "planned": 100,
+                "done": 100,
+                "statuses": {
+                  "200": 100
+                },
+                "median": 0.041,
+                "p95": 0.0455,
+                "maximum": 0.1041,
+                "cut_after": null
+              },
+              "after": {
+                "tables": 7,
+                "tables_without_autovacuum": 7,
+                "analyze_runs": 7,
+                "columns_with_statistics": 46,
+                "estimated_reviews": 5000
+              }
+            }
+          }
+        },
+        {
+          "size": 10000,
+          "file_mib": 4.8,
+          "imported": {
+            "seconds": 3.58,
+            "calls": 1,
+            "peak_mib": 161
+          },
+          "vectors": {
+            "seconds": 1174.7,
+            "calls": 20,
+            "peak_mib": 1104,
+            "slowest_call": 63.1,
+            "fastest_full_call": 54.2
+          },
+          "reviews_with_criticism": 4000,
+          "criticisms": 5948,
+          "months": 101,
+          "first_search": 2.62,
+          "requests_peak_mib": 976,
+          "moments": {
+            "A": {
+              "before": {
+                "tables": 7,
+                "tables_without_autovacuum": 7,
+                "analyze_runs": 0,
+                "columns_with_statistics": 0,
+                "estimated_reviews": -1
+              },
+              "searches": {
+                "planned": 100,
+                "done": 100,
+                "statuses": {
+                  "200": 100
+                },
+                "median": 0.0929,
+                "p95": 0.1077,
+                "maximum": 0.1556,
+                "cut_after": null
+              },
+              "reports": {
+                "planned": 100,
+                "done": 100,
+                "statuses": {
+                  "200": 100
+                },
+                "median": 0.0673,
+                "p95": 0.0719,
+                "maximum": 0.1289,
+                "cut_after": null
+              },
+              "after": {
+                "tables": 7,
+                "tables_without_autovacuum": 7,
+                "analyze_runs": 0,
+                "columns_with_statistics": 0,
+                "estimated_reviews": -1
+              }
+            },
+            "B": {
+              "before": {
+                "tables": 7,
+                "tables_without_autovacuum": 7,
+                "analyze_runs": 7,
+                "columns_with_statistics": 46,
+                "estimated_reviews": 10000
+              },
+              "searches": {
+                "planned": 100,
+                "done": 100,
+                "statuses": {
+                  "200": 100
+                },
+                "median": 0.0526,
+                "p95": 0.0608,
+                "maximum": 0.0909,
+                "cut_after": null
+              },
+              "reports": {
+                "planned": 100,
+                "done": 100,
+                "statuses": {
+                  "200": 100
+                },
+                "median": 0.0599,
+                "p95": 0.0623,
+                "maximum": 0.1224,
+                "cut_after": null
+              },
+              "after": {
+                "tables": 7,
+                "tables_without_autovacuum": 7,
+                "analyze_runs": 7,
+                "columns_with_statistics": 46,
+                "estimated_reviews": 10000
+              }
+            }
+          }
+        },
+        {
+          "size": 30000,
+          "file_mib": 14.3,
+          "imported": {
+            "seconds": 10.84,
+            "calls": 1,
+            "peak_mib": 276
+          },
+          "vectors": {
+            "seconds": 3751.4,
+            "calls": 60,
+            "peak_mib": 1087,
+            "slowest_call": 78.2,
+            "fastest_full_call": 52.8
+          },
+          "reviews_with_criticism": 12000,
+          "criticisms": 17996,
+          "months": 102,
+          "first_search": 2.74,
+          "requests_peak_mib": 976,
+          "moments": {
+            "A": {
+              "before": {
+                "tables": 7,
+                "tables_without_autovacuum": 7,
+                "analyze_runs": 0,
+                "columns_with_statistics": 0,
+                "estimated_reviews": -1
+              },
+              "searches": {
+                "planned": 100,
+                "done": 100,
+                "statuses": {
+                  "200": 100
+                },
+                "median": 0.2226,
+                "p95": 0.2325,
+                "maximum": 0.3729,
+                "cut_after": null
+              },
+              "reports": {
+                "planned": 100,
+                "done": 100,
+                "statuses": {
+                  "200": 100
+                },
+                "median": 0.1515,
+                "p95": 0.1574,
+                "maximum": 0.21,
+                "cut_after": null
+              },
+              "after": {
+                "tables": 7,
+                "tables_without_autovacuum": 7,
+                "analyze_runs": 0,
+                "columns_with_statistics": 0,
+                "estimated_reviews": -1
+              }
+            },
+            "B": {
+              "before": {
+                "tables": 7,
+                "tables_without_autovacuum": 7,
+                "analyze_runs": 7,
+                "columns_with_statistics": 46,
+                "estimated_reviews": 30000
+              },
+              "searches": {
+                "planned": 100,
+                "done": 100,
+                "statuses": {
+                  "200": 100
+                },
+                "median": 0.1478,
+                "p95": 0.1664,
+                "maximum": 0.1909,
+                "cut_after": null
+              },
+              "reports": {
+                "planned": 100,
+                "done": 100,
+                "statuses": {
+                  "200": 100
+                },
+                "median": 0.1377,
+                "p95": 0.1426,
+                "maximum": 0.196,
+                "cut_after": null
+              },
+              "after": {
+                "tables": 7,
+                "tables_without_autovacuum": 7,
+                "analyze_runs": 7,
+                "columns_with_statistics": 46,
+                "estimated_reviews": 30000
+              }
+            }
+          }
+        }
+      ],
+      "roadmap": {
+        "size": 30000,
+        "months": 11,
+        "imported": {
+          "seconds": 10.78,
+          "calls": 1,
+          "peak_mib": 244
+        },
+        "moments": {
+          "A": {
+            "before": {
+              "tables": 7,
+              "tables_without_autovacuum": 7,
+              "analyze_runs": 0,
+              "columns_with_statistics": 0,
+              "estimated_reviews": -1
+            },
+            "searches": null,
+            "reports": {
+              "planned": 5,
+              "done": 5,
+              "statuses": {
+                "200": 5
+              },
+              "median": 0.1692,
+              "p95": 0.205,
+              "maximum": 0.205,
+              "cut_after": null
+            },
+            "after": {
+              "tables": 7,
+              "tables_without_autovacuum": 7,
+              "analyze_runs": 0,
+              "columns_with_statistics": 0,
+              "estimated_reviews": -1
+            }
+          },
+          "B": {
+            "before": {
+              "tables": 7,
+              "tables_without_autovacuum": 7,
+              "analyze_runs": 7,
+              "columns_with_statistics": 41,
+              "estimated_reviews": 30000
+            },
+            "searches": null,
+            "reports": {
+              "planned": 5,
+              "done": 5,
+              "statuses": {
+                "200": 5
+              },
+              "median": 0.1808,
+              "p95": 0.2292,
+              "maximum": 0.2292,
+              "cut_after": null
+            },
+            "after": {
+              "tables": 7,
+              "tables_without_autovacuum": 7,
+              "analyze_runs": 7,
+              "columns_with_statistics": 41,
+              "estimated_reviews": 30000
+            }
+          }
+        },
+        "query_seconds": {
+          "A": {
+            "Contagem por mês": 0.0662,
+            "Críticas do mês": 0.0313,
+            "Críticas do mês anterior": 0.0312,
+            "Avaliações do mês": 0.0522
+          },
+          "B": {
+            "Contagem por mês": 0.067,
+            "Críticas do mês": 0.0261,
+            "Críticas do mês anterior": 0.0262,
+            "Avaliações do mês": 0.0761
+          }
+        },
+        "repository_queries": {
+          "A": {
+            "Métricas (review_statistics)": {
+              "done": 5,
+              "median": 0.0534,
+              "maximum": 0.0552
+            },
+            "Críticas (top_issues)": {
+              "done": 5,
+              "median": 0.1043,
+              "maximum": 0.1044
+            },
+            "Cobertura (coverage)": {
+              "done": 5,
+              "median": 0.0399,
+              "maximum": 0.0405
+            },
+            "Última página (list_with_analysis)": {
+              "done": 5,
+              "median": 0.1264,
+              "maximum": 0.1276
+            }
+          },
+          "B": {
+            "Métricas (review_statistics)": {
+              "done": 5,
+              "median": 0.0526,
+              "maximum": 0.0531
+            },
+            "Críticas (top_issues)": {
+              "done": 5,
+              "median": 0.1056,
+              "maximum": 0.1102
+            },
+            "Cobertura (coverage)": {
+              "done": 5,
+              "median": 0.0412,
+              "maximum": 0.0415
+            },
+            "Última página (list_with_analysis)": {
+              "done": 5,
+              "median": 0.1004,
+              "maximum": 0.1314
+            }
+          }
+        }
+      },
+      "minutes": 98.8
     }
   ]
 }

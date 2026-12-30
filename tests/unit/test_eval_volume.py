@@ -315,6 +315,41 @@ def test_an_unfinished_run_says_so() -> None:
     assert "O tamanho do critério não foi medido." in report
 
 
+def test_two_runs_are_compared_before_their_details() -> None:
+    first = example().runs[0]
+    size = first.sizes[0]
+    before, after = size.moments["A"], size.moments["B"]
+    faster = before.model_copy(update={"reports": summarize([("200", 0.05)] * 100, 100)})
+    slower = after.model_copy(update={"reports": summarize([("200", 0.3)] * 100, 100)})
+    moments = {"A": faster, "B": slower}
+    second = first.model_copy(update={"sizes": [size.model_copy(update={"moments": moments})]})
+
+    report = render(Results(runs=[first, second]))
+    comparison = report[report.index("## Comparação") : report.index("## Rodada 1")]
+
+    assert comparison.count("**não cumprido**") == 1
+    assert comparison.count("**cumprido**") == 7
+    old, same = "2,00 s / 2,00 s / 2,00 s", "250 ms / 250 ms / 250 ms"
+    assert f"| Relatório | 10.000 | A | {old} | 50 ms / 50 ms / 50 ms | — |" in comparison
+    slow = "300 ms / 300 ms / 300 ms | mediana, p95, máximo |"
+    assert f"| Relatório | 10.000 | B | {same} | {slow}" in comparison
+    assert f"| Busca | 10.000 | A | {same} | {same} | — |" in comparison
+
+
+def test_one_run_has_no_comparison_and_an_unfinished_one_is_still_compared() -> None:
+    first = example().runs[0]
+    assert "Comparação" not in render(example())
+    second = first.model_copy(update={"minutes": None, "sizes": [], "roadmap": None})
+    assert "| Tempo total | 90,0 min | não terminou |" in render(Results(runs=[first, second]))
+
+
+def test_the_comparison_changes_no_section_of_a_run() -> None:
+    results = Results.load(RESULTS_PATH)
+    alone = render(Results(runs=results.runs[:1]))
+    first = alone[alone.index("## Rodada 1") :].rstrip()
+    assert first in render(results)
+
+
 def test_the_numbers_survive_being_stored(tmp_path: Path) -> None:
     example().save(tmp_path / "numeros.json")
     assert Results.load(tmp_path / "numeros.json") == example()
