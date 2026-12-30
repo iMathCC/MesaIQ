@@ -12,6 +12,7 @@ from mesaiq.domain.entities.review import Review as ReviewEntity
 from mesaiq.infrastructure.database.models import Review as ReviewModel
 from mesaiq.infrastructure.database.models import ReviewAnalysis as AnalysisModel
 from mesaiq.infrastructure.database.models import ReviewAspect as AspectModel
+from mesaiq.infrastructure.database.repositories.analysis_join import execute_with_analyses
 from mesaiq.infrastructure.database.repositories.analysis_repository import to_analysis_entity
 
 DEFAULT_BATCH_SIZE = 500
@@ -139,7 +140,7 @@ class SqlAlchemyReviewRepository:
             .limit(limit)
             .offset(offset)
         )
-        rows = (await self._session.execute(stmt)).all()
+        rows = (await execute_with_analyses(self._session, stmt)).all()
 
         aspects: dict[UUID, list[AspectModel]] = {
             analysis.id: [] for _, analysis in rows if analysis is not None

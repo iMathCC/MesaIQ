@@ -8,6 +8,7 @@ import asyncio
 import os
 from collections import Counter
 from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid4
@@ -38,6 +39,7 @@ from mesaiq.domain.enums import AnalysisStatus, AspectCategory, Sentiment
 from mesaiq.infrastructure.database.models import Restaurant as RestaurantModel
 from mesaiq.infrastructure.database.unit_of_work import SqlAlchemyUnitOfWork
 from tests.database_guard import validate_test_database_url
+from tests.missing_statistics import SEARCH_PATH, loaded_schema
 
 pytestmark = pytest.mark.integration
 
@@ -46,8 +48,9 @@ TIMEOUT_SECONDS = 20
 
 
 class Env:
-    def __init__(self, engine: AsyncEngine) -> None:
+    def __init__(self, engine: AsyncEngine, connect_args: dict[str, Any] | None = None) -> None:
         self.engine = engine
+        self.connect_args = connect_args or {}
         self.factory = async_sessionmaker(bind=engine, expire_on_commit=False)
         self.restaurant = Restaurant(name="Disputa")
 
@@ -110,7 +113,7 @@ class Env:
         rows, which happens after the snapshot and before FOR UPDATE.
         """
         key = uuid4().int % 2**31
-        engine = create_async_engine(self.engine.url)
+        engine = create_async_engine(self.engine.url, connect_args=self.connect_args)
         paused = False
 
         @event.listens_for(engine.sync_engine, "before_cursor_execute", retval=True)
@@ -151,11 +154,20 @@ class Env:
                 await asyncio.sleep(0.01)
 
 
-@pytest.fixture
-async def env() -> AsyncIterator[Env]:
+@pytest.fixture(params=["usual", "without-statistics"])
+async def env(request: pytest.FixtureRequest) -> AsyncIterator[Env]:
+    """Every race runs twice: on the usual tables, and right after a big load."""
     url = validate_test_database_url(os.getenv("MESAIQ_TEST_DATABASE_URL"))
-    engine = create_async_engine(url)
-    environment = Env(engine)
+    if request.param == "usual":
+        async with _environment(Env(create_async_engine(url))) as environment:
+            yield environment
+    else:
+        async with loaded_schema(url) as engine, _environment(Env(engine, SEARCH_PATH)) as found:
+            yield found
+
+
+@asynccontextmanager
+async def _environment(environment: Env) -> AsyncIterator[Env]:
     async with SqlAlchemyUnitOfWork(environment.factory) as uow:
         await uow.restaurants.create(environment.restaurant)
         await uow.commit()
@@ -167,7 +179,7 @@ async def env() -> AsyncIterator[Env]:
                 delete(RestaurantModel).where(RestaurantModel.id == environment.restaurant.id)
             )
             await session.commit()
-        await engine.dispose()
+        await environment.engine.dispose()
 
 
 @pytest.mark.parametrize("previous_failure", [False, True], ids=["first-analysis", "failed"])
@@ -376,6 +388,27 @@ async def test_refusal_never_undoes_the_reservation_of_another_attempt(env: Env)
     analysis = await env.analysis(review.id)
     assert newer[0] is not None and analysis.attempt_id == newer[0].attempt_id
     assert (analysis.status, analysis.attempt_count) == (AnalysisStatus.PROCESSING, 2)
+
+
+async def test_a_late_result_does_not_replace_the_reservation_of_another_attempt(env: Env) -> None:
+    (review,) = await env.add_reviews(1)
+    newer: list[ReservedAnalysis | None] = []
+
+    async def lose_the_reservation() -> None:
+        async with env.factory() as session:
+            await session.execute(
+                text("UPDATE review_analyses SET status = 'FAILED' WHERE review_id = :id"),
+                {"id": review.id},
+            )
+            await session.commit()
+        newer.append(await env.reserve())
+
+    result = await run(env, ScriptedLLM(GOOD, before=lose_the_reservation), limit=1)
+
+    assert (result.completed, result.discarded) == (0, 1)
+    analysis = await env.analysis(review.id)
+    assert newer[0] is not None and analysis.attempt_id == newer[0].attempt_id
+    assert (analysis.status, analysis.summary) == (AnalysisStatus.PROCESSING, None)
 
 
 async def test_two_simultaneous_runs_refused_at_the_same_time(env: Env) -> None:

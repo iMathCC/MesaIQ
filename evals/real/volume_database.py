@@ -31,11 +31,15 @@ from mesaiq.application.dtos.analysis import AnalysisConfig
 from mesaiq.application.dtos.answers import Period
 from mesaiq.application.dtos.embeddings import EmbeddingModel
 from mesaiq.application.dtos.priorities import MonthCount
+from mesaiq.application.use_cases.list_reviews import DEFAULT_PAGE_SIZE
 from mesaiq.domain.enums import AnalysisStatus, AspectCategory, Sentiment
 from mesaiq.domain.month import Month
 from mesaiq.infrastructure.database.models import Review, ReviewAnalysis, ReviewAspect
 from mesaiq.infrastructure.database.repositories.priority_repository import (
     SqlAlchemyPriorityRepository,
+)
+from mesaiq.infrastructure.database.repositories.review_repository import (
+    SqlAlchemyReviewRepository,
 )
 from mesaiq.infrastructure.database.repositories.statistics_repository import (
     SqlAlchemyStatisticsRepository,
@@ -324,29 +328,45 @@ async def explain_report(url: URL, restaurant_id: UUID, month: Month) -> dict[st
     return plans
 
 
-# --- Statistics, straight from the repository -------------------------------------------------
+# --- Queries straight from the repositories ----------------------------------------------------
 
-_STATISTICS: dict[str, Callable[[SqlAlchemyStatisticsRepository, UUID], Awaitable[object]]] = {
-    "Métricas (review_statistics)": lambda repository, restaurant_id: repository.review_statistics(
-        restaurant_id=restaurant_id, config=CONFIG, period=Period()
+
+async def _last_page(session: AsyncSession, restaurant_id: UUID, reviews: int) -> None:
+    await SqlAlchemyReviewRepository(session).list_with_analysis(
+        restaurant_id=restaurant_id,
+        config=CONFIG,
+        limit=DEFAULT_PAGE_SIZE,
+        offset=max(reviews - DEFAULT_PAGE_SIZE, 0),
+    )
+
+
+# Called with the session, the restaurant and how many reviews it has. The queue of analyses is
+# left out because it writes.
+_QUERIES: dict[str, Callable[[AsyncSession, UUID, int], Awaitable[object]]] = {
+    "Métricas (review_statistics)": lambda session, restaurant_id, _: (
+        SqlAlchemyStatisticsRepository(session).review_statistics(
+            restaurant_id=restaurant_id, config=CONFIG, period=Period()
+        )
     ),
-    "Críticas (top_issues)": lambda repository, restaurant_id: repository.top_issues(
-        restaurant_id=restaurant_id, config=CONFIG, period=Period(), limit=5
-    ),
-    "Cobertura (coverage)": lambda repository, restaurant_id: repository.coverage(
-        restaurant_id=restaurant_id, config=CONFIG, model=EmbeddingModel("inventado", "v0")
-    ),
+    "Críticas (top_issues)": lambda session, restaurant_id, _: SqlAlchemyStatisticsRepository(
+        session
+    ).top_issues(restaurant_id=restaurant_id, config=CONFIG, period=Period(), limit=5),
+    "Cobertura (coverage)": lambda session, restaurant_id, _: SqlAlchemyStatisticsRepository(
+        session
+    ).coverage(restaurant_id=restaurant_id, config=CONFIG, model=EmbeddingModel("inventado", "v0")),
+    "Última página (list_with_analysis)": _last_page,
 }
 
 
-async def time_statistics(url: URL, restaurant_id: UUID, times: int) -> dict[str, list[float]]:
+async def time_queries(
+    url: URL, restaurant_id: UUID, reviews: int, times: int
+) -> dict[str, list[float]]:
     """Seconds of each call. Each one has its own transaction, as in the product."""
-    found: dict[str, list[float]] = {}
-    for name, call in _STATISTICS.items():
-        found[name] = []
+    found: dict[str, list[float]] = {name: [] for name in _QUERIES}
+    for name, call in _QUERIES.items():
         for _ in range(times):
             async with connect(url) as connection, AsyncSession(connection) as session:
                 start = time.perf_counter()
-                await call(SqlAlchemyStatisticsRepository(session), restaurant_id)
+                await call(session, restaurant_id, reviews)
                 found[name].append(time.perf_counter() - start)
     return found

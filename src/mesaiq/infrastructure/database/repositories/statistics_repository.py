@@ -4,7 +4,7 @@ from datetime import UTC, datetime, time, timedelta
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, Numeric, Result, Select, and_, cast, func, select, text
+from sqlalchemy import ColumnElement, Numeric, and_, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from mesaiq.application.dtos.analysis import AnalysisConfig
@@ -21,6 +21,7 @@ from mesaiq.infrastructure.database.models import Review as ReviewModel
 from mesaiq.infrastructure.database.models import ReviewAnalysis as AnalysisModel
 from mesaiq.infrastructure.database.models import ReviewAspect as AspectModel
 from mesaiq.infrastructure.database.models import ReviewEmbedding as EmbeddingRow
+from mesaiq.infrastructure.database.repositories.analysis_join import execute_with_analyses
 
 _RATINGS = range(1, 6)
 
@@ -34,16 +35,6 @@ def current_analysis(config: AnalysisConfig) -> ColumnElement[bool]:
         AnalysisModel.prompt_version == config.prompt_version,
         AnalysisModel.status == AnalysisStatus.COMPLETED.value,
     )
-
-
-async def execute_with_analyses[*Columns](
-    session: AsyncSession, statement: Select[*Columns]
-) -> Result[*Columns]:
-    """Run a query that uses ``current_analysis``. Every one of them must come through here."""
-    # Until PostgreSQL has statistics of the tables, it expects one analysis and compares every
-    # review with every analysis. LOCAL ends with the transaction. See evals/real/volume_notes.md.
-    await session.execute(text("SET LOCAL enable_nestloop = off"))
-    return await session.execute(statement)
 
 
 def percentage(count: ColumnElement[int], total: ColumnElement[int] | int) -> ColumnElement[Any]:

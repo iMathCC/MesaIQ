@@ -169,16 +169,16 @@ def _roadmap(run: Run) -> list[str]:
             ],
         ),
     ]
-    if found.statistics:
+    if found.repository_queries:
         lines += [
-            "Consultas de estatísticas, usadas nas respostas e no servidor MCP, chamadas direto no "
-            "repositório, sem a API:",
+            "Consultas de estatísticas, usadas nas respostas e no servidor MCP, e a última página "
+            "da lista de avaliações, chamadas direto no repositório, sem a API:",
             "",
             *_table(
                 ("Consulta", "Momento", "Mediana", "Máximo", "Feitas"),
                 [
                     _row(name, _MOMENTS[key], _time(t.median), _time(t.maximum), str(t.done))
-                    for key, queries in found.statistics.items()
+                    for key, queries in found.repository_queries.items()
                     for name, t in queries.items()
                 ],
             ),

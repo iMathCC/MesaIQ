@@ -327,7 +327,7 @@ def test_the_first_run_is_stored_again_exactly_as_it_was(tmp_path: Path) -> None
     first.save(tmp_path / "numeros.json")
     stored = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))["runs"][0]
     assert json.loads((tmp_path / "numeros.json").read_text(encoding="utf-8"))["runs"] == [stored]
-    assert "statistics" not in stored["roadmap"]
+    assert "repository_queries" not in stored["roadmap"]
 
 
 def test_each_run_keeps_its_plans() -> None:
@@ -336,11 +336,11 @@ def test_each_run_keeps_its_plans() -> None:
     assert volume.plans_path(2).name == "volume_plans_2.md"
 
 
-def test_the_statistics_are_in_the_report_only_when_measured() -> None:
+def test_the_direct_queries_are_in_the_report_only_when_measured() -> None:
     run = example().runs[0]
     assert run.roadmap is not None
     times = {"Cobertura (coverage)": QueryTimes(done=5, median=0.02, maximum=1.5)}
-    roadmap = run.roadmap.model_copy(update={"statistics": {"A": times, "B": times}})
+    roadmap = run.roadmap.model_copy(update={"repository_queries": {"A": times, "B": times}})
     results = Results(runs=[run.model_copy(update={"roadmap": roadmap})])
     row = "| Cobertura (coverage) | A, logo depois da carga | 20 ms | 1,50 s | 5 |"
     assert row in render(results)
