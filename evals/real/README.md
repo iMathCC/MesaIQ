@@ -163,6 +163,8 @@ Se um critério não for cumprido, o resultado é publicado do mesmo jeito.
 
 Escritas em 30/12/2026, no mesmo commit das [perguntas](quality_questions.md) e antes de qualquer busca nas avaliações reais.
 
+**A rotulagem mudou depois**, antes de qualquer resultado: veja [a mudança](#mudança-nas-regras-leitura-até-a-primeira-útil). As regras originais ficam aqui como foram escritas.
+
 **Buscas.** São a do MesaIQ, pelo caso de uso de verdade, e a por palavras que já existe em [`evals/search/pool.py`](../search/pool.py). Nenhuma das duas é ajustada. Cada uma traz até 5 resultados, só do restaurante da pergunta.
 
 **O que é "útil".** A avaliação ajuda a responder à pergunta, com opinião boa ou ruim. Falar do assunto sem ajudar a responder não basta.
@@ -183,6 +185,31 @@ Escritas em 30/12/2026, no mesmo commit das [perguntas](quality_questions.md) e 
 **Comparação.** Só se diz que uma busca acertou mais do que a outra se o teste exato de McNemar, bicaudal, sobre as perguntas em que só uma acertou, der p menor que 0,05. Se não, o texto diz que a diferença não permite escolher.
 
 **Limites.** São 3 restaurantes e 1 pessoa rotulando. As perguntas estão em português do Brasil, e quase todas as avaliações são de Portugal. Os assuntos são comuns: o resultado não vale para perguntas raras.
+
+### Mudança nas regras: leitura até a primeira útil
+
+Escrita em 30/12/2026, depois das buscas e antes de mudar o código.
+
+**Motivo.** Eram 311 itens para uma só pessoa ler, e isso é trabalho demais. A rotulagem parou com **11 itens respondidos**. **Nenhum resultado tinha sido calculado nem visto.** As perguntas, as buscas já feitas e o critério não mudam.
+
+**Como é a leitura.**
+
+- Cada busca de cada pergunta é uma lista de até 5 resultados. Ela é lida da 1ª posição para a 5ª e para na primeira avaliação útil.
+- A leitura é por rodadas: primeiro a 1ª posição de todas as listas, embaralhadas com semente; depois a 2ª, só das listas ainda sem útil; e assim por diante.
+- Um item que está nas duas buscas é mostrado uma vez e vale para as duas.
+- As respostas já dadas são aproveitadas e não são pedidas de novo.
+- Uma útil já conhecida, em qualquer posição, conta como acerto e encerra a lista.
+- Continua cega: a tela não mostra busca, posição nem rodada.
+
+**Limite.** São no máximo **100 respostas novas**, além das 11. Se o limite chegar antes, a lista sem útil encontrada conta como erro, nas duas buscas, e o relatório diz quantas ficaram assim.
+
+**Dúvida.** Continua contando como não útil, então a leitura segue. O resultado que haveria se ela contasse como útil continua sendo publicado.
+
+**Critério.** Não muda: 24 das 30 perguntas na busca do MesaIQ. Se o limite não for atingido, o acerto@5 é o mesmo que a leitura de todos os itens daria.
+
+**O que deixa de ser medido.** A precisão@5, que exige ler tudo, e se a pessoa responde igual a itens repetidos.
+
+**MRR@5.** Fica só com as listas em que a posição da primeira útil é conhecida com certeza, e o relatório diz quantas são. Ela não é conhecida quando há uma posição não lida antes da útil, ou quando o limite interrompe a lista. As listas que ficam de fora não são um sorteio, então esse número **não serve para comparar as duas buscas**.
 
 ### Como fazer a medição de qualidade
 
