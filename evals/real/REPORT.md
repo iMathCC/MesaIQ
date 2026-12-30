@@ -4,6 +4,70 @@ O método e os critérios foram escritos antes, no [README](README.md). As crít
 
 A causa do que ficou lento e a correção estão nas [notas](volume_notes.md).
 
+## Comparação das duas rodadas
+
+Entre elas, o MesaIQ recebeu a [correção](volume_notes.md) da junção entre avaliações e análises. **O computador também estava em condições diferentes**: a carga do sistema antes de começar era de 4,92 na rodada 1 e de 0,43 na rodada 2.
+
+### Critérios, com 10.000 avaliações
+
+**Rodada 1:**
+
+| O que | Momento | p95 | Erros | Critério |
+| --- | --- | --- | --- | --- |
+| Busca | A, logo depois da carga | 124 ms | 0 | **cumprido** |
+| Relatório | A, logo depois da carga | 3,64 s | 0 | **não cumprido** |
+| Busca | B, com estatísticas | 62 ms | 0 | **cumprido** |
+| Relatório | B, com estatísticas | 55 ms | 0 | **cumprido** |
+
+**Rodada 2:**
+
+| O que | Momento | p95 | Erros | Critério |
+| --- | --- | --- | --- | --- |
+| Busca | A, logo depois da carga | 108 ms | 0 | **cumprido** |
+| Relatório | A, logo depois da carga | 72 ms | 0 | **cumprido** |
+| Busca | B, com estatísticas | 61 ms | 0 | **cumprido** |
+| Relatório | B, com estatísticas | 62 ms | 0 | **cumprido** |
+
+### Tempos lado a lado
+
+Cada célula tem mediana / p95 / máximo. A é logo depois da carga; B, com estatísticas.
+
+| O que | Avaliações | Momento | Rodada 1 | Rodada 2 | Mais lento na rodada 2 |
+| --- | --- | --- | --- | --- | --- |
+| Busca | 1.000 | A | 28 ms / 44 ms / 68 ms | 28 ms / 34 ms / 63 ms | — |
+| Busca | 1.000 | B | 25 ms / 42 ms / 48 ms | 24 ms / 27 ms / 35 ms | — |
+| Busca | 5.000 | A | 56 ms / 63 ms / 121 ms | 56 ms / 64 ms / 100 ms | p95 |
+| Busca | 5.000 | B | 40 ms / 71 ms / 104 ms | 35 ms / 38 ms / 52 ms | — |
+| Busca | 10.000 | A | 98 ms / 124 ms / 152 ms | 93 ms / 108 ms / 156 ms | máximo |
+| Busca | 10.000 | B | 52 ms / 62 ms / 96 ms | 53 ms / 61 ms / 91 ms | mediana |
+| Busca | 30.000 | A | 232 ms / 247 ms / 260 ms | 223 ms / 232 ms / 373 ms | máximo |
+| Busca | 30.000 | B | 228 ms / 318 ms / 358 ms | 148 ms / 166 ms / 191 ms | — |
+| Relatório | 1.000 | A | 58 ms / 66 ms / 125 ms | 26 ms / 27 ms / 88 ms | — |
+| Relatório | 1.000 | B | 21 ms / 25 ms / 84 ms | 24 ms / 26 ms / 87 ms | mediana, p95, máximo |
+| Relatório | 5.000 | A | 861 ms / 931 ms / 949 ms | 44 ms / 47 ms / 106 ms | — |
+| Relatório | 5.000 | B | 31 ms / 38 ms / 99 ms | 41 ms / 46 ms / 104 ms | mediana, p95, máximo |
+| Relatório | 10.000 | A | 3,36 s / 3,64 s / 3,66 s | 67 ms / 72 ms / 129 ms | — |
+| Relatório | 10.000 | B | 42 ms / 55 ms / 115 ms | 60 ms / 62 ms / 122 ms | mediana, p95, máximo |
+| Relatório | 30.000 | A | 30,80 s / 33,32 s / 33,76 s (77 de 100, parado) | 152 ms / 157 ms / 210 ms | — |
+| Relatório | 30.000 | B | 91 ms / 124 ms / 206 ms | 138 ms / 143 ms / 196 ms | mediana, p95 |
+
+### Condições
+
+| Condição | Rodada 1 | Rodada 2 |
+| --- | --- | --- |
+| Commit | `f0d28333a6a6` | `845a8317ef57` |
+| Carga do sistema antes | 4,92 | 0,43 |
+| Memória livre antes | 4,8 GiB | 7,9 GiB |
+| Tempo total | 154,9 min | 98,8 min |
+| Importação, por tamanho | 480 ms / 1,84 s / 3,61 s / 10,75 s | 520 ms / 1,89 s / 3,58 s / 10,84 s |
+| Vetores, por tamanho | 2,3 min / 10,0 min / 21,7 min / 63,1 min | 2,5 min / 9,7 min / 19,6 min / 62,5 min |
+
+### Como ler a diferença
+
+- **Relatório no momento A:** com muitas avaliações, a queda de segundos para milissegundos vem da correção. Os planos da [rodada 1](volume_plans.md) comparavam as listas item a item; os da [rodada 2](volume_plans_2.md), não. O quanto o computador mais livre também ajudou não dá para separar.
+- **Relatório no momento B:** a mediana e o p95 pioraram em todos os tamanhos, mesmo com o computador mais livre. Um custo assim era esperado da correção, mas uma rodada de cada não basta para dizer quanto é dela.
+- **Buscas, importação e vetores:** a correção não mexe neles. A diferença, para melhor ou para pior, não pode ser atribuída a ela: pode vir do computador ou da variação normal.
+
 ## Rodada 1 (29/12/2026)
 
 ### Critérios: p95 de até 1 segundo com 10.000 avaliações

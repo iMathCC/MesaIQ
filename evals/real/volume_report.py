@@ -264,6 +264,113 @@ def render_run(run: Run) -> list[str]:
     ]
 
 
+def _slower(first: RequestSet, second: RequestSet) -> str:
+    """What got slower in the second run, as far as the published times can show."""
+    pairs = (
+        ("mediana", first.median, second.median),
+        ("p95", first.p95, second.p95),
+        ("máximo", first.maximum, second.maximum),
+    )
+    slower = [
+        name
+        for name, old, new in pairs
+        if old is not None and new is not None and new > old and _time(new) != _time(old)
+    ]
+    return ", ".join(slower) or "—"
+
+
+def _side_by_side(first: Run, second: Run) -> list[str]:
+    """Median, p95 and maximum of both runs, for the sizes that both measured."""
+
+    def times(result: RequestSet) -> str:
+        text = " / ".join(_time(t) for t in (result.median, result.p95, result.maximum))
+        return text if result.cut_after is None else f"{text} ({_done(result)})"
+
+    old_sizes = {size.size: size for size in first.sizes}
+    rows = []
+    for what in ("Busca", "Relatório"):
+        for size in second.sizes:
+            if size.size not in old_sizes:
+                continue
+            for key, moment in size.moments.items():
+                old_moment = old_sizes[size.size].moments[key]
+                old, new = (
+                    (old_moment.searches, moment.searches)
+                    if what == "Busca"
+                    else (old_moment.reports, moment.reports)
+                )
+                if old and new:
+                    cells = (times(old), times(new), _slower(old, new))
+                    rows.append(_row(what, _whole(size.size), key, *cells))
+    header = ("O que", "Avaliações", "Momento", "Rodada 1", "Rodada 2", "Mais lento na rodada 2")
+    return _table(header, rows)
+
+
+def _conditions(first: Run, second: Run) -> list[str]:
+    def cells(run: Run) -> list[str]:
+        env = run.environment
+        return [
+            f"`{env.commit}`",
+            _decimal(env.load_before),
+            f"{_decimal(env.free_memory_gib, 1)} GiB",
+            "não terminou" if run.minutes is None else f"{_decimal(run.minutes, 1)} min",
+            " / ".join(_time(size.imported.seconds) for size in run.sizes) or "—",
+            " / ".join(_minutes(size.vectors.seconds) for size in run.sizes) or "—",
+        ]
+
+    names = (
+        "Commit",
+        "Carga do sistema antes",
+        "Memória livre antes",
+        "Tempo total",
+        "Importação, por tamanho",
+        "Vetores, por tamanho",
+    )
+    rows = [_row(*line) for line in zip(names, cells(first), cells(second), strict=True)]
+    return _table(("Condição", "Rodada 1", "Rodada 2"), rows)
+
+
+def _comparison(first: Run, second: Run) -> list[str]:
+    """Both runs side by side, with what the difference can and cannot show."""
+    return [
+        "## Comparação das duas rodadas",
+        "",
+        "Entre elas, o MesaIQ recebeu a [correção](volume_notes.md) da junção entre avaliações e "
+        "análises. **O computador também estava em condições diferentes**: a carga do sistema "
+        f"antes de começar era de {_decimal(first.environment.load_before)} na rodada 1 e de "
+        f"{_decimal(second.environment.load_before)} na rodada 2.",
+        "",
+        f"### Critérios, com {_whole(CRITERION_SIZE)} avaliações",
+        "",
+        "**Rodada 1:**",
+        "",
+        *_criteria(first),
+        "**Rodada 2:**",
+        "",
+        *_criteria(second),
+        "### Tempos lado a lado",
+        "",
+        "Cada célula tem mediana / p95 / máximo. A é logo depois da carga; B, com estatísticas.",
+        "",
+        *_side_by_side(first, second),
+        "### Condições",
+        "",
+        *_conditions(first, second),
+        "### Como ler a diferença",
+        "",
+        "- **Relatório no momento A:** com muitas avaliações, a queda de segundos para "
+        "milissegundos vem da correção. Os planos da [rodada 1](volume_plans.md) comparavam as "
+        "listas item a item; os da [rodada 2](volume_plans_2.md), não. O quanto o computador mais "
+        "livre também ajudou não dá para separar.",
+        "- **Relatório no momento B:** a mediana e o p95 pioraram em todos os tamanhos, mesmo com "
+        "o computador mais livre. Um custo assim era esperado da correção, mas uma rodada de cada "
+        "não basta para dizer quanto é dela.",
+        "- **Buscas, importação e vetores:** a correção não mexe neles. A diferença, para melhor "
+        "ou para pior, não pode ser atribuída a ela: pode vir do computador ou da variação normal.",
+        "",
+    ]
+
+
 def render(results: Results) -> str:
     lines = [
         "# Resultado: tempo com avaliações reais",
@@ -275,6 +382,8 @@ def render(results: Results) -> str:
         "A causa do que ficou lento e a correção estão nas [notas](volume_notes.md).",
         "",
     ]
+    if len(results.runs) > 1:
+        lines += _comparison(results.runs[0], results.runs[1])
     for number, run in enumerate(results.runs, start=1):
         lines += [f"## Rodada {number} ({run.date})", "", *render_run(run)]
     return "\n".join(lines).rstrip() + "\n"
