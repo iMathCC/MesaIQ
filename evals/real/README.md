@@ -184,6 +184,33 @@ Escritas em 30/12/2026, no mesmo commit das [perguntas](quality_questions.md) e 
 
 **Limites.** São 3 restaurantes e 1 pessoa rotulando. As perguntas estão em português do Brasil, e quase todas as avaliações são de Portugal. Os assuntos são comuns: o resultado não vale para perguntas raras.
 
+### Como fazer a medição de qualidade
+
+São três comandos. Os dois primeiros usam a pasta `~/dados/zomato/qualidade`, fora do Git.
+
+**1. Buscar.** Importa os três arquivos em um banco `mesaiq_medicao` novo, gera os vetores, faz as buscas e apaga o banco no fim, mesmo se algo falhar. Recusa qualquer outro banco, mudanças sem commit e uma pasta que já tem respostas. Só mostra contagens.
+
+```bash
+MESAIQ_DATABASE_URL=postgresql+asyncpg://<usuário>:<senha>@localhost:5433/mesaiq_medicao \
+  uv run python -m evals.real.quality_search --data ~/dados/zomato/preparado
+```
+
+**2. Rotular.** Mostra textos reais, então precisa de um terminal separado: o comando se recusa a rodar se perceber o Claude Code ou o terminal do VS Code. Cada resposta é salva na hora. Para continuar depois, basta repetir o comando.
+
+```bash
+uv run python -m evals.real.quality_label
+```
+
+**3. Calcular.** Recusa se faltar resposta ou se um texto tiver mudado. Grava `quality_results.json`, só com perguntas, contagens e respostas por posição, e o relatório `QUALITY_REPORT.md`.
+
+```bash
+uv run python -m evals.real.quality_score
+```
+
+Para um ensaio com avaliações fictícias, use `--rehearsal --output <pasta>` no primeiro comando e `--folder <pasta>` nos outros dois. O resultado do ensaio fica na própria pasta.
+
+A detecção do Claude Code e do VS Code é uma ajuda contra enganos, não uma garantia: ela procura variáveis de ambiente e os programas que iniciaram o terminal.
+
 ## O que não será medido
 
 - Se o Gemini classifica bem avaliações reais. Nenhuma é enviada a ele.
