@@ -99,7 +99,9 @@ def _loads(run: Run) -> list[str]:
                     _time(load.seconds) if load.seconds < 60 else _minutes(load.seconds),
                     _whole(load.calls),
                     f"{_whole(load.peak_mib)} MiB",
-                    _decimal(size.size / load.seconds, 1 if load.seconds > 10 else 0),
+                    _decimal(size.size / load.seconds, 1)
+                    if size.size / load.seconds < 100
+                    else _whole(round(size.size / load.seconds)),
                 )
             )
     header = ("Avaliações", "Etapa", "Tempo", "Chamadas", "Pico de memória", "Por segundo")
@@ -255,6 +257,8 @@ def render(results: Results) -> str:
         "O método e os critérios foram escritos antes, no [README](README.md). As críticas são "
         "**inventadas**, então nada pode ser concluído do conteúdo do relatório. Aqui só há "
         "tempos e contagens: nenhum texto real é publicado.",
+        "",
+        "A causa do que ficou lento e a correção proposta estão nas [notas](volume_notes.md).",
         "",
     ]
     for number, run in enumerate(results.runs, start=1):

@@ -1,0 +1,505 @@
+{
+  "runs": [
+    {
+      "date": "29/12/2026",
+      "environment": {
+        "processor": "Intel(R) Celeron(R) 6305 @ 1.80GHz",
+        "cores": 2,
+        "memory_gib": 11.4,
+        "system": "Linux Mint 22.3",
+        "kernel": "7.0.0-56-generic",
+        "python": "3.12.3",
+        "postgresql": "16.15 (Debian 16.15-1.pgdg12+2)",
+        "pgvector": "0.8.7",
+        "shared_buffers": "128MB",
+        "fastembed": "0.10.0",
+        "onnxruntime": "1.32.0",
+        "mesaiq": "1.2.0",
+        "commit": "f0d28333a6a6",
+        "load_before": 4.92,
+        "free_memory_gib": 4.8,
+        "upload_limit_mib": 32
+      },
+      "sizes": [
+        {
+          "size": 1000,
+          "file_mib": 0.5,
+          "imported": {
+            "seconds": 0.48,
+            "calls": 1,
+            "peak_mib": 113
+          },
+          "vectors": {
+            "seconds": 136.6,
+            "calls": 2,
+            "peak_mib": 1092,
+            "slowest_call": 74.3,
+            "fastest_full_call": 62.2
+          },
+          "reviews_with_criticism": 400,
+          "criticisms": 606,
+          "months": 92,
+          "first_search": 2.57,
+          "requests_peak_mib": 976,
+          "moments": {
+            "A": {
+              "before": {
+                "tables": 7,
+                "tables_without_autovacuum": 7,
+                "analyze_runs": 0,
+                "columns_with_statistics": 0,
+                "estimated_reviews": -1
+              },
+              "searches": {
+                "planned": 100,
+                "done": 100,
+                "statuses": {
+                  "200": 100
+                },
+                "median": 0.0284,
+                "p95": 0.0442,
+                "maximum": 0.0683,
+                "cut_after": null
+              },
+              "reports": {
+                "planned": 100,
+                "done": 100,
+                "statuses": {
+                  "200": 100
+                },
+                "median": 0.0585,
+                "p95": 0.0661,
+                "maximum": 0.1249,
+                "cut_after": null
+              },
+              "after": {
+                "tables": 7,
+                "tables_without_autovacuum": 7,
+                "analyze_runs": 0,
+                "columns_with_statistics": 0,
+                "estimated_reviews": -1
+              }
+            },
+            "B": {
+              "before": {
+                "tables": 7,
+                "tables_without_autovacuum": 7,
+                "analyze_runs": 7,
+                "columns_with_statistics": 46,
+                "estimated_reviews": 1000
+              },
+              "searches": {
+                "planned": 100,
+                "done": 100,
+                "statuses": {
+                  "200": 100
+                },
+                "median": 0.0249,
+                "p95": 0.0425,
+                "maximum": 0.0478,
+                "cut_after": null
+              },
+              "reports": {
+                "planned": 100,
+                "done": 100,
+                "statuses": {
+                  "200": 100
+                },
+                "median": 0.0208,
+                "p95": 0.0248,
+                "maximum": 0.084,
+                "cut_after": null
+              },
+              "after": {
+                "tables": 7,
+                "tables_without_autovacuum": 7,
+                "analyze_runs": 7,
+                "columns_with_statistics": 46,
+                "estimated_reviews": 1000
+              }
+            }
+          }
+        },
+        {
+          "size": 5000,
+          "file_mib": 2.4,
+          "imported": {
+            "seconds": 1.84,
+            "calls": 1,
+            "peak_mib": 133
+          },
+          "vectors": {
+            "seconds": 599.9,
+            "calls": 10,
+            "peak_mib": 1094,
+            "slowest_call": 66.5,
+            "fastest_full_call": 56.1
+          },
+          "reviews_with_criticism": 2000,
+          "criticisms": 2967,
+          "months": 101,
+          "first_search": 2.6,
+          "requests_peak_mib": 976,
+          "moments": {
+            "A": {
+              "before": {
+                "tables": 7,
+                "tables_without_autovacuum": 7,
+                "analyze_runs": 0,
+                "columns_with_statistics": 0,
+                "estimated_reviews": -1
+              },
+              "searches": {
+                "planned": 100,
+                "done": 100,
+                "statuses": {
+                  "200": 100
+                },
+                "median": 0.0557,
+                "p95": 0.0629,
+                "maximum": 0.1207,
+                "cut_after": null
+              },
+              "reports": {
+                "planned": 100,
+                "done": 100,
+                "statuses": {
+                  "200": 100
+                },
+                "median": 0.8614,
+                "p95": 0.931,
+                "maximum": 0.9489,
+                "cut_after": null
+              },
+              "after": {
+                "tables": 7,
+                "tables_without_autovacuum": 7,
+                "analyze_runs": 0,
+                "columns_with_statistics": 0,
+                "estimated_reviews": -1
+              }
+            },
+            "B": {
+              "before": {
+                "tables": 7,
+                "tables_without_autovacuum": 7,
+                "analyze_runs": 7,
+                "columns_with_statistics": 46,
+                "estimated_reviews": 5000
+              },
+              "searches": {
+                "planned": 100,
+                "done": 100,
+                "statuses": {
+                  "200": 100
+                },
+                "median": 0.04,
+                "p95": 0.0712,
+                "maximum": 0.1044,
+                "cut_after": null
+              },
+              "reports": {
+                "planned": 100,
+                "done": 100,
+                "statuses": {
+                  "200": 100
+                },
+                "median": 0.0308,
+                "p95": 0.0381,
+                "maximum": 0.0988,
+                "cut_after": null
+              },
+              "after": {
+                "tables": 7,
+                "tables_without_autovacuum": 7,
+                "analyze_runs": 7,
+                "columns_with_statistics": 46,
+                "estimated_reviews": 5000
+              }
+            }
+          }
+        },
+        {
+          "size": 10000,
+          "file_mib": 4.8,
+          "imported": {
+            "seconds": 3.61,
+            "calls": 1,
+            "peak_mib": 162
+          },
+          "vectors": {
+            "seconds": 1302.0,
+            "calls": 20,
+            "peak_mib": 1064,
+            "slowest_call": 90.6,
+            "fastest_full_call": 54.4
+          },
+          "reviews_with_criticism": 4000,
+          "criticisms": 5948,
+          "months": 101,
+          "first_search": 2.75,
+          "requests_peak_mib": 976,
+          "moments": {
+            "A": {
+              "before": {
+                "tables": 7,
+                "tables_without_autovacuum": 7,
+                "analyze_runs": 0,
+                "columns_with_statistics": 0,
+                "estimated_reviews": -1
+              },
+              "searches": {
+                "planned": 100,
+                "done": 100,
+                "statuses": {
+                  "200": 100
+                },
+                "median": 0.0975,
+                "p95": 0.124,
+                "maximum": 0.1516,
+                "cut_after": null
+              },
+              "reports": {
+                "planned": 100,
+                "done": 100,
+                "statuses": {
+                  "200": 100
+                },
+                "median": 3.3617,
+                "p95": 3.6422,
+                "maximum": 3.6599,
+                "cut_after": null
+              },
+              "after": {
+                "tables": 7,
+                "tables_without_autovacuum": 7,
+                "analyze_runs": 0,
+                "columns_with_statistics": 0,
+                "estimated_reviews": -1
+              }
+            },
+            "B": {
+              "before": {
+                "tables": 7,
+                "tables_without_autovacuum": 7,
+                "analyze_runs": 7,
+                "columns_with_statistics": 46,
+                "estimated_reviews": 10000
+              },
+              "searches": {
+                "planned": 100,
+                "done": 100,
+                "statuses": {
+                  "200": 100
+                },
+                "median": 0.0521,
+                "p95": 0.0624,
+                "maximum": 0.0962,
+                "cut_after": null
+              },
+              "reports": {
+                "planned": 100,
+                "done": 100,
+                "statuses": {
+                  "200": 100
+                },
+                "median": 0.0417,
+                "p95": 0.0546,
+                "maximum": 0.1146,
+                "cut_after": null
+              },
+              "after": {
+                "tables": 7,
+                "tables_without_autovacuum": 7,
+                "analyze_runs": 7,
+                "columns_with_statistics": 46,
+                "estimated_reviews": 10000
+              }
+            }
+          }
+        },
+        {
+          "size": 30000,
+          "file_mib": 14.3,
+          "imported": {
+            "seconds": 10.75,
+            "calls": 1,
+            "peak_mib": 277
+          },
+          "vectors": {
+            "seconds": 3787.7,
+            "calls": 60,
+            "peak_mib": 1097,
+            "slowest_call": 69.9,
+            "fastest_full_call": 57.3
+          },
+          "reviews_with_criticism": 12000,
+          "criticisms": 17996,
+          "months": 102,
+          "first_search": 2.85,
+          "requests_peak_mib": 976,
+          "moments": {
+            "A": {
+              "before": {
+                "tables": 7,
+                "tables_without_autovacuum": 7,
+                "analyze_runs": 0,
+                "columns_with_statistics": 0,
+                "estimated_reviews": -1
+              },
+              "searches": {
+                "planned": 100,
+                "done": 100,
+                "statuses": {
+                  "200": 100
+                },
+                "median": 0.2322,
+                "p95": 0.247,
+                "maximum": 0.2599,
+                "cut_after": null
+              },
+              "reports": {
+                "planned": 100,
+                "done": 77,
+                "statuses": {
+                  "200": 77
+                },
+                "median": 30.7958,
+                "p95": 33.3238,
+                "maximum": 33.7622,
+                "cut_after": 23.6
+              },
+              "after": {
+                "tables": 7,
+                "tables_without_autovacuum": 7,
+                "analyze_runs": 0,
+                "columns_with_statistics": 0,
+                "estimated_reviews": -1
+              }
+            },
+            "B": {
+              "before": {
+                "tables": 7,
+                "tables_without_autovacuum": 7,
+                "analyze_runs": 7,
+                "columns_with_statistics": 46,
+                "estimated_reviews": 30000
+              },
+              "searches": {
+                "planned": 100,
+                "done": 100,
+                "statuses": {
+                  "200": 100
+                },
+                "median": 0.228,
+                "p95": 0.3181,
+                "maximum": 0.3584,
+                "cut_after": null
+              },
+              "reports": {
+                "planned": 100,
+                "done": 100,
+                "statuses": {
+                  "200": 100
+                },
+                "median": 0.0911,
+                "p95": 0.1245,
+                "maximum": 0.2059,
+                "cut_after": null
+              },
+              "after": {
+                "tables": 7,
+                "tables_without_autovacuum": 7,
+                "analyze_runs": 7,
+                "columns_with_statistics": 46,
+                "estimated_reviews": 30000
+              }
+            }
+          }
+        }
+      ],
+      "roadmap": {
+        "size": 30000,
+        "months": 11,
+        "imported": {
+          "seconds": 10.88,
+          "calls": 1,
+          "peak_mib": 243
+        },
+        "moments": {
+          "A": {
+            "before": {
+              "tables": 7,
+              "tables_without_autovacuum": 7,
+              "analyze_runs": 0,
+              "columns_with_statistics": 0,
+              "estimated_reviews": -1
+            },
+            "searches": null,
+            "reports": {
+              "planned": 5,
+              "done": 5,
+              "statuses": {
+                "200": 5
+              },
+              "median": 50.6522,
+              "p95": 51.5407,
+              "maximum": 51.5407,
+              "cut_after": null
+            },
+            "after": {
+              "tables": 7,
+              "tables_without_autovacuum": 7,
+              "analyze_runs": 0,
+              "columns_with_statistics": 0,
+              "estimated_reviews": -1
+            }
+          },
+          "B": {
+            "before": {
+              "tables": 7,
+              "tables_without_autovacuum": 7,
+              "analyze_runs": 7,
+              "columns_with_statistics": 41,
+              "estimated_reviews": 30000
+            },
+            "searches": null,
+            "reports": {
+              "planned": 5,
+              "done": 5,
+              "statuses": {
+                "200": 5
+              },
+              "median": 0.1524,
+              "p95": 0.1903,
+              "maximum": 0.1903,
+              "cut_after": null
+            },
+            "after": {
+              "tables": 7,
+              "tables_without_autovacuum": 7,
+              "analyze_runs": 7,
+              "columns_with_statistics": 41,
+              "estimated_reviews": 30000
+            }
+          }
+        },
+        "query_seconds": {
+          "A": {
+            "Contagem por mês": 73.3061,
+            "Críticas do mês": 10.6449,
+            "Críticas do mês anterior": 11.2775,
+            "Avaliações do mês": 10.4548
+          },
+          "B": {
+            "Contagem por mês": 0.0688,
+            "Críticas do mês": 0.0264,
+            "Críticas do mês anterior": 0.026,
+            "Avaliações do mês": 0.0457
+          }
+        }
+      },
+      "minutes": 154.9
+    }
+  ]
+}
