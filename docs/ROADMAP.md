@@ -99,13 +99,13 @@ Como cada parte funciona está em [Implementado hoje](ARCHITECTURE.md#2-implemen
 ### 1.3.0: busca e volume com avaliações reais
 
 - [x] Entrega 1: preparo dos dados e [plano das medições](../evals/real/README.md), escrito antes de medir.
-- [ ] Entrega 2: tempo e memória com até 30 mil avaliações.
+- [x] Entrega 2: [tempo e memória](../evals/real/REPORT.md) com até 30 mil avaliações. Com 10 mil, a busca cumpriu o critério de 1 segundo; o relatório cumpriu com as estatísticas do banco atualizadas, mas não logo depois da carga.
 - [ ] Entrega 3: qualidade da busca em 30 perguntas.
 - [ ] Entrega 4: documentação e release.
 
-Ponto a reproduzir na entrega 2:
+Ponto reproduzido na entrega 2, ainda sem correção:
 
-- [ ] **Relatório lento logo depois de uma carga grande.** Em um teste com 30 mil avaliações fictícias inseridas de uma vez, o relatório levou cerca de 20 segundos antes de o PostgreSQL atualizar as estatísticas das tabelas, e menos de 0,1 segundo depois. É uma observação, ainda não uma medição publicada: falta reproduzir.
+- [ ] **Relatório lento logo depois de uma carga grande.** Com 30 mil avaliações fictícias, a mediana foi de 50,65 segundos antes de o PostgreSQL atualizar as estatísticas das tabelas e de 0,15 segundo depois. A [causa e a correção proposta](../evals/real/volume_notes.md) estão escritas; falta decidir.
 
 ## 3. Pendências aceitas na v1
 
@@ -119,7 +119,7 @@ Todas foram **aceitas na v1**: são limites conhecidos, não correções prometi
 | O consumo de tokens é registrado nas respostas, mas não na análise | [`gemini_adapter.py:311`](../src/mesaiq/infrastructure/ai/gemini_adapter.py#L311) | O painel do Google já mostra o consumo, e o volume é pequeno | Usar o nível pago ou precisar do custo por restaurante |
 | Parte das distorções ainda passa: no teste, a checagem não detectou 6 de 40, sobretudo ressalvas omitidas, sujeitos trocados e generalizações. Ela também retirou 1 de 61 afirmações corretas, e não foi medida com ataques. Se o Gemini não responder, a resposta sai sem essa checagem, com um aviso | [`support_checker.py`](../src/mesaiq/application/services/support_checker.py) | É a opinião de um modelo, por padrão o mesmo que escreve a resposta: ele erra nos dois sentidos e pode repetir o próprio erro ([relatório](../evals/support/REPORT.md)); a fonte original aparece junto para quem lê conferir | Uso em decisões sem leitura humana, ou um modelo gratuito que erre menos nos mesmos testes |
 | A geração de vetores roda dentro da requisição, até 500 por vez | [`semantic_search.py:90`](../src/mesaiq/api/routes/semantic_search.py#L90) | O modelo é local, e cada lote de 16 é salvo e pode ser retomado | A criação de um processo em segundo plano |
-| A busca compara a pergunta com todos os vetores do restaurante, e o desempenho não foi medido em volume | [`embedding_repository.py:92`](../src/mesaiq/infrastructure/database/repositories/embedding_repository.py#L92) | A comparação exata não perde resultados e atende às centenas de avaliações da demonstração | Uma medição que mostre lentidão com milhares de avaliações |
+| A busca compara a pergunta com todos os vetores do restaurante, então fica mais lenta conforme eles aumentam. Com 30 mil, o p95 foi de até 0,32 segundo ([medição](../evals/real/REPORT.md)) | [`embedding_repository.py:92`](../src/mesaiq/infrastructure/database/repositories/embedding_repository.py#L92) | A comparação exata não perde resultados e atende às centenas de avaliações da demonstração | Mais avaliações do que as medidas ou um p95 acima de 1 segundo |
 | A importação roda dentro da requisição e carrega o arquivo inteiro na memória, até o limite configurado | [`review_imports.py:90`](../src/mesaiq/api/routes/review_imports.py#L90) | O limite de tamanho protege a memória no uso local | Arquivos acima do limite ou várias importações ao mesmo tempo |
 | Os erros por linha do CSV só aparecem na resposta, até 50, e não ficam gravados | [`import_reviews.py:212`](../src/mesaiq/application/use_cases/import_reviews.py#L212), [`models.py:85`](../src/mesaiq/infrastructure/database/models.py#L85) | Quem importa vê os erros na hora, e os totais ficam gravados | Precisar consultar os erros depois; exige uma migration |
 | O tamanho do pool de conexões não é configurável | [`session.py:15`](../src/mesaiq/infrastructure/database/session.py#L15) | O padrão do SQLAlchemy basta para uma pessoa | Uso simultâneo que esgote as conexões |
@@ -127,7 +127,7 @@ Todas foram **aceitas na v1**: são limites conhecidos, não correções prometi
 | O endereço do banco de teste está fixo na configuração dos testes | [`conftest.py:10`](../tests/conftest.py#L10) | É um endereço local com senha pública de exemplo, e os testes de integração usam `MESAIQ_TEST_DATABASE_URL` | Testes que precisem conectar a outro endereço por essa constante |
 | Não há `Dockerfile` da aplicação; o Compose sobe só o PostgreSQL | [`docker-compose.yml:1`](../docker-compose.yml#L1) | O uv já prepara o ambiente, e não há implantação prevista | Publicar em um servidor |
 | Só dá para editar ou apagar um restaurante pelo banco | [`restaurants.py`](../src/mesaiq/api/routes/restaurants.py) | Não faz falta para importar, analisar e consultar | Uso contínuo com dados que mudam ou precisam ser apagados |
-| A qualidade não foi medida com avaliações reais nem em volume | [`REPORT.md`](../evals/REPORT.md) | Não há dados reais com autorização de uso | Conseguir avaliações reais que possam ser usadas e rotuladas |
+| A qualidade não foi medida com avaliações reais; só o tempo foi | [`REPORT.md`](../evals/REPORT.md) | Não há dados reais com autorização de uso | Conseguir avaliações reais que possam ser usadas e rotuladas |
 
 ## 4. Fora da v1
 
