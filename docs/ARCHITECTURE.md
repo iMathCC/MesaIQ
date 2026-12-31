@@ -279,6 +279,8 @@ Uma avaliação maliciosa ainda pode distorcer o texto da resposta, esconder cr�
 
 A API **não tem autenticação**: quem a acessa pode ler e importar dados de qualquer restaurante.
 
+**Nome do servidor.** A API e a interface recusam, com HTTP 400, qualquer cabeçalho `Host` que não seja `127.0.0.1`, `localhost` ou `[::1]`. Isso impede que um site aberto no navegador aponte o próprio domínio para esta máquina e use a API (*DNS rebinding*). Não substitui um login: um programa local ou alguém com acesso à porta pode enviar o nome certo.
+
 ### 2.9 Avaliação de qualidade
 
 A pasta `evals/` mede a análise com avaliações rotuladas, usando o adaptador e as verificações reais, sem banco. A coleta chama o Gemini; o cálculo não. Resultados e limites estão no [relatório](../evals/REPORT.md).

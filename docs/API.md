@@ -2,7 +2,7 @@
 
 Todas as rotas, com exemplos em `curl`. Antes, siga o [README](../README.md#como-rodar) para subir a API. A documentação interativa fica em <http://127.0.0.1:8000/docs>.
 
-A API **não tem autenticação**. Use só na sua máquina.
+A API **não tem autenticação**. Use só na sua máquina: ela responde apenas a `127.0.0.1`, `localhost` e `[::1]`, e devolve 400 para qualquer outro nome.
 
 Para desenvolver com recarga automática: `uv run uvicorn mesaiq.main:create_app --factory --reload`.
 
