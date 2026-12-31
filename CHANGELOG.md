@@ -1,5 +1,12 @@
 # Mudanças
 
+## Não lançado
+
+### Correções
+
+- A API e a interface só respondem quando são chamadas pelos nomes desta máquina: `127.0.0.1`, `localhost` e `[::1]`. Antes, um site malicioso aberto no navegador podia apontar o próprio domínio para `127.0.0.1` e, como não há login, ler e gravar dados (*DNS rebinding*).
+- O relatório, as estatísticas das respostas e do servidor MCP, a lista de avaliações e a fila de análise não levam mais vários segundos logo depois de uma carga grande. Com 10 mil avaliações reais, o p95 do relatório nesse momento caiu de 3,64 segundos para 72 ms ([medição](evals/real/REPORT.md)).
+
 ## 1.2.0 — 29/12/2026
 
 Relatório "o que resolver primeiro", que mostra o que os clientes mais criticaram em cada mês, com as avaliações que comprovam. Continua sendo um projeto de portfólio, para uso local e com dados fictícios.

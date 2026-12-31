@@ -8,6 +8,7 @@ from importlib.metadata import version
 
 from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from mesaiq.api.dependencies import (
     build_answer_question_use_case,
@@ -34,6 +35,10 @@ from mesaiq.infrastructure.database.session import create_engine, create_session
 from mesaiq.infrastructure.database.unit_of_work import SqlAlchemyUnitOfWork
 
 logger = logging.getLogger(__name__)
+
+# There is no login, so a site could point its own domain to 127.0.0.1 and use the API through
+# the browser (DNS rebinding). The browser then sends that domain as the host.
+LOCAL_HOSTS = ("127.0.0.1", "localhost", "[::1]")
 
 API_VERSION = version("mesaiq")  # the only source is pyproject.toml
 API_DESCRIPTION = (
@@ -115,6 +120,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         description=API_DESCRIPTION,
         lifespan=lifespan,
     )
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=LOCAL_HOSTS)
     app.include_router(health_router, prefix="/api/v1")
     app.include_router(restaurants_router, prefix="/api/v1")
     app.include_router(priorities_router, prefix="/api/v1")
